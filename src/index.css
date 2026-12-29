@@ -63,6 +63,17 @@ html, body, #root {
   font-family: "New York", "Iowan Old Style", Georgia, "Times New Roman", serif;
 }
 
+/* iPhone / Mobile rounded-corner & home-indicator safe-area utilities */
+.safe-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+}
+.safe-bottom-bar {
+  padding-bottom: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+}
+.safe-bottom-scroll {
+  padding-bottom: calc(2.75rem + env(safe-area-inset-bottom, 0px));
+}
+
 /* Native <dialog> modal scroll containment (Modern Web Guidance) */
 dialog:modal {
   overscroll-behavior: contain;

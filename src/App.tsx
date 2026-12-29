@@ -691,7 +691,7 @@ export function App() {
         ))}
       </div>
 
-      <div className="px-3.5 py-3 border-t border-white/10 text-[11px] space-y-1.5">
+      <div className="px-3.5 py-3 safe-bottom-bar border-t border-white/10 text-[11px] space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] text-[var(--sidebar-muted)]">Text Size</span>
           <div className="flex items-center gap-1 rounded bg-white/10 px-1 py-0.5 text-[10px] font-bold text-[#F6EAD4]">
@@ -768,7 +768,7 @@ export function App() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
         {/* Compact Mobile Header Bar (< lg) */}
         <header
-          className="flex lg:hidden items-center justify-between gap-2 px-2.5 py-2 text-[#F6EAD4] shrink-0 border-b border-white/10 min-w-0"
+          className="flex lg:hidden items-center justify-between gap-2 px-3 pb-2 safe-top text-[#F6EAD4] shrink-0 border-b border-white/10 min-w-0"
           style={{ background: 'linear-gradient(90deg, var(--sidebar-top), var(--sidebar-mid))' }}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -1281,7 +1281,7 @@ export function App() {
 
         {/* Persistent Bottom Running-Job Status Bar */}
         {runningJob && (
-          <div className="px-3 sm:px-4 py-2 bg-[var(--bg-toolbar)] border-t border-[var(--border-warm)] flex items-center gap-2 sm:gap-3 text-xs shrink-0 min-w-0">
+          <div className="px-4 pt-2.5 safe-bottom-bar bg-[var(--bg-toolbar)] border-t border-[var(--border-warm)] flex items-center gap-2 sm:gap-3 text-xs shrink-0 min-w-0">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--bronze-btn)] shrink-0" />
             <span className="font-bold truncate">{runningJob.title}</span>
             <span className="text-[var(--ink-secondary)] truncate hidden md:inline">· {runningJob.statusMessage}</span>
