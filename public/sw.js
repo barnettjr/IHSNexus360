@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scriptura-web-v1.1.0';
+const CACHE_NAME = 'scriptura-web-v1.2.0';
 const APP_SHELL = ['./manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {

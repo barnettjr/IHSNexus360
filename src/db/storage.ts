@@ -68,7 +68,7 @@ class ScripturaWebDB extends Dexie {
 export const userDb = new ScripturaWebDB();
 
 export interface UserBackupPayload {
-  schemaVersion: 1;
+  schemaVersion: 2;
   exportedAt: string;
   notes: PersonalNote[];
   highlights: HighlightRecord[];
@@ -78,7 +78,23 @@ export interface UserBackupPayload {
   customTimelineEvents: BiblicalEvent[];
   libraryDocuments: LibraryDocument[];
   devotionalProgress: DevotionalProgressRecord[];
+  customTranslations?: CustomTranslationRecord[];
+  kv?: KeyValueRecord[];
+  preferences?: Record<string, string>;
 }
+
+const PREF_KEYS = [
+  'scriptura.book',
+  'scriptura.chapter',
+  'scriptura.verse',
+  'scriptura.trans',
+  'scriptura.parTrans',
+  'scriptura.fontSize',
+  'scriptura.serif',
+  'scriptura.aiConfig',
+  'scriptura.driveState',
+  'color-scheme',
+];
 
 export async function exportUserSnapshot(): Promise<UserBackupPayload> {
   const [
@@ -90,6 +106,8 @@ export async function exportUserSnapshot(): Promise<UserBackupPayload> {
     customTimelineEvents,
     libraryDocuments,
     devotionalProgress,
+    customTranslations,
+    kv,
   ] = await Promise.all([
     userDb.notes.toArray(),
     userDb.highlights.toArray(),
@@ -99,10 +117,22 @@ export async function exportUserSnapshot(): Promise<UserBackupPayload> {
     userDb.customTimelineEvents.toArray(),
     userDb.libraryDocuments.toArray(),
     userDb.devotionalProgress.toArray(),
+    userDb.customTranslations.toArray(),
+    userDb.kv.toArray(),
   ]);
 
+  const preferences: Record<string, string> = {};
+  try {
+    for (const k of PREF_KEYS) {
+      const val = localStorage.getItem(k);
+      if (val !== null) preferences[k] = val;
+    }
+  } catch {
+    // Ignore storage errors in non-browser test environments
+  }
+
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     notes,
     highlights,
@@ -112,12 +142,19 @@ export async function exportUserSnapshot(): Promise<UserBackupPayload> {
     customTimelineEvents,
     libraryDocuments,
     devotionalProgress,
+    customTranslations,
+    kv,
+    preferences,
   };
 }
 
-export async function mergeUserSnapshot(payload: UserBackupPayload): Promise<{ mergedNotes: number; mergedTopics: number }> {
+export async function mergeUserSnapshot(
+  payload: UserBackupPayload
+): Promise<{ mergedNotes: number; mergedTopics: number; mergedTranslations: number; mergedDocs: number }> {
   let mergedNotes = 0;
   let mergedTopics = 0;
+  let mergedTranslations = 0;
+  let mergedDocs = 0;
 
   await userDb.transaction(
     'rw',
@@ -130,6 +167,8 @@ export async function mergeUserSnapshot(payload: UserBackupPayload): Promise<{ m
       userDb.customTimelineEvents,
       userDb.libraryDocuments,
       userDb.devotionalProgress,
+      userDb.customTranslations,
+      userDb.kv,
     ],
     async () => {
       for (const note of payload.notes || []) {
@@ -147,10 +186,28 @@ export async function mergeUserSnapshot(payload: UserBackupPayload): Promise<{ m
       }
       if (payload.customConnections?.length) await userDb.customConnections.bulkPut(payload.customConnections);
       if (payload.customTimelineEvents?.length) await userDb.customTimelineEvents.bulkPut(payload.customTimelineEvents);
-      if (payload.libraryDocuments?.length) await userDb.libraryDocuments.bulkPut(payload.libraryDocuments);
+      for (const d of payload.libraryDocuments || []) {
+        await userDb.libraryDocuments.put(d);
+        mergedDocs++;
+      }
       if (payload.devotionalProgress?.length) await userDb.devotionalProgress.bulkPut(payload.devotionalProgress);
+      for (const ct of payload.customTranslations || []) {
+        await userDb.customTranslations.put(ct);
+        mergedTranslations++;
+      }
+      if (payload.kv?.length) await userDb.kv.bulkPut(payload.kv);
     }
   );
 
-  return { mergedNotes, mergedTopics };
+  if (payload.preferences) {
+    try {
+      for (const [k, v] of Object.entries(payload.preferences)) {
+        if (PREF_KEYS.includes(k)) localStorage.setItem(k, v);
+      }
+    } catch {
+      // Non-critical
+    }
+  }
+
+  return { mergedNotes, mergedTopics, mergedTranslations, mergedDocs };
 }

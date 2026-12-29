@@ -35,7 +35,7 @@ import type {
   PersonalNote,
   SidebarSection,
 } from './types/models';
-import { BOOK_CHRONOLOGY, extractScriptureReferences, formatCanonicalRef, parseCanonicalId } from './data/books';
+import { BOOK_CHRONOLOGY, BOOKS, extractScriptureReferences, formatCanonicalRef, parseCanonicalId } from './data/books';
 import { loadBibleTranslation, loadTopics } from './engines/dataLoader';
 import { askLocalStudyAssistant, generateFullVerseStudySynthesis } from './engines/localAIEngine';
 import { ingestLocalBrowserDocument } from './engines/searchAndOcrEngine';
@@ -449,14 +449,36 @@ export function App() {
 
   const handleImportCustomBibleJson = async (file: File) => {
     try {
-      const parsed = JSON.parse(await file.text()) as Record<string, string[][]>;
-      const code = file.name.replace(/\.json$/i, '').toUpperCase().slice(0, 10) || 'CUSTOM';
-      await userDb.customTranslations.put({ code, name: code, data: parsed, importedAt: new Date().toISOString() });
+      const rawText = (await file.text()).replace(/^\uFEFF/, '');
+      const parsed = JSON.parse(rawText) as unknown;
+      let normalized: Record<string, string[][]> = {};
+      if (Array.isArray(parsed)) {
+        // Support thiagobodruk/bible array format: [{ abbrev, name, chapters: [[...]] }, ...]
+        parsed.forEach((item, idx) => {
+          if (item && typeof item === 'object' && Array.isArray((item as { chapters?: unknown }).chapters) && BOOKS[idx]) {
+            normalized[BOOKS[idx].id] = (item as { chapters: string[][] }).chapters;
+          }
+        });
+      } else if (parsed && typeof parsed === 'object') {
+        normalized = parsed as Record<string, string[][]>;
+      }
+      if (Object.keys(normalized).length === 0) {
+        throw new Error('Unrecognized Bible JSON format.');
+      }
+      const code = file.name.replace(/\.json$/i, '').replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 12) || 'CUSTOM';
+      await userDb.customTranslations.put({ code, name: file.name.replace(/\.json$/i, ''), data: normalized, importedAt: new Date().toISOString() });
       await reloadUserData();
       setPrimaryTranslation(code);
     } catch (err) {
       alert(`Could not import Bible JSON: ${err instanceof Error ? err.message : String(err)}`);
     }
+  };
+
+  const handleDeleteCustomBible = async (code: string) => {
+    await userDb.customTranslations.delete(code);
+    if (primaryTranslation === code) setPrimaryTranslation('KJV');
+    if (parallelTranslation === code) setParallelTranslation(null);
+    await reloadUserData();
   };
 
   const runningJob = jobs.find((j) => j.status === 'running');
@@ -872,6 +894,10 @@ export function App() {
               aiConfig={aiConfig}
               driveState={driveState}
               passphrase={passphrase}
+              primaryTranslation={primaryTranslation}
+              onSetPrimaryTranslation={setPrimaryTranslation}
+              onImportCustomBibleJson={handleImportCustomBibleJson}
+              onDeleteCustomBible={handleDeleteCustomBible}
               onSetColorScheme={applyColorScheme}
               onUpdateAIConfig={setAiConfig}
               onUpdateDriveClientId={(cid) => setDriveState((prev) => ({ ...prev, clientId: cid }))}

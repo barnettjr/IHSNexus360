@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   Cloud,
   Cpu,
   Download,
+  HardDrive,
   Lock,
   MapPin,
   Minus,
@@ -14,6 +16,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Upload,
   Users,
   X,
@@ -38,7 +41,7 @@ import {
   loadTimelineEvents,
 } from '../engines/dataLoader';
 import { testLocalLLMConnection } from '../engines/localAIEngine';
-import { exportUserSnapshot, mergeUserSnapshot, type UserBackupPayload } from '../db/storage';
+import { exportUserSnapshot, mergeUserSnapshot, userDb, type CustomTranslationRecord, type UserBackupPayload } from '../db/storage';
 import { decryptPayload, encryptPayload, type EncryptedEnvelope } from '../engines/cryptoAndDriveSync';
 
 // ============================================================================
@@ -1168,6 +1171,10 @@ export const SettingsView: React.FC<{
   aiConfig: LocalAIConfig;
   driveState: GoogleDriveSyncState;
   passphrase: string;
+  primaryTranslation: string;
+  onSetPrimaryTranslation: (code: string) => void;
+  onImportCustomBibleJson: (file: File) => Promise<void>;
+  onDeleteCustomBible: (code: string) => Promise<void>;
   onSetColorScheme: (pref: ColorSchemePreference) => void;
   onUpdateAIConfig: (next: LocalAIConfig) => void;
   onUpdateDriveClientId: (clientId: string) => void;
@@ -1181,6 +1188,10 @@ export const SettingsView: React.FC<{
   aiConfig,
   driveState,
   passphrase,
+  primaryTranslation,
+  onSetPrimaryTranslation,
+  onImportCustomBibleJson,
+  onDeleteCustomBible,
   onSetColorScheme,
   onUpdateAIConfig,
   onUpdateDriveClientId,
@@ -1192,10 +1203,41 @@ export const SettingsView: React.FC<{
 }) => {
   const [aiStatus, setAiStatus] = useState('');
   const [backupStatus, setBackupStatus] = useState('');
+  const [bibleStatus, setBibleStatus] = useState('');
+  const [customBibles, setCustomBibles] = useState<CustomTranslationRecord[]>([]);
+
+  const reloadCustomBibles = () => userDb.customTranslations.toArray().then(setCustomBibles);
+  useEffect(() => {
+    reloadCustomBibles();
+  }, [primaryTranslation]);
+
+  const BUILTIN_BIBLES = [
+    { code: 'KJV', name: 'King James Version (1769)', license: 'Public Domain' },
+    { code: 'BSB', name: 'Berean Standard Bible', license: 'Public Domain (CC0)' },
+    { code: 'WEB', name: 'World English Bible', license: 'Public Domain' },
+    { code: 'ASV', name: 'American Standard Version (1901)', license: 'Public Domain' },
+  ];
+
+  const countVersesInBible = (data: Record<string, string[][]>) =>
+    Object.values(data).reduce((sum, chs) => sum + chs.reduce((s2, vs) => s2 + vs.length, 0), 0);
+
+  const handleFullLocalExport = async () => {
+    const snap = await exportUserSnapshot();
+    const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scriptura-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupStatus(
+      `Exported full local backup: ${snap.notes.length} notes, ${snap.highlights.length} highlights, ${snap.bookmarks.length} bookmarks, ${snap.customTopics.length} custom topics, ${snap.libraryDocuments.length} library docs, ${(snap.customTranslations || []).length} custom Bibles, and all settings.`
+    );
+  };
 
   const handleEncryptedExport = async () => {
     if (passphrase.length < 6) {
-      setBackupStatus('Enter an encryption passphrase (6+ chars) above first.');
+      setBackupStatus('Enter an encryption passphrase (6+ chars) in the Google Drive section first.');
       return;
     }
     const snap = await exportUserSnapshot();
@@ -1207,23 +1249,30 @@ export const SettingsView: React.FC<{
     a.download = `scriptura-encrypted-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setBackupStatus(`Exported encrypted backup (${snap.notes.length} notes, ${snap.customTopics.length} custom topics).`);
+    setBackupStatus(
+      `Exported AES-256-GCM encrypted backup (${snap.notes.length} notes, ${snap.libraryDocuments.length} docs, ${(snap.customTranslations || []).length} custom Bibles).`
+    );
   };
 
-  const handleEncryptedImport = async (file: File) => {
-    if (passphrase.length < 6) {
-      setBackupStatus('Enter the backup decryption passphrase above first.');
-      return;
-    }
+  const handleAnyBackupImport = async (file: File) => {
     try {
       const parsed = JSON.parse(await file.text()) as EncryptedEnvelope | UserBackupPayload;
-      const payload =
-        'format' in parsed && parsed.format === 'scriptura-e2ee-v1'
-          ? await decryptPayload(parsed, passphrase)
-          : (parsed as UserBackupPayload);
+      let payload: UserBackupPayload;
+      if ('format' in parsed && parsed.format === 'scriptura-e2ee-v1') {
+        if (passphrase.length < 6) {
+          setBackupStatus('This is an encrypted backup — enter your decryption passphrase first.');
+          return;
+        }
+        payload = await decryptPayload(parsed, passphrase);
+      } else {
+        payload = parsed as UserBackupPayload;
+      }
       const res = await mergeUserSnapshot(payload);
       onReloadUserData();
-      setBackupStatus(`Restored & merged ${res.mergedNotes} note(s) and ${res.mergedTopics} custom topic(s).`);
+      reloadCustomBibles();
+      setBackupStatus(
+        `Restored & merged ${res.mergedNotes} note(s), ${res.mergedTopics} custom topic(s), ${res.mergedDocs} library doc(s), and ${res.mergedTranslations} custom Bible(s).`
+      );
     } catch (err) {
       setBackupStatus(`Import failed: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -1233,13 +1282,171 @@ export const SettingsView: React.FC<{
     <div className="h-full overflow-y-auto p-6 md:p-8 bg-[var(--bg-paper)]">
       <div className="max-w-5xl mx-auto space-y-6">
         <div>
-          <h1 className="font-serif-editorial text-3xl font-bold">Settings, Local AI &amp; Personal Google Drive Sync</h1>
+          <h1 className="font-serif-editorial text-3xl font-bold">Settings, Bible Versions, Backup &amp; Local AI</h1>
           <p className="text-xs text-[var(--ink-secondary)]">
-            100% Local-First Web App · Zero Cloud AI · End-to-End Encrypted Per-User Google Drive Storage
+            100% Local-First Web App · Zero Cloud AI · Local Full Backup &amp; Per-User Encrypted Google Drive Sync
           </p>
         </div>
 
-        {/* 1. PER-USER PERSONAL GOOGLE DRIVE ENCRYPTED SYNC */}
+        {/* 0. BIBLE VERSIONS & TRANSLATION MANAGER */}
+        <section className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-base flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-[var(--bronze-btn)]" /> Bible Versions &amp; Custom Translations
+              </h2>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                Manage built-in offline translations or upload your own authorized Bible JSON files (supports both Scriptura JSON and <code>thiagobodruk/bible</code> JSON formats).
+              </p>
+            </div>
+            <label className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0">
+              <Upload className="w-3.5 h-3.5" /> Upload Bible JSON
+              <input
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    setBibleStatus(`Importing ${f.name}...`);
+                    await onImportCustomBibleJson(f);
+                    await reloadCustomBibles();
+                    setBibleStatus(`Imported ${f.name} into local IndexedDB.`);
+                  }
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {BUILTIN_BIBLES.map((b) => {
+              const isActive = primaryTranslation === b.code;
+              return (
+                <div
+                  key={b.code}
+                  className={`p-3.5 rounded-xl border flex items-center justify-between gap-2 ${
+                    isActive ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]' : 'bg-[var(--bg-paper)] border-[var(--border-warm)]'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-bold flex items-center gap-2">
+                      <span className="font-mono px-1.5 py-0.5 rounded bg-[var(--bg-insight)] text-[var(--bronze-btn)]">{b.code}</span>
+                      {b.name}
+                    </div>
+                    <div className="text-[10px] text-[var(--ink-secondary)] mt-0.5">{b.license} · Built-in Offline</div>
+                  </div>
+                  {isActive ? (
+                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[var(--bronze-btn)] text-white">Active</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onSetPrimaryTranslation(b.code)}
+                      className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] cursor-pointer hover:border-[var(--bronze-btn)]"
+                    >
+                      Use
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {customBibles.map((cb) => {
+              const isActive = primaryTranslation === cb.code;
+              const vCount = countVersesInBible(cb.data);
+              return (
+                <div
+                  key={cb.code}
+                  className={`p-3.5 rounded-xl border flex items-center justify-between gap-2 ${
+                    isActive ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]' : 'bg-[var(--bg-paper)] border-[var(--border-warm)]'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-bold flex items-center gap-2">
+                      <span className="font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        {cb.code}
+                      </span>
+                      {cb.name}
+                    </div>
+                    <div className="text-[10px] text-[var(--ink-secondary)] mt-0.5">
+                      Custom Imported · {vCount.toLocaleString()} verses
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {isActive ? (
+                      <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[var(--bronze-btn)] text-white">Active</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onSetPrimaryTranslation(cb.code)}
+                        className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] cursor-pointer"
+                      >
+                        Use
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await onDeleteCustomBible(cb.code);
+                        await reloadCustomBibles();
+                        setBibleStatus(`Removed custom Bible version '${cb.code}'.`);
+                      }}
+                      title={`Remove ${cb.code}`}
+                      className="p-1.5 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {bibleStatus && <p className="text-xs text-[var(--bronze-btn)]">{bibleStatus}</p>}
+        </section>
+
+        {/* 1. FULL LOCAL BACKUP & IMPORT EVERYTHING */}
+        <section className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
+          <div>
+            <h2 className="font-bold text-base flex items-center gap-2">
+              <HardDrive className="w-5 h-5 text-[var(--bronze-btn)]" /> Full Local Backup &amp; Restore (Everything)
+            </h2>
+            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+              Export or restore a complete snapshot of <strong>everything</strong> in your personal library: all Personal Notes, Highlights, Bookmarks, Custom Topics, Custom Connections, Custom Timeline Events, Research Library Docs, Devotional Progress, Custom Bible Versions, and App Preferences.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleFullLocalExport}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Download Full Backup (JSON)
+            </button>
+            <button
+              type="button"
+              onClick={handleEncryptedExport}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-semibold cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" /> Download Encrypted Backup
+            </button>
+            <label className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--bronze-btn)] bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer">
+              <Upload className="w-3.5 h-3.5" /> Import / Restore Backup File
+              <input
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleAnyBackupImport(f);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+          {backupStatus && <p className="text-xs text-[var(--bronze-btn)]">{backupStatus}</p>}
+        </section>
+
+        {/* 2. PER-USER PERSONAL GOOGLE DRIVE ENCRYPTED SYNC */}
         <section className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -1316,28 +1523,6 @@ export const SettingsView: React.FC<{
                 </button>
               </>
             )}
-
-            <button
-              type="button"
-              onClick={handleEncryptedExport}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-semibold cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" /> Export Encrypted File
-            </button>
-
-            <label className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-semibold cursor-pointer">
-              <Upload className="w-3.5 h-3.5" /> Restore Encrypted File
-              <input
-                type="file"
-                accept=".json"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleEncryptedImport(f);
-                  e.target.value = '';
-                }}
-              />
-            </label>
           </div>
 
           {driveState.lastSyncedAt && (
@@ -1345,7 +1530,6 @@ export const SettingsView: React.FC<{
               Last encrypted Drive sync: {new Date(driveState.lastSyncedAt).toLocaleString()}
             </p>
           )}
-          {backupStatus && <p className="text-xs text-[var(--bronze-btn)]">{backupStatus}</p>}
         </section>
 
         {/* 2. LOCAL AI MODEL MANAGER (ZERO CLOUD AI) */}
