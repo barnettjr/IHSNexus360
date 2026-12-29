@@ -21,12 +21,40 @@ import {
   getVerseTextSync,
   loadBibleTranslation,
   loadCommentariesForVerse,
+  loadPeople,
+  loadPlaces,
   loadStepBibleInterlinear,
+  loadStrongsLexicon,
   loadTimelineEvents,
   loadTopics,
 } from './dataLoader';
 import { guardedLocalLLMFetch } from './privacyGuard';
 import { userDb } from '../db/storage';
+
+function safeId(prefix: string): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+    }
+  } catch {
+    // fallback below
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = globalThis.setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s.`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) globalThis.clearTimeout(timer);
+  }
+}
 
 // Strip reasoning tags (<think>...</think> and Gemma 4 <|channel>thought...<channel|>)
 function stripThinkingTags(raw: string): string {
@@ -84,16 +112,24 @@ export async function testLocalLLMConnection(config: LocalAIConfig): Promise<{ o
     return { ok: true, message: 'Deterministic Local Engine active (100% offline, zero AI required).' };
   }
   if (config.provider === 'webgpu') {
-    const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
-    return hasGpu
-      ? { ok: true, message: `WebGPU detected! Ready to run ${config.webgpuModel} locally in-browser.` }
-      : { ok: false, message: 'WebGPU is not enabled in this browser. Try desktop Chrome/Edge, or use Ollama/LM Studio.' };
+    const navGpu = typeof navigator !== 'undefined' ? (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu : undefined;
+    if (!navGpu) {
+      return { ok: false, message: 'WebGPU is not enabled in this browser. Deterministic Local Mode (100% offline) is recommended on mobile.' };
+    }
+    try {
+      const adapter = await withTimeout(navGpu.requestAdapter(), 4000, 'WebGPU adapter check');
+      return adapter
+        ? { ok: true, message: `WebGPU GPU adapter detected! Ready to run ${config.webgpuModel} locally in-browser.` }
+        : { ok: false, message: 'No compatible WebGPU adapter found on this device. Switch to Deterministic Local Mode or desktop Chrome/Edge.' };
+    } catch {
+      return { ok: false, message: 'WebGPU could not initialize on this device. Deterministic Local Mode remains fully available offline.' };
+    }
   }
 
   try {
     const base = config.endpoint.replace(/\/+$/, '');
     const probeUrl = config.provider === 'ollama' ? `${base}/api/tags` : `${base}/v1/models`;
-    const resp = await guardedLocalLLMFetch(probeUrl, { method: 'GET' });
+    const resp = await guardedLocalLLMFetch(probeUrl, { method: 'GET' }, 5000);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     return { ok: true, message: `Connected to local ${config.provider.toUpperCase()} at ${base} (${config.model}).` };
   } catch (err) {
@@ -116,41 +152,59 @@ async function invokeWebGpuLLM(
   userPrompt: string,
   onProgress?: (pct: number, text: string) => void
 ): Promise<string> {
-  if (!('gpu' in navigator)) {
-    throw new Error('WebGPU is not available in this browser.');
+  const navGpu = typeof navigator !== 'undefined' ? (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu : undefined;
+  if (!navGpu) {
+    throw new Error('WebGPU is not available in this mobile/desktop browser.');
+  }
+  const adapter = await withTimeout(navGpu.requestAdapter(), 4000, 'WebGPU adapter check');
+  if (!adapter) {
+    throw new Error('No WebGPU hardware adapter available on this device.');
   }
   if (!webGpuEngine || webGpuEngine.modelId !== modelId) {
     onProgress?.(0.15, `Loading WebGPU local model (${modelId}) — cached in browser storage...`);
     // Dynamic ESM import from jsDelivr so initial bundle stays tiny and zero cloud inference occurs
     const webllmUrl = 'https://esm.run/@mlc-ai/web-llm';
-    const mod = (await import(/* @vite-ignore */ webllmUrl)) as {
+    const mod = (await withTimeout(import(/* @vite-ignore */ webllmUrl), 20000, 'WebLLM module load')) as {
       CreateMLCEngine: (
         id: string,
         opts?: { initProgressCallback?: (r: { progress?: number; text?: string }) => void }
       ) => Promise<typeof webGpuEngine>;
     };
-    const eng = await mod.CreateMLCEngine(modelId, {
-      initProgressCallback: (r) => {
-        onProgress?.(0.15 + (r.progress || 0) * 0.6, r.text || 'Preparing local WebGPU weights...');
-      },
-    });
+    const eng = await withTimeout(
+      mod.CreateMLCEngine(modelId, {
+        initProgressCallback: (r) => {
+          onProgress?.(0.15 + (r.progress || 0) * 0.6, r.text || 'Preparing local WebGPU weights...');
+        },
+      }),
+      60000,
+      'WebGPU model initialization'
+    );
     if (!eng) throw new Error('Failed to initialize WebGPU engine.');
     webGpuEngine = { ...eng, modelId };
   }
   onProgress?.(0.8, 'Generating local study response on your GPU...');
-  const reply = await webGpuEngine.chat.completions.create({
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    temperature: 0.3,
-    max_tokens: 1400,
-  });
+  const reply = await withTimeout(
+    webGpuEngine.chat.completions.create({
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      temperature: 0.3,
+      max_tokens: 1400,
+    }),
+    60000,
+    'WebGPU local inference'
+  );
   return reply.choices?.[0]?.message?.content || '';
 }
 
 async function invokeLoopbackLLM(config: LocalAIConfig, systemPrompt: string, userPrompt: string): Promise<string> {
   const base = config.endpoint.replace(/\/+$/, '');
+  // Fast 3.5s reachability preflight so phones without a local server never hang!
+  const probeUrl = config.provider === 'ollama' ? `${base}/api/tags` : `${base}/v1/models`;
+  const probe = await guardedLocalLLMFetch(probeUrl, { method: 'GET' }, 3500);
+  if (!probe.ok) throw new Error(`Local server unreachable (HTTP ${probe.status})`);
+
   const url = config.provider === 'ollama' ? `${base}/api/chat` : `${base}/v1/chat/completions`;
   const body =
     config.provider === 'ollama'
@@ -173,11 +227,15 @@ async function invokeLoopbackLLM(config: LocalAIConfig, systemPrompt: string, us
           ],
         };
 
-  const resp = await guardedLocalLLMFetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  const resp = await guardedLocalLLMFetch(
+    url,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    45000
+  );
   if (!resp.ok) throw new Error(`Local server returned HTTP ${resp.status}`);
   const json = (await resp.json()) as {
     message?: { content?: string };
@@ -189,7 +247,7 @@ async function invokeLoopbackLLM(config: LocalAIConfig, systemPrompt: string, us
 }
 
 const SYSTEM_PROMPT =
-  'You are Scriptura, a private, 100% local biblical research assistant. Rely strictly on the provided verified Scripture, STEPBible original-language lexicon, Thompson Chain topics, classic commentaries, and user notes. Never fabricate Bible references. Clearly distinguish explicit biblical statements, historical context, lexical definitions, and theological interpretation. Format with clear Markdown ## headings.';
+  'You are IHS Nexus 360, a private, 100% local biblical research assistant. Rely strictly on the provided verified Scripture, STEPBible original-language lexicon, Thompson Chain topics, classic commentaries, and user notes. Never fabricate Bible references. Clearly distinguish explicit biblical statements, historical context, lexical definitions, and theological interpretation. Format with clear Markdown ## headings.';
 
 export async function generateFullVerseStudySynthesis(
   verseId: string,
@@ -214,13 +272,13 @@ export async function generateFullVerseStudySynthesis(
   }
 
   const [connections, allTopics, commentaries, interlinear, allEvents, notes, docs] = await Promise.all([
-    getConnectionsForVerse(verseId),
-    loadTopics(),
-    loadCommentariesForVerse(verseId),
-    loadStepBibleInterlinear(verseId),
-    loadTimelineEvents(),
-    userDb.notes.where('linkedRefs').equals(verseId).toArray(),
-    userDb.libraryDocuments.where('linkedRefs').equals(verseId).toArray(),
+    getConnectionsForVerse(verseId).catch(() => []),
+    loadTopics().catch(() => []),
+    loadCommentariesForVerse(verseId).catch(() => []),
+    loadStepBibleInterlinear(verseId).catch(() => []),
+    loadTimelineEvents().catch(() => []),
+    userDb.notes.where('linkedRefs').equals(verseId).toArray().catch(() => []),
+    userDb.libraryDocuments.where('linkedRefs').equals(verseId).toArray().catch(() => []),
   ]);
 
   const priority = ['prophecy_fulfillment', 'direct_quotation', 'parallel_passage', 'typology', 'thematic'];
@@ -336,7 +394,7 @@ export async function generateFullVerseStudySynthesis(
     }
 
     return {
-      id: `res-${crypto.randomUUID().slice(0, 8)}`,
+      id: safeId('res'),
       question,
       anchorRef: verseId,
       mode: 'deterministic_local',
@@ -406,7 +464,7 @@ ${contextText}`;
     }
     const parsed = parseMarkdownSections(safeText);
     return {
-      id: `res-${crypto.randomUUID().slice(0, 8)}`,
+      id: safeId('res'),
       question,
       anchorRef: verseId,
       mode: config.provider === 'webgpu' ? 'local_webgpu' : 'local_loopback',
@@ -441,21 +499,34 @@ export async function askLocalStudyAssistant(
   const mentionedRefs = extractScriptureReferences(question);
   const anchorRef = mentionedRefs[0] || contextVerseId;
 
-  const [bible, allTopics, allNotes, allDocs, interlinear, conns] = await Promise.all([
-    loadBibleTranslation(translationCode),
-    loadTopics(),
-    userDb.notes.toArray(),
-    userDb.libraryDocuments.toArray(),
-    loadStepBibleInterlinear(anchorRef),
-    getConnectionsForVerse(anchorRef),
+  const [bible, allTopics, allNotes, allDocs, interlinear, conns, strongsData, allPeople, allPlaces] = await Promise.all([
+    loadBibleTranslation(translationCode).catch(() => ({} as Record<string, string[][]>)),
+    loadTopics().catch(() => []),
+    userDb.notes.toArray().catch(() => []),
+    userDb.libraryDocuments.toArray().catch(() => []),
+    loadStepBibleInterlinear(anchorRef).catch(() => []),
+    getConnectionsForVerse(anchorRef).catch(() => []),
+    loadStrongsLexicon().catch(() => ({ list: [] as LexiconWord[], map: new Map<string, LexiconWord>() })),
+    loadPeople().catch(() => []),
+    loadPlaces().catch(() => []),
   ]);
 
+  const stopWords = new Set([
+    'what', 'does', 'bible', 'about', 'with', 'from', 'that', 'this', 'explain', 'summarize',
+    'provide', 'thorough', 'biblical', 'study', 'theological', 'synthesis', 'meaning', 'total',
+    'occurrences', 'across', 'verses', 'their', 'where', 'when', 'which', 'have', 'into',
+    'history', 'comprehensive', 'significance', 'known', 'relationships', 'passages', 'description',
+    'located', 'historical', 'geographical', 'major', 'events', 'occurred', 'here', 'theme',
+  ]);
   const qTerms = question
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((t) => t.length >= 4 && !['what', 'does', 'bible', 'about', 'with', 'from', 'that', 'this', 'explain', 'summarize'].includes(t));
+    .filter((t) => t.length >= 4 && !stopWords.has(t));
 
-  // Retrieve matching verses across Bible
+  // Extract explicit Strong's numbers mentioned in question (e.g. G2962, H430)
+  const mentionedStrongs = Array.from(new Set((question.match(/\b[GH]\d{1,5}\b/gi) || []).map((s) => s.toUpperCase())));
+
+  // Retrieve matching verses across Bible (defensively guarded for custom imported JSONs)
   const retrievedVerses: Array<{ cid: string; text: string }> = [];
   const seenV = new Set<string>();
   const addV = (cid: string) => {
@@ -471,9 +542,14 @@ export async function askLocalStudyAssistant(
 
   if (qTerms.length > 0 && retrievedVerses.length < 8) {
     outer: for (const [bk, chaps] of Object.entries(bible)) {
+      if (!Array.isArray(chaps)) continue;
       for (let ci = 0; ci < chaps.length; ci++) {
-        for (let vi = 0; vi < chaps[ci].length; vi++) {
-          const low = chaps[ci][vi].toLowerCase();
+        const vsArr = chaps[ci];
+        if (!Array.isArray(vsArr)) continue;
+        for (let vi = 0; vi < vsArr.length; vi++) {
+          const vText = vsArr[vi];
+          if (typeof vText !== 'string') continue;
+          const low = vText.toLowerCase();
           const hits = qTerms.filter((term) => low.includes(term)).length;
           if (hits >= Math.min(2, qTerms.length)) {
             addV(`${bk}.${ci + 1}.${vi + 1}`);
@@ -496,13 +572,70 @@ export async function askLocalStudyAssistant(
     .filter((d) => qTerms.some((term) => d.title.toLowerCase().includes(term) || d.extractedText.toLowerCase().includes(term)))
     .slice(0, 3);
 
-  const lexWords: LexiconWord[] = interlinear
-    .map((t) => t.lexicon)
-    .filter((w): w is LexiconWord => Boolean(w))
-    .slice(0, 8);
+  const lexByStrongs = new Map<string, LexiconWord>();
+  for (const s of mentionedStrongs) {
+    const w = strongsData.map.get(s);
+    if (w) lexByStrongs.set(w.strongsNumber, w);
+  }
+  for (const tok of interlinear) {
+    if (tok.lexicon && !lexByStrongs.has(tok.lexicon.strongsNumber)) {
+      lexByStrongs.set(tok.lexicon.strongsNumber, tok.lexicon);
+    }
+  }
+  const lexWords: LexiconWord[] = Array.from(lexByStrongs.values()).slice(0, 8);
+
+  const qLower = question.toLowerCase();
+  const matchedPeople = allPeople
+    .filter((p) => {
+      const base = p.name.split('(')[0].trim();
+      return base.length >= 4 && new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(qLower);
+    })
+    .slice(0, 4);
+  const matchedPlaces = allPlaces
+    .filter((pl) => {
+      const base = pl.name.split('(')[0].trim();
+      return base.length >= 4 && new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(qLower);
+    })
+    .slice(0, 4);
 
   const buildDet = (warning?: string): LocalAIResponse => {
     const sections: StudyResponseSection[] = [];
+    if (lexWords.length > 0 && mentionedStrongs.length > 0) {
+      sections.push({
+        title: 'Original-Language Lexicon Analysis',
+        accent: 'purple',
+        body: lexWords
+          .map(
+            (w) =>
+              `• **${w.originalScript}** (*${w.transliteration}*, \`${w.strongsNumber}\`, ${w.language}): **${w.shortDefinition}**. ${w.fullDefinition || ''}${w.rootWord ? ` *(Root: ${w.rootWord})*` : ''}`
+          )
+          .join('\n\n'),
+      });
+    }
+    if (matchedPeople.length > 0) {
+      sections.push({
+        title: 'Biblical People & Biographical Context',
+        accent: 'gold',
+        body: matchedPeople
+          .map(
+            (p) =>
+              `• **${p.name}**${(p.alt || []).length ? ` *(also ${(p.alt || []).join(', ')})*` : ''}: ${p.bio || 'Mentioned across Scripture.'}${(p.rels || []).length ? `\n  Relationships: ${(p.rels || []).slice(0, 8).map((r) => `${r.name} (${r.rel})`).join(', ')}` : ''}`
+          )
+          .join('\n\n'),
+      });
+    }
+    if (matchedPlaces.length > 0) {
+      sections.push({
+        title: 'Biblical Geography & Historical Setting',
+        accent: 'green',
+        body: matchedPlaces
+          .map(
+            (pl) =>
+              `• **${pl.name}**${pl.type ? ` *(${pl.type})*` : ''}${pl.lat != null && pl.lon != null ? ` · \`${pl.lat.toFixed(3)}°N, ${pl.lon.toFixed(3)}°E\`` : ''}: ${pl.desc || 'Biblical location recorded in Scripture.'}`
+          )
+          .join('\n\n'),
+      });
+    }
     if (retrievedVerses.length > 0) {
       sections.push({
         title: 'Scripture Witness',
@@ -534,9 +667,9 @@ export async function askLocalStudyAssistant(
         ].join('\n\n'),
       });
     }
-    const summary = `Found ${retrievedVerses.length} matching Scripture passages, ${matchedTopics.length} Thompson topics, and ${matchedNotes.length + matchedDocs.length} personal research matches locally.`;
+    const summary = `Synthesized locally from ${retrievedVerses.length} Scripture passages, ${matchedTopics.length} Thompson topics, ${lexWords.length} lexicon entries, and ${matchedNotes.length + matchedDocs.length} personal research items (100% offline, zero cloud AI).`;
     return {
-      id: `res-${crypto.randomUUID().slice(0, 8)}`,
+      id: safeId('res'),
       question,
       anchorRef,
       mode: 'deterministic_local',
@@ -581,7 +714,7 @@ Answer thoroughly with Markdown ## headings and cite supporting Scripture refere
     }
     const parsed = parseMarkdownSections(safeText);
     return {
-      id: `res-${crypto.randomUUID().slice(0, 8)}`,
+      id: safeId('res'),
       question,
       anchorRef,
       mode: config.provider === 'webgpu' ? 'local_webgpu' : 'local_loopback',

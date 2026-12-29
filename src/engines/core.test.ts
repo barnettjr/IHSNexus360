@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { extractScriptureReferences, formatCanonicalRef, validateScriptureReferences } from '../data/books';
 import { assertNoCloudAI, isLoopbackUrl } from './privacyGuard';
 
-describe('Scriptura Web Core Engines', () => {
+describe('IHS Nexus 360 Web Core Engines', () => {
   it('extracts and validates canonical Scripture references accurately', () => {
     const refs = extractScriptureReferences('Compare Genesis 1:1 with John 1:1 and Romans 10:13.');
     expect(refs).toEqual(['GEN.1.1', 'JHN.1.1', 'ROM.10.13']);

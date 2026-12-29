@@ -1,5 +1,5 @@
 /**
- * PrivacyGuard — Enforces Scriptura's absolute ZERO CLOUD AI guarantee.
+ * PrivacyGuard — Enforces IHS Nexus 360's absolute ZERO CLOUD AI guarantee.
  * Never permits requests to Gemini API, OpenAI, Anthropic, or any hosted AI inference service.
  */
 
@@ -31,15 +31,30 @@ export function assertNoCloudAI(urlStr: string): void {
   const host = u.hostname.toLowerCase();
   for (const blocked of BLOCKED_CLOUD_AI_HOSTS) {
     if (host === blocked || host.endsWith(`.${blocked}`)) {
-      throw new Error(`PrivacyGuard blocked cloud AI endpoint (${host}). Scriptura never uses cloud AI.`);
+      throw new Error(`PrivacyGuard blocked cloud AI endpoint (${host}). IHS Nexus 360 never uses cloud AI.`);
     }
   }
 }
 
-export async function guardedLocalLLMFetch(urlStr: string, init: RequestInit): Promise<Response> {
+export async function guardedLocalLLMFetch(
+  urlStr: string,
+  init: RequestInit,
+  timeoutMs = 15000
+): Promise<Response> {
   assertNoCloudAI(urlStr);
   if (!isLoopbackUrl(urlStr)) {
     throw new Error(`PrivacyGuard: Local LLM endpoints must be loopback (127.0.0.1 / localhost). Blocked: ${urlStr}`);
   }
-  return fetch(urlStr, init);
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(urlStr, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error(`Timed out after ${Math.round(timeoutMs / 1000)}s waiting for local server at ${urlStr}`);
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
 }

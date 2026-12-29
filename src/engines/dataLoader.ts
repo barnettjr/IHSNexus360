@@ -33,9 +33,15 @@ let sermonsCache: SermonItem[] | null = null;
 const sermonTranscriptBucketCache = new Map<number, Record<string, string>>();
 
 async function fetchJson<T>(relativePath: string): Promise<T> {
-  const res = await fetch(`./data/${relativePath}`);
-  if (!res.ok) throw new Error(`Failed to load ./data/${relativePath} (${res.status})`);
-  return res.json() as Promise<T>;
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), 18000);
+  try {
+    const res = await fetch(`./data/${relativePath}`, { signal: controller.signal });
+    if (!res.ok) throw new Error(`Failed to load ./data/${relativePath} (${res.status})`);
+    return (await res.json()) as T;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
 }
 
 export async function loadBibleTranslation(code: string): Promise<BibleTextData> {
@@ -293,11 +299,14 @@ export async function findVersesMentioningName(
   const rx = new RegExp(`\\b${escaped}\\b`, 'i');
   const out: Array<{ cid: string; text: string }> = [];
   for (const [bk, chaps] of Object.entries(bible)) {
+    if (!Array.isArray(chaps)) continue;
     for (let ci = 0; ci < chaps.length; ci++) {
       const vsArr = chaps[ci];
+      if (!Array.isArray(vsArr)) continue;
       for (let vi = 0; vi < vsArr.length; vi++) {
-        if (rx.test(vsArr[vi])) {
-          out.push({ cid: `${bk}.${ci + 1}.${vi + 1}`, text: vsArr[vi] });
+        const text = vsArr[vi];
+        if (typeof text === 'string' && rx.test(text)) {
+          out.push({ cid: `${bk}.${ci + 1}.${vi + 1}`, text });
           if (out.length >= limit) return out;
         }
       }

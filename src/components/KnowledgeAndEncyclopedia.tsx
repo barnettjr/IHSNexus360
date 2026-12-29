@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
+  ArrowLeft,
   BookOpen,
   ChevronLeft,
   ChevronRight,
   Cloud,
   Cpu,
   Download,
+  ExternalLink,
   HardDrive,
   Lock,
   MapPin,
   Minus,
+  Navigation,
   Plus,
   RefreshCw,
   Search,
@@ -18,6 +21,7 @@ import {
   Sparkles,
   StickyNote,
   Trash2,
+  Type,
   Upload,
   Users,
   X,
@@ -57,6 +61,7 @@ export const TopicsView: React.FC<{
   selectedTopicId: string;
   primaryTranslation: string;
   notes: PersonalNote[];
+  mobileInitialDetail?: boolean;
   onSelectTopic: (id: string) => void;
   onCreateTopic: (name: string, category: string, description: string) => void;
   onNavigateVerse: (cid: string) => void;
@@ -68,6 +73,7 @@ export const TopicsView: React.FC<{
   selectedTopicId,
   primaryTranslation,
   notes,
+  mobileInitialDetail = false,
   onSelectTopic,
   onCreateTopic,
   onNavigateVerse,
@@ -79,7 +85,12 @@ export const TopicsView: React.FC<{
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState('Theology');
   const [newDesc, setNewDesc] = useState('');
+  const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (mobileInitialDetail) setMobileShowDetail(true);
+  }, [mobileInitialDetail, selectedTopicId]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -125,12 +136,16 @@ export const TopicsView: React.FC<{
   }, [topics, active]);
 
   return (
-    <div className="flex flex-col md:flex-row h-full overflow-hidden">
-      <aside className="w-full md:w-[300px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
+      <aside
+        className={`${
+          mobileShowDetail ? 'hidden' : 'flex'
+        } md:flex w-full md:w-[300px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 min-w-0 overflow-hidden`}
+      >
         <div className="flex items-center justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             <h2 className="font-serif-editorial text-lg font-bold">Thompson Topics</h2>
-            <p className="text-[11px] text-[var(--ink-secondary)]">{topics.length.toLocaleString()} topic chains</p>
+            <p className="text-xs text-[var(--ink-secondary)]">{topics.length.toLocaleString()} topic chains</p>
           </div>
           <button
             type="button"
@@ -139,7 +154,7 @@ export const TopicsView: React.FC<{
               setNewDesc('');
               dialogRef.current?.showModal();
             }}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0"
           >
             <Plus className="w-3.5 h-3.5" /> Add Topic
           </button>
@@ -156,12 +171,15 @@ export const TopicsView: React.FC<{
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-1.5">
+        <div className="flex-1 overflow-y-auto space-y-1.5 min-w-0">
           {filtered.map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => onSelectTopic(t.id)}
+              onClick={() => {
+                onSelectTopic(t.id);
+                setMobileShowDetail(true);
+              }}
               className={`w-full text-left p-2.5 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
                 active?.id === t.id
                   ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
@@ -169,7 +187,7 @@ export const TopicsView: React.FC<{
               }`}
             >
               <span
-                className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded shrink-0 ${
                   active?.id === t.id ? 'bg-[var(--bronze-btn)] text-white' : 'bg-[var(--bg-insight)] text-[var(--bronze-btn)]'
                 }`}
               >
@@ -177,7 +195,7 @@ export const TopicsView: React.FC<{
               </span>
               <div className="min-w-0">
                 <div className="text-xs font-bold truncate">{t.name}</div>
-                <div className="text-[10px] text-[var(--ink-secondary)]">
+                <div className="text-xs text-[var(--ink-secondary)] truncate">
                   {t.category} · {t.keyVerses.length} verses
                 </div>
               </div>
@@ -186,127 +204,149 @@ export const TopicsView: React.FC<{
         </div>
       </aside>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        {active && (
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div className="space-y-2 pb-4 border-b border-[var(--border-warm)]">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-2 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white text-xs font-mono font-bold">
-                      CHAIN #{active.chainNumber}
-                    </span>
-                    <span className="text-xs font-semibold text-[var(--ink-secondary)]">{active.category}</span>
+      <div className={`${mobileShowDetail ? 'flex' : 'hidden'} md:flex flex-1 flex-col min-w-0 overflow-hidden`}>
+        <div className="md:hidden px-3 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] flex items-center justify-between gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowDetail(false)}
+            className="flex items-center gap-1.5 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> All Topics ({topics.length.toLocaleString()})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setNewName('');
+              setNewDesc('');
+              dialogRef.current?.showModal();
+            }}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-3 h-3" /> Add
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 min-w-0">
+          {active && (
+            <div className="max-w-4xl mx-auto space-y-5 min-w-0">
+              <div className="space-y-2 pb-4 border-b border-[var(--border-warm)] min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white text-xs font-mono font-bold">
+                        CHAIN #{active.chainNumber}
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--ink-secondary)]">{active.category}</span>
+                    </div>
+                    <h1 className="font-serif-editorial text-2xl sm:text-3xl font-bold break-words">{active.name}</h1>
                   </div>
-                  <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onAddNoteForTopic(active)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                    >
+                      <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAskLocalAI(
+                          `Synthesize the biblical theme and Thompson Chain Topic #${active.chainNumber}: "${active.name}" (${active.category}). Description: ${active.description}. Key scriptures in this chain: ${active.keyVerses
+                            .slice(0, 12)
+                            .map(formatCanonicalRef)
+                            .join(', ')}. Related topics: ${relatedObjs
+                            .slice(0, 6)
+                            .map((r) => `#${r.chainNumber} ${r.name}`)
+                            .join(', ')}. Trace how this theme develops from the Old Testament to the New Testament and highlight key cross-references.`
+                        )
+                      }
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
+                    </button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onAddNoteForTopic(active)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
-                  >
-                    <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onAskLocalAI(
-                        `Synthesize the biblical theme and Thompson Chain Topic #${active.chainNumber}: "${active.name}" (${active.category}). Description: ${active.description}. Key scriptures in this chain: ${active.keyVerses
-                          .slice(0, 12)
-                          .map(formatCanonicalRef)
-                          .join(', ')}. Related topics: ${relatedObjs
-                          .slice(0, 6)
-                          .map((r) => `#${r.chainNumber} ${r.name}`)
-                          .join(', ')}. Trace how this theme develops from the Old Testament to the New Testament and highlight key cross-references.`
-                      )
-                    }
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
-                  </button>
-                </div>
+                <p className="text-sm text-[var(--ink-secondary)] break-words">{active.description}</p>
               </div>
-              <p className="text-sm text-[var(--ink-secondary)]">{active.description}</p>
-            </div>
 
-            {(() => {
-              const linked = notes.filter((n) => (n.linkedTopicIds || []).includes(active.id));
-              if (linked.length === 0) return null;
-              return (
-                <div className="space-y-1.5">
+              {(() => {
+                const linked = notes.filter((n) => (n.linkedTopicIds || []).includes(active.id));
+                if (linked.length === 0) return null;
+                return (
+                  <div className="space-y-1.5">
+                    <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                      Your Notes on this Topic ({linked.length})
+                    </h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {linked.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => onOpenNote(n.id)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                        >
+                          <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {relatedObjs.length > 0 && (
+                <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                    Your Notes on this Topic ({linked.length})
+                    Related Thompson Chains ({relatedObjs.length})
                   </h3>
                   <div className="flex flex-wrap gap-1.5">
-                    {linked.map((n) => (
+                    {relatedObjs.map((rel) => (
                       <button
-                        key={n.id}
+                        key={rel.id}
                         type="button"
-                        onClick={() => onOpenNote(n.id)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                        onClick={() => onSelectTopic(rel.id)}
+                        className="px-3 py-1 rounded-full bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
                       >
-                        <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
+                        <span className="font-mono text-[var(--bronze-btn)] mr-1">#{rel.chainNumber}</span>
+                        {rel.name}
                       </button>
                     ))}
                   </div>
                 </div>
-              );
-            })()}
+              )}
 
-            {relatedObjs.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                  Related Thompson Chains ({relatedObjs.length})
+                  Canonical Scripture Chain ({active.keyVerses.length} verses)
                 </h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {relatedObjs.map((rel) => (
-                    <button
-                      key={rel.id}
-                      type="button"
-                      onClick={() => onSelectTopic(rel.id)}
-                      className="px-3 py-1 rounded-full bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
-                    >
-                      <span className="font-mono text-[var(--bronze-btn)] mr-1">#{rel.chainNumber}</span>
-                      {rel.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                Canonical Scripture Chain ({active.keyVerses.length} verses)
-              </h3>
-              {active.keyVerses.map((cid, idx) => (
-                <button
-                  key={`${cid}-${idx}`}
-                  type="button"
-                  onClick={() => onNavigateVerse(cid)}
-                  className="w-full text-left p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer flex items-start gap-3"
-                >
-                  <span className="w-6 h-6 rounded-full bg-[var(--gold-accent)] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                    {idx + 1}
-                  </span>
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-sky-800 dark:text-sky-300">{formatCanonicalRef(cid)}</span>
-                      {idx + 1 < active.keyVerses.length && (
-                        <span className="text-[11px] text-[var(--ink-secondary)]">
-                          Next → {formatCanonicalRef(active.keyVerses[idx + 1])}
-                        </span>
-                      )}
+                {active.keyVerses.map((cid, idx) => (
+                  <button
+                    key={`${cid}-${idx}`}
+                    type="button"
+                    onClick={() => onNavigateVerse(cid)}
+                    className="w-full text-left p-3.5 sm:p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer flex items-start gap-3 min-w-0 overflow-hidden"
+                  >
+                    <span className="w-6 h-6 rounded-full bg-[var(--gold-accent)] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      {idx + 1}
+                    </span>
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-sky-800 dark:text-sky-300">{formatCanonicalRef(cid)}</span>
+                        {idx + 1 < active.keyVerses.length && (
+                          <span className="text-xs text-[var(--ink-secondary)]">
+                            Next → {formatCanonicalRef(active.keyVerses[idx + 1])}
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-serif-editorial text-sm text-[var(--ink-primary)] break-words">
+                        &ldquo;{getVerseTextSync(primaryTranslation, cid) || 'Open verse in Bible Reader'}&rdquo;
+                      </p>
                     </div>
-                    <p className="font-serif-editorial text-sm text-[var(--ink-primary)]">
-                      &ldquo;{getVerseTextSync(primaryTranslation, cid) || 'Open verse in Bible Reader'}&rdquo;
-                    </p>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Native <dialog> Modal for Adding a Topic (with live duplicate guard!) */}
@@ -415,6 +455,7 @@ export const PeopleView: React.FC<{
   selectedPersonId: string;
   primaryTranslation: string;
   notes: PersonalNote[];
+  mobileInitialDetail?: boolean;
   onSelectPerson: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
@@ -424,6 +465,7 @@ export const PeopleView: React.FC<{
   selectedPersonId,
   primaryTranslation,
   notes,
+  mobileInitialDetail = false,
   onSelectPerson,
   onNavigateVerse,
   onOpenNote,
@@ -433,6 +475,11 @@ export const PeopleView: React.FC<{
   const [people, setPeople] = useState<BiblicalPerson[]>([]);
   const [search, setSearch] = useState('');
   const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
+  const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
+
+  useEffect(() => {
+    if (mobileInitialDetail) setMobileShowDetail(true);
+  }, [mobileInitialDetail, selectedPersonId]);
 
   useEffect(() => {
     loadPeople().then(setPeople);
@@ -466,13 +513,17 @@ export const PeopleView: React.FC<{
   }, [active?.id, primaryTranslation]);
 
   return (
-    <div className="flex flex-col md:flex-row h-full overflow-hidden">
-      <aside className="w-full md:w-[290px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
+      <aside
+        className={`${
+          mobileShowDetail ? 'hidden' : 'flex'
+        } md:flex w-full md:w-[290px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 min-w-0 overflow-hidden`}
+      >
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
             <Users className="w-4 h-4 text-[var(--bronze-btn)]" /> Biblical People
           </h2>
-          <p className="text-[11px] text-[var(--ink-secondary)]">{people.length.toLocaleString()} deduplicated people</p>
+          <p className="text-xs text-[var(--ink-secondary)]">{people.length.toLocaleString()} deduplicated people</p>
         </div>
         <input
           type="search"
@@ -481,18 +532,21 @@ export const PeopleView: React.FC<{
           placeholder="Search Job, Eliphaz, David, Paul..."
           className="w-full px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
         />
-        <div className="flex-1 overflow-y-auto space-y-1.5">
+        <div className="flex-1 overflow-y-auto space-y-1.5 min-w-0">
           {filtered.map((p) => (
             <button
               key={p.id}
               type="button"
-              onClick={() => onSelectPerson(p.id)}
+              onClick={() => {
+                onSelectPerson(p.id);
+                setMobileShowDetail(true);
+              }}
               className={`w-full text-left p-2.5 rounded-xl border cursor-pointer ${
                 active?.id === p.id ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
               }`}
             >
               <div className="text-xs font-bold truncate">{p.name}</div>
-              <div className="text-[10px] text-[var(--ink-secondary)]">
+              <div className="text-xs text-[var(--ink-secondary)] truncate">
                 {(p.vc ?? p.verses?.length ?? 0).toLocaleString()} verses · {(p.rels || []).length} relationships
               </div>
             </button>
@@ -500,132 +554,160 @@ export const PeopleView: React.FC<{
         </div>
       </aside>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        {active && (
-          <div className="max-w-4xl mx-auto space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
-              <div>
-                <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
-                {(active.alt || []).length > 0 && (
-                  <p className="text-xs text-[var(--ink-secondary)] mt-1">Also known as: {(active.alt || []).join(', ')}</p>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onAddNoteForPerson(active, matchedVerses.slice(0, 6).map((v) => v.cid))}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
-                >
-                  <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAskLocalAI(
-                      `Provide a comprehensive biblical biography and theological significance study of ${active.name}${
-                        (active.alt || []).length ? ` (also known as ${(active.alt || []).join(', ')})` : ''
-                      }. Bio: ${active.bio || 'N/A'}. Known biblical relationships: ${
-                        (active.rels || [])
+      <div className={`${mobileShowDetail ? 'flex' : 'hidden'} md:flex flex-1 flex-col min-w-0 overflow-hidden`}>
+        <div className="md:hidden px-3 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] flex items-center justify-between shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowDetail(false)}
+            className="flex items-center gap-1.5 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> All People ({people.length.toLocaleString()})
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 min-w-0">
+          {active && (
+            <div className="max-w-4xl mx-auto space-y-5 min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)] min-w-0">
+                <div className="min-w-0">
+                  <h1 className="font-serif-editorial text-2xl sm:text-3xl font-bold break-words">{active.name}</h1>
+                  {(active.alt || []).length > 0 && (
+                    <p className="text-xs text-[var(--ink-secondary)] mt-1 break-words">Also known as: {(active.alt || []).join(', ')}</p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onAddNoteForPerson(active, matchedVerses.slice(0, 6).map((v) => v.cid))}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskLocalAI(
+                        `Provide a comprehensive biblical biography and theological significance study of ${active.name}${
+                          (active.alt || []).length ? ` (also known as ${(active.alt || []).join(', ')})` : ''
+                        }. Bio: ${active.bio || 'N/A'}. Known biblical relationships: ${
+                          (active.rels || [])
+                            .slice(0, 10)
+                            .map((r) => `${r.name} (${r.rel})`)
+                            .join(', ') || 'None listed'
+                        }. Key passages: ${matchedVerses
                           .slice(0, 10)
-                          .map((r) => `${r.name} (${r.rel})`)
-                          .join(', ') || 'None listed'
-                      }. Key passages: ${matchedVerses
-                        .slice(0, 10)
-                        .map((v) => formatCanonicalRef(v.cid))
-                        .join(', ')}. Summarize their role in redemptive history and lessons from their life.`
-                    )
-                  }
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
-                </button>
+                          .map((v) => formatCanonicalRef(v.cid))
+                          .join(', ')}. Summarize their role in redemptive history and lessons from their life.`
+                      )
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
+                  </button>
+                </div>
               </div>
-            </div>
 
-            {(() => {
-              const linked = notes.filter((n) => (n.linkedEntityIds || []).includes(active.id));
-              if (linked.length === 0) return null;
-              return (
-                <div className="space-y-1.5">
+              {(() => {
+                const linked = notes.filter((n) => (n.linkedEntityIds || []).includes(active.id));
+                if (linked.length === 0) return null;
+                return (
+                  <div className="space-y-1.5">
+                    <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                      Your Notes ({linked.length})
+                    </h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {linked.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => onOpenNote(n.id)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                        >
+                          <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {active.bio && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] font-serif-editorial text-sm leading-relaxed break-words">
+                  {active.bio}
+                </div>
+              )}
+
+              {(active.rels || []).length > 0 && (
+                <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                    Your Notes ({linked.length})
+                    Biblical Relationships ({(active.rels || []).length})
                   </h3>
-                  <div className="flex flex-wrap gap-1.5">
-                    {linked.map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => onOpenNote(n.id)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
-                      >
-                        <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap gap-2">
+                    {(active.rels || []).map((r, i) => {
+                      const target = people.find((p) => p.name.toLowerCase() === r.name.toLowerCase());
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => target && onSelectPerson(target.id)}
+                          className="px-3 py-1.5 rounded-xl bg-[var(--bg-insight)] border border-[var(--border-warm)] text-xs cursor-pointer hover:border-[var(--bronze-btn)]"
+                        >
+                          <span className="font-bold text-[var(--ink-primary)]">{r.name}</span>
+                          <span className="text-[var(--bronze-btn)] ml-1.5">({r.rel})</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              );
-            })()}
+              )}
 
-            {active.bio && (
-              <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] font-serif-editorial text-sm leading-relaxed">
-                {active.bio}
-              </div>
-            )}
-
-            {(active.rels || []).length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                  Biblical Relationships ({(active.rels || []).length})
+                  Scripture References ({(active.vc ?? matchedVerses.length).toLocaleString()} mentions · showing {matchedVerses.length})
                 </h3>
-                <div className="flex flex-wrap gap-2">
-                  {(active.rels || []).map((r, i) => {
-                    const target = people.find((p) => p.name.toLowerCase() === r.name.toLowerCase());
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => target && onSelectPerson(target.id)}
-                        className="px-3 py-1.5 rounded-xl bg-[var(--bg-insight)] border border-[var(--border-warm)] text-xs cursor-pointer hover:border-[var(--bronze-btn)]"
-                      >
-                        <span className="font-bold text-[var(--ink-primary)]">{r.name}</span>
-                        <span className="text-[var(--bronze-btn)] ml-1.5">({r.rel})</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {matchedVerses.map(({ cid, text }) => (
+                  <button
+                    key={cid}
+                    type="button"
+                    onClick={() => onNavigateVerse(cid)}
+                    className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1 min-w-0 break-words"
+                  >
+                    <div className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</div>
+                    <p className="font-serif-editorial text-sm">{text}</p>
+                  </button>
+                ))}
               </div>
-            )}
-
-            <div className="space-y-2">
-              <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                Scripture References ({(active.vc ?? matchedVerses.length).toLocaleString()} mentions · showing {matchedVerses.length})
-              </h3>
-              {matchedVerses.map(({ cid, text }) => (
-                <button
-                  key={cid}
-                  type="button"
-                  onClick={() => onNavigateVerse(cid)}
-                  className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
-                >
-                  <div className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</div>
-                  <p className="font-serif-editorial text-sm">{text}</p>
-                </button>
-              ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
 };
 
 // ============================================================================
-// 3. BIBLICAL PLACES (Interactive Leaflet Map Flying to GPS Coordinates!)
+// 3. BIBLICAL PLACES (Interactive English Map + Open in Local Device Maps!)
 // ============================================================================
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function getNativeMapsUrl(lat: number, lon: number, name: string): string {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const encName = encodeURIComponent(name);
+  if (/iPhone|iPad|iPod|Macintosh/i.test(ua)) {
+    return `https://maps.apple.com/?ll=${lat},${lon}&q=${encName}`;
+  }
+  if (/Android/i.test(ua)) {
+    return `geo:${lat},${lon}?q=${lat},${lon}(${encName})`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+}
+
 export const PlacesView: React.FC<{
   selectedPlaceId: string;
   primaryTranslation: string;
   notes: PersonalNote[];
+  mobileInitialDetail?: boolean;
   onSelectPlace: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
@@ -635,6 +717,7 @@ export const PlacesView: React.FC<{
   selectedPlaceId,
   primaryTranslation,
   notes,
+  mobileInitialDetail = false,
   onSelectPlace,
   onNavigateVerse,
   onOpenNote,
@@ -644,9 +727,16 @@ export const PlacesView: React.FC<{
   const [places, setPlaces] = useState<BiblicalPlace[]>([]);
   const [search, setSearch] = useState('');
   const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
+  const [mapStyle, setMapStyle] = useState<'english' | 'satellite' | 'osm'>('english');
+  const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
   const mapElRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayersRef = useRef<L.TileLayer[]>([]);
   const markerRef = useRef<L.CircleMarker | null>(null);
+
+  useEffect(() => {
+    if (mobileInitialDetail) setMobileShowDetail(true);
+  }, [mobileInitialDetail, selectedPlaceId]);
 
   useEffect(() => {
     loadPlaces().then(setPlaces);
@@ -673,43 +763,126 @@ export const PlacesView: React.FC<{
     };
   }, [active?.id, primaryTranslation]);
 
+  // Initialize Leaflet map once
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
     const map = L.map(mapElRef.current).setView([31.777, 35.235], 7);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(map);
     mapRef.current = map;
     return () => {
       map.remove();
       mapRef.current = null;
+      tileLayersRef.current = [];
     };
   }, []);
 
+  // Switch tile layers cleanly (English Esri default / Satellite + English Labels / CARTO Voyager OSM)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    for (const lyr of tileLayersRef.current) lyr.remove();
+    tileLayersRef.current = [];
+
+    if (mapStyle === 'english') {
+      const esriEn = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Tiles &copy; Esri (English Labels)',
+          maxZoom: 19,
+        }
+      ).addTo(map);
+      tileLayersRef.current.push(esriEn);
+    } else if (mapStyle === 'satellite') {
+      const sat = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Imagery &copy; Esri',
+          maxZoom: 19,
+        }
+      ).addTo(map);
+      const labels = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Labels &copy; Esri',
+          maxZoom: 19,
+        }
+      ).addTo(map);
+      tileLayersRef.current.push(sat, labels);
+    } else {
+      const carto = L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+        {
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+          subdomains: 'abcd',
+          maxZoom: 20,
+        }
+      ).addTo(map);
+      tileLayersRef.current.push(carto);
+    }
+  }, [mapStyle]);
+
+  // Recalculate Leaflet container dimensions when toggling mobile detail view
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (mapRef.current) {
+        mapRef.current.invalidateSize();
+        if (active && active.lat != null && active.lon != null) {
+          mapRef.current.setView([active.lat, active.lon], 9);
+        }
+      }
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [mobileShowDetail, active?.id]);
+
+  // Place dot marker + interactive "Open in Local Maps" popup
   useEffect(() => {
     if (!mapRef.current || !active || active.lat == null || active.lon == null) return;
-    mapRef.current.flyTo([active.lat, active.lon], 9, { duration: 0.75 });
+    const { lat, lon } = active;
+    mapRef.current.flyTo([lat, lon], 9, { duration: 0.7 });
     if (markerRef.current) markerRef.current.remove();
-    markerRef.current = L.circleMarker([active.lat, active.lon], {
-      radius: 9,
+
+    const safeName = escapeHtml(active.name);
+    const safeType = escapeHtml(active.type || 'Biblical Place');
+    const encName = encodeURIComponent(active.name);
+    const appleUrl = `https://maps.apple.com/?ll=${lat},${lon}&q=${encName}`;
+    const googleUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+    const geoUrl = `geo:${lat},${lon}?q=${lat},${lon}(${encName})`;
+
+    const popupHtml = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; min-width: 175px; line-height: 1.4;">
+        <div style="font-weight: 700; font-size: 13px; color: #2C2218;">${safeName}</div>
+        <div style="font-size: 11px; color: #6F5E4D; margin-bottom: 6px;">${safeType} · ${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E</div>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <a href="${appleUrl}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; padding: 5px 8px; border-radius: 6px; background: #8E622B; color: #fff; font-weight: 700; font-size: 11px; text-decoration: none;">Open in Apple Maps ↗</a>
+          <a href="${googleUrl}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; padding: 5px 8px; border-radius: 6px; background: #F5EFE3; color: #2C2218; border: 1px solid #D4A459; font-weight: 700; font-size: 11px; text-decoration: none;">Open in Google Maps ↗</a>
+          <a href="${geoUrl}" style="display:block; text-align:center; padding: 4px 8px; border-radius: 6px; background: #FAF6EE; color: #8E622B; font-weight: 600; font-size: 10px; text-decoration: none;">Open in Device Maps App</a>
+        </div>
+      </div>
+    `;
+
+    markerRef.current = L.circleMarker([lat, lon], {
+      radius: 10,
       color: '#8E622B',
       fillColor: '#E0B262',
-      fillOpacity: 0.9,
+      fillOpacity: 0.92,
       weight: 3,
     })
-      .bindPopup(`<b>${active.name}</b><br/>${active.type || 'Biblical Place'}`)
+      .bindPopup(popupHtml)
       .addTo(mapRef.current)
       .openPopup();
   }, [active]);
 
   return (
-    <div className="flex flex-col md:flex-row h-full overflow-hidden">
-      <aside className="w-full md:w-[290px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
+      <aside
+        className={`${
+          mobileShowDetail ? 'hidden' : 'flex'
+        } md:flex w-full md:w-[290px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 min-w-0 overflow-hidden`}
+      >
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
             <MapPin className="w-4 h-4 text-[var(--bronze-btn)]" /> Biblical Places
           </h2>
-          <p className="text-[11px] text-[var(--ink-secondary)]">{places.length.toLocaleString()} mapped locations</p>
+          <p className="text-xs text-[var(--ink-secondary)]">{places.length.toLocaleString()} mapped locations</p>
         </div>
         <input
           type="search"
@@ -718,18 +891,21 @@ export const PlacesView: React.FC<{
           placeholder="Search Jerusalem, Galilee, Babylon..."
           className="w-full px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
         />
-        <div className="flex-1 overflow-y-auto space-y-1.5">
+        <div className="flex-1 overflow-y-auto space-y-1.5 min-w-0">
           {filtered.map((pl) => (
             <button
               key={pl.id}
               type="button"
-              onClick={() => onSelectPlace(pl.id)}
+              onClick={() => {
+                onSelectPlace(pl.id);
+                setMobileShowDetail(true);
+              }}
               className={`w-full text-left p-2.5 rounded-xl border cursor-pointer ${
                 active?.id === pl.id ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
               }`}
             >
               <div className="text-xs font-bold truncate">{pl.name}</div>
-              <div className="text-[10px] text-[var(--ink-secondary)]">
+              <div className="text-xs text-[var(--ink-secondary)] truncate">
                 {pl.type || 'Place'} · {(pl.vc ?? pl.verses?.length ?? 0).toLocaleString()} verses
               </div>
             </button>
@@ -737,105 +913,155 @@ export const PlacesView: React.FC<{
         </div>
       </aside>
 
-      <div className="flex-1 overflow-y-auto p-6 space-y-5">
-        <div className="max-w-4xl mx-auto space-y-5">
-          {active && (
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
-                {active.lat != null && active.lon != null && (
-                  <span className="text-xs font-mono text-[var(--bronze-btn)]">
-                    {active.lat.toFixed(4)}° N, {active.lon.toFixed(4)}° E{active.type ? ` · ${active.type}` : ''}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onAddNoteForPlace(active, matchedVerses.slice(0, 6).map((v) => v.cid))}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
-                >
-                  <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAskLocalAI(
-                      `Provide a historical, geographical, and biblical significance study of the biblical place ${active.name}${
-                        active.type ? ` (${active.type})` : ''
-                      }${
-                        active.lat != null && active.lon != null
-                          ? ` located at ${active.lat.toFixed(3)}°N, ${active.lon.toFixed(3)}°E`
-                          : ''
-                      }. Description: ${active.desc || 'N/A'}. Key scripture passages: ${matchedVerses
-                        .slice(0, 10)
-                        .map((v) => formatCanonicalRef(v.cid))
-                        .join(', ')}. Explain the major biblical events that occurred here and their significance.`
-                    )
-                  }
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
-                </button>
-              </div>
-            </div>
-          )}
+      <div className={`${mobileShowDetail ? 'flex' : 'hidden'} md:flex flex-1 flex-col min-w-0 overflow-hidden`}>
+        <div className="md:hidden px-3 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] flex items-center justify-between shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowDetail(false)}
+            className="flex items-center gap-1.5 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> All Places ({places.length.toLocaleString()})
+          </button>
+        </div>
 
-          {active &&
-            (() => {
-              const linked = notes.filter((n) => (n.linkedEntityIds || []).includes(active.id));
-              if (linked.length === 0) return null;
-              return (
-                <div className="space-y-1.5">
-                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                    Your Notes ({linked.length})
-                  </h3>
-                  <div className="flex flex-wrap gap-1.5">
-                    {linked.map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => onOpenNote(n.id)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
-                      >
-                        <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
-                      </button>
-                    ))}
-                  </div>
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 min-w-0">
+          <div className="max-w-4xl mx-auto space-y-4 min-w-0">
+            {active && (
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="font-serif-editorial text-2xl sm:text-3xl font-bold break-words">{active.name}</h1>
+                  {active.lat != null && active.lon != null && (
+                    <span className="text-xs font-mono text-[var(--bronze-btn)]">
+                      {active.lat.toFixed(4)}° N, {active.lon.toFixed(4)}° E{active.type ? ` · ${active.type}` : ''}
+                    </span>
+                  )}
                 </div>
-              );
-            })()}
-
-          <div
-            ref={mapElRef}
-            className="w-full h-[320px] rounded-2xl border border-[var(--border-warm)] overflow-hidden z-0"
-          />
-
-          {active && (
-            <>
-              {active.desc && (
-                <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] font-serif-editorial text-sm leading-relaxed">
-                  {active.desc}
-                </div>
-              )}
-              <div className="space-y-2">
-                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                  Scripture Passages ({(active.vc ?? matchedVerses.length).toLocaleString()} mentions · showing {matchedVerses.length})
-                </h3>
-                {matchedVerses.map(({ cid, text }) => (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {active.lat != null && active.lon != null && (
+                    <a
+                      href={getNativeMapsUrl(active.lat, active.lon, active.name)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--bronze-btn)] bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold no-underline"
+                    >
+                      <Navigation className="w-3.5 h-3.5" /> Open in Maps <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
                   <button
-                    key={cid}
                     type="button"
-                    onClick={() => onNavigateVerse(cid)}
-                    className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
+                    onClick={() => onAddNoteForPlace(active, matchedVerses.slice(0, 6).map((v) => v.cid))}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
                   >
-                    <div className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</div>
-                    <p className="font-serif-editorial text-sm">{text}</p>
+                    <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskLocalAI(
+                        `Provide a historical, geographical, and biblical significance study of the biblical place ${active.name}${
+                          active.type ? ` (${active.type})` : ''
+                        }${
+                          active.lat != null && active.lon != null
+                            ? ` located at ${active.lat.toFixed(3)}°N, ${active.lon.toFixed(3)}°E`
+                            : ''
+                        }. Description: ${active.desc || 'N/A'}. Key scripture passages: ${matchedVerses
+                          .slice(0, 10)
+                          .map((v) => formatCanonicalRef(v.cid))
+                          .join(', ')}. Explain the major biblical events that occurred here and their significance.`
+                      )
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
+                  </button>
+                </div>
               </div>
-            </>
-          )}
+            )}
+
+            {active &&
+              (() => {
+                const linked = notes.filter((n) => (n.linkedEntityIds || []).includes(active.id));
+                if (linked.length === 0) return null;
+                return (
+                  <div className="space-y-1.5">
+                    <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                      Your Notes ({linked.length})
+                    </h3>
+                    <div className="flex flex-wrap gap-1.5">
+                      {linked.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => onOpenNote(n.id)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                        >
+                          <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+            {/* Map Style Switcher (English Default) */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[var(--ink-secondary)]">
+                  Tap the golden map dot to open directly in Apple Maps, Google Maps, or your device Maps app.
+                </span>
+                <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] overflow-hidden font-semibold shrink-0">
+                  {(
+                    [
+                      ['english', 'English Map'],
+                      ['satellite', 'Satellite (EN)'],
+                      ['osm', 'OSM (CARTO)'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setMapStyle(id)}
+                      className={`px-2.5 py-1 cursor-pointer ${
+                        mapStyle === id ? 'bg-[var(--bronze-btn)] text-white' : 'text-[var(--ink-secondary)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div
+                ref={mapElRef}
+                className="w-full h-[280px] sm:h-[340px] rounded-2xl border border-[var(--border-warm)] overflow-hidden z-0"
+              />
+            </div>
+
+            {active && (
+              <>
+                {active.desc && (
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] font-serif-editorial text-sm leading-relaxed break-words">
+                    {active.desc}
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                    Scripture Passages ({(active.vc ?? matchedVerses.length).toLocaleString()} mentions · showing {matchedVerses.length})
+                  </h3>
+                  {matchedVerses.map(({ cid, text }) => (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => onNavigateVerse(cid)}
+                      className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1 min-w-0 break-words"
+                    >
+                      <div className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</div>
+                      <p className="font-serif-editorial text-sm">{text}</p>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -1111,26 +1337,26 @@ export const KnowledgeGraphView: React.FC<{
   ];
 
   return (
-    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
+    <div className="flex flex-col h-full min-w-0 overflow-hidden bg-[var(--bg-paper)]">
       {/* Top Toolbar with Always-Visible Zoom In/Out/Fit Controls */}
-      <div className="px-5 py-3 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-serif-editorial text-xl font-bold">Knowledge Graph</h1>
-          <p className="text-xs text-[var(--ink-secondary)]">
-            {formatCanonicalRef(anchorVerseId)} · {allItems.length} linked connections across Scriptures, Topics, Notes, Library, People, Places &amp; Lexicon
+      <div className="px-3.5 sm:px-5 py-3 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+        <div className="min-w-0">
+          <h1 className="font-serif-editorial text-lg sm:text-xl font-bold">Knowledge Graph</h1>
+          <p className="text-xs text-[var(--ink-secondary)] truncate">
+            {formatCanonicalRef(anchorVerseId)} · {allItems.length} connections across all 7 categories
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter graph..."
-            className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs w-40"
+            className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs flex-1 sm:flex-none sm:w-40 min-w-[110px]"
           />
 
-          <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold overflow-hidden">
+          <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold overflow-hidden shrink-0">
             {(['Mind Map', 'Radial', 'Hierarchy'] as const).map((m) => (
               <button
                 key={m}
@@ -1140,14 +1366,14 @@ export const KnowledgeGraphView: React.FC<{
                   setZoom(1);
                   setPan({ x: 0, y: 0 });
                 }}
-                className={`px-3 py-1.5 cursor-pointer ${mode === m ? 'bg-[var(--bronze-btn)] text-white' : ''}`}
+                className={`px-2.5 sm:px-3 py-1.5 cursor-pointer ${mode === m ? 'bg-[var(--bronze-btn)] text-white' : ''}`}
               >
                 {m}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs">
+          <div className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs shrink-0">
             <button type="button" onClick={() => setZoom((z) => Math.max(0.35, +(z - 0.2).toFixed(2)))} className="p-1 cursor-pointer" title="Zoom Out">
               <Minus className="w-3.5 h-3.5" />
             </button>
@@ -1158,9 +1384,9 @@ export const KnowledgeGraphView: React.FC<{
               step={0.05}
               value={zoom}
               onChange={(e) => setZoom(Number(e.target.value))}
-              className="w-24 accent-[var(--bronze-btn)]"
+              className="w-16 sm:w-24 accent-[var(--bronze-btn)]"
             />
-            <span className="font-mono font-bold w-10 text-center">{Math.round(zoom * 100)}%</span>
+            <span className="font-mono font-bold w-9 text-center">{Math.round(zoom * 100)}%</span>
             <button type="button" onClick={() => setZoom((z) => Math.min(3.0, +(z + 0.2).toFixed(2)))} className="p-1 cursor-pointer" title="Zoom In">
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -1178,10 +1404,10 @@ export const KnowledgeGraphView: React.FC<{
         </div>
       </div>
 
-      {/* Main Split: Left Category Filter + Interactive Pan/Zoom Canvas */}
-      <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
-        <aside className="w-full md:w-[215px] max-h-[120px] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-2.5 md:p-3 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-y-auto">
-          <div className="text-[11px] font-bold uppercase text-[var(--ink-secondary)] px-2 pb-1">Filter By Category</div>
+      {/* Main Split: Horizontal Filter Pills on Mobile / Left Sidebar on Desktop + Touch/Mouse Pan Canvas */}
+      <div className="flex-1 flex flex-col md:flex-row min-h-0 min-w-0 overflow-hidden">
+        <aside className="w-full md:w-[215px] shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-2 md:p-3 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-y-auto">
+          <div className="hidden md:block text-xs font-bold uppercase text-[var(--ink-secondary)] px-2 pb-1">Filter By Category</div>
           {filterButtons.map((fb) => {
             const active = filterKind === fb.id;
             return (
@@ -1189,22 +1415,22 @@ export const KnowledgeGraphView: React.FC<{
                 key={fb.id}
                 type="button"
                 onClick={() => setFilterKind(fb.id)}
-                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-                  active ? 'bg-[var(--bg-selected)] text-[var(--ink-primary)] border border-[var(--border-selected)]' : 'hover:bg-[var(--bg-card)] text-[var(--ink-secondary)]'
+                className={`w-auto md:w-full shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 md:py-2 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  active ? 'bg-[var(--bg-selected)] text-[var(--ink-primary)] border border-[var(--border-selected)]' : 'bg-[var(--bg-card)] md:bg-transparent border border-[var(--border-warm)] md:border-transparent hover:bg-[var(--bg-card)] text-[var(--ink-secondary)]'
                 }`}
               >
-                <span className="flex items-center gap-2 truncate">
+                <span className="flex items-center gap-1.5 truncate">
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: fb.dot }} />
                   {fb.label}
                 </span>
-                <span className="font-mono text-[11px] font-bold">{fb.count}</span>
+                <span className="font-mono text-xs font-bold">{fb.count}</span>
               </button>
             );
           })}
         </aside>
 
         <div
-          className="flex-1 overflow-hidden relative select-none cursor-grab active:cursor-grabbing"
+          className="flex-1 min-w-0 overflow-hidden relative select-none touch-none cursor-grab active:cursor-grabbing"
           onMouseDown={(e) => {
             setDragging(true);
             dragStart.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
@@ -1215,6 +1441,20 @@ export const KnowledgeGraphView: React.FC<{
           }}
           onMouseUp={() => setDragging(false)}
           onMouseLeave={() => setDragging(false)}
+          onTouchStart={(e) => {
+            if (e.touches.length === 1) {
+              setDragging(true);
+              dragStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, px: pan.x, py: pan.y };
+            }
+          }}
+          onTouchMove={(e) => {
+            if (!dragging || e.touches.length !== 1) return;
+            setPan({
+              x: dragStart.current.px + (e.touches[0].clientX - dragStart.current.x),
+              y: dragStart.current.py + (e.touches[0].clientY - dragStart.current.y),
+            });
+          }}
+          onTouchEnd={() => setDragging(false)}
           onWheel={(e) => {
             if (e.ctrlKey || e.metaKey) {
               e.preventDefault();
@@ -1368,26 +1608,26 @@ export const TimelineView: React.FC<{
   const activeIdx = active ? filtered.findIndex((e) => e.id === active.id) : -1;
 
   return (
-    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
-      <div className="px-5 py-3 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center gap-3">
-        <div>
-          <h1 className="font-serif-editorial text-xl font-bold">Interactive Biblical Timeline</h1>
+    <div className="flex flex-col h-full min-w-0 overflow-hidden bg-[var(--bg-paper)]">
+      <div className="px-3.5 sm:px-5 py-3 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center gap-2.5 min-w-0">
+        <div className="min-w-0">
+          <h1 className="font-serif-editorial text-lg sm:text-xl font-bold">Interactive Biblical Timeline</h1>
           <p className="text-xs text-[var(--ink-secondary)]">{filtered.length} chronological events · Click any event to center at current zoom</p>
         </div>
-        <div className="flex-1" />
+        <div className="hidden lg:block flex-1" />
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search events, years..."
-          className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs w-44"
+          className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs flex-1 sm:flex-none sm:w-44 min-w-[120px]"
         />
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs">
+        <div className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs shrink-0">
           <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.5).toFixed(1)))} className="p-1 cursor-pointer">
             <Minus className="w-3.5 h-3.5" />
           </button>
-          <input type="range" min={0.6} max={10} step={0.2} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-[var(--bronze-btn)]" />
-          <span className="font-mono font-bold w-11 text-center">{Math.round(zoom * 100)}%</span>
+          <input type="range" min={0.6} max={10} step={0.2} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-16 sm:w-24 accent-[var(--bronze-btn)]" />
+          <span className="font-mono font-bold w-10 text-center">{Math.round(zoom * 100)}%</span>
           <button type="button" onClick={() => setZoom((z) => Math.min(10, +(z + 0.5).toFixed(1)))} className="p-1 cursor-pointer">
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -1398,14 +1638,14 @@ export const TimelineView: React.FC<{
         <button
           type="button"
           onClick={() => dialogRef.current?.showModal()}
-          className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+          className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0"
         >
           + Post Event
         </button>
       </div>
 
       {/* Color-Coded Era Filter Pills */}
-      <div className="flex gap-1.5 px-5 py-2 overflow-x-auto bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)]">
+      <div className="flex gap-1.5 px-3.5 sm:px-5 py-2 overflow-x-auto bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] shrink-0">
         {categories.map((c) => {
           const isAct = category === c;
           const col = c === 'ALL' ? '#8E622B' : categoryColor(c);
@@ -1536,14 +1776,14 @@ export const TimelineView: React.FC<{
       </div>
 
       {/* Selected Event Inspector + Color-Coded Chronological Grid */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 min-w-0">
         {active && (
-          <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
+          <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 overflow-hidden">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 text-xs">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span
-                    className="px-2.5 py-0.5 rounded-full text-white font-bold uppercase text-[10px]"
+                    className="px-2.5 py-0.5 rounded-full text-white font-bold uppercase text-xs"
                     style={{ backgroundColor: categoryColor(active.category) }}
                   >
                     {active.category}
@@ -1553,9 +1793,9 @@ export const TimelineView: React.FC<{
                     {active.dateBasis === 'explicit_scripture' ? 'Explicit Biblical Anchor' : 'Estimated Historical'}
                   </span>
                 </div>
-                <h2 className="font-serif-editorial text-2xl font-bold mt-1">{active.title}</h2>
+                <h2 className="font-serif-editorial text-xl sm:text-2xl font-bold mt-1 break-words">{active.title}</h2>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   disabled={activeIdx <= 0}
@@ -1722,10 +1962,15 @@ export const TimelineView: React.FC<{
 // ============================================================================
 export const SettingsView: React.FC<{
   colorScheme: ColorSchemePreference;
+  fontSize: number;
+  useSerif: boolean;
   aiConfig: LocalAIConfig;
   driveState: GoogleDriveSyncState;
   passphrase: string;
   primaryTranslation: string;
+  onChangeFontSize: (delta: number) => void;
+  onSetFontSize: (size: number) => void;
+  onToggleSerif: () => void;
   onSetPrimaryTranslation: (code: string) => void;
   onImportCustomBibleJson: (file: File) => Promise<void>;
   onDeleteCustomBible: (code: string) => Promise<void>;
@@ -1739,10 +1984,15 @@ export const SettingsView: React.FC<{
   onReloadUserData: () => void;
 }> = ({
   colorScheme,
+  fontSize,
+  useSerif,
   aiConfig,
   driveState,
   passphrase,
   primaryTranslation,
+  onChangeFontSize,
+  onSetFontSize,
+  onToggleSerif,
   onSetPrimaryTranslation,
   onImportCustomBibleJson,
   onDeleteCustomBible,
@@ -1791,7 +2041,7 @@ export const SettingsView: React.FC<{
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `scriptura-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `ihs-nexus-360-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setBackupStatus(
@@ -1810,7 +2060,7 @@ export const SettingsView: React.FC<{
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `scriptura-encrypted-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `ihs-nexus-360-encrypted-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setBackupStatus(
@@ -1843,24 +2093,80 @@ export const SettingsView: React.FC<{
   };
 
   return (
-    <div className="h-full overflow-y-auto p-6 md:p-8 bg-[var(--bg-paper)]">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <div className="h-full overflow-y-auto p-3.5 sm:p-6 md:p-8 bg-[var(--bg-paper)] min-w-0">
+      <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6 min-w-0">
         <div>
-          <h1 className="font-serif-editorial text-3xl font-bold">Settings, Bible Versions, Backup &amp; Local AI</h1>
+          <h1 className="font-serif-editorial text-2xl sm:text-3xl font-bold break-words">Settings, Bible Versions, Backup &amp; Local AI</h1>
           <p className="text-xs text-[var(--ink-secondary)]">
-            100% Local-First Web App · Zero Cloud AI · Local Full Backup &amp; Per-User Encrypted Google Drive Sync
+            IHS Nexus 360 · 100% Local-First Web App · Zero Cloud AI · Local Full Backup &amp; Per-User Encrypted Google Drive Sync
           </p>
         </div>
 
-        {/* 0. BIBLE VERSIONS & TRANSLATION MANAGER */}
-        <section className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        {/* GLOBAL TEXT SIZE & TYPOGRAPHY */}
+        <section className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-bold text-base flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-[var(--bronze-btn)]" /> Bible Versions &amp; Custom Translations
+                <Type className="w-5 h-5 text-[var(--bronze-btn)]" /> Global Text Size &amp; Typography
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                Manage built-in offline translations or upload your own authorized Bible JSON files (supports both Scriptura JSON and <code>thiagobodruk/bible</code> JSON formats).
+                Adjusts text size across the entire app: Bible Reader, Insight Panels, Commentaries, Lexicon, Study Assistant, Notes, Devotionals, Sermons, Topics, People &amp; Places.
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-mono font-bold shrink-0">
+              {fontSize}px ({Math.round((fontSize / 16) * 100)}%)
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onChangeFontSize(-1)}
+              className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-bold cursor-pointer"
+            >
+              A- Smaller
+            </button>
+            <input
+              type="range"
+              min={12}
+              max={24}
+              step={0.5}
+              value={fontSize}
+              onChange={(e) => onSetFontSize(Number(e.target.value))}
+              className="flex-1 min-w-[120px] max-w-xs accent-[var(--bronze-btn)]"
+            />
+            <button
+              type="button"
+              onClick={() => onChangeFontSize(1)}
+              className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-bold cursor-pointer"
+            >
+              A+ Larger
+            </button>
+            <button
+              type="button"
+              onClick={() => onSetFontSize(16.5)}
+              className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] text-xs font-semibold cursor-pointer"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={onToggleSerif}
+              className="px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+            >
+              Bible Font: {useSerif ? 'Serif' : 'Sans'}
+            </button>
+          </div>
+        </section>
+
+        {/* 0. BIBLE VERSIONS & TRANSLATION MANAGER */}
+        <section className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="font-bold text-base flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-[var(--bronze-btn)] shrink-0" /> Bible Versions &amp; Custom Translations
+              </h2>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5 break-words">
+                Manage built-in offline translations or upload your own authorized Bible JSON files (supports IHS Nexus 360 JSON, <code>thiagobodruk/bible</code>, keyed-chapter, and flat-verse JSON formats).
               </p>
             </div>
             <label className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0">
@@ -1889,24 +2195,24 @@ export const SettingsView: React.FC<{
               return (
                 <div
                   key={b.code}
-                  className={`p-3.5 rounded-xl border flex items-center justify-between gap-2 ${
+                  className={`p-3.5 rounded-xl border flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 min-w-0 ${
                     isActive ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]' : 'bg-[var(--bg-paper)] border-[var(--border-warm)]'
                   }`}
                 >
-                  <div>
-                    <div className="text-xs font-bold flex items-center gap-2">
-                      <span className="font-mono px-1.5 py-0.5 rounded bg-[var(--bg-insight)] text-[var(--bronze-btn)]">{b.code}</span>
-                      {b.name}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold flex flex-wrap items-center gap-2">
+                      <span className="font-mono px-1.5 py-0.5 rounded bg-[var(--bg-insight)] text-[var(--bronze-btn)] shrink-0">{b.code}</span>
+                      <span className="truncate">{b.name}</span>
                     </div>
-                    <div className="text-[10px] text-[var(--ink-secondary)] mt-0.5">{b.license} · Built-in Offline</div>
+                    <div className="text-xs text-[var(--ink-secondary)] mt-0.5">{b.license} · Built-in Offline</div>
                   </div>
                   {isActive ? (
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[var(--bronze-btn)] text-white">Active</span>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--bronze-btn)] text-white shrink-0">Active</span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => onSetPrimaryTranslation(b.code)}
-                      className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] cursor-pointer hover:border-[var(--bronze-btn)]"
+                      className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] cursor-pointer hover:border-[var(--bronze-btn)] shrink-0"
                     >
                       Use
                     </button>
@@ -1921,24 +2227,24 @@ export const SettingsView: React.FC<{
               return (
                 <div
                   key={cb.code}
-                  className={`p-3.5 rounded-xl border flex items-center justify-between gap-2 ${
+                  className={`p-3.5 rounded-xl border flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 min-w-0 ${
                     isActive ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]' : 'bg-[var(--bg-paper)] border-[var(--border-warm)]'
                   }`}
                 >
-                  <div>
-                    <div className="text-xs font-bold flex items-center gap-2">
-                      <span className="font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold flex flex-wrap items-center gap-2">
+                      <span className="font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
                         {cb.code}
                       </span>
-                      {cb.name}
+                      <span className="truncate">{cb.name}</span>
                     </div>
-                    <div className="text-[10px] text-[var(--ink-secondary)] mt-0.5">
+                    <div className="text-xs text-[var(--ink-secondary)] mt-0.5">
                       Custom Imported · {vCount.toLocaleString()} verses
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {isActive ? (
-                      <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[var(--bronze-btn)] text-white">Active</span>
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--bronze-btn)] text-white">Active</span>
                     ) : (
                       <button
                         type="button"
@@ -1965,14 +2271,14 @@ export const SettingsView: React.FC<{
               );
             })}
           </div>
-          {bibleStatus && <p className="text-xs text-[var(--bronze-btn)]">{bibleStatus}</p>}
+          {bibleStatus && <p className="text-xs text-[var(--bronze-btn)] break-words">{bibleStatus}</p>}
         </section>
 
         {/* 1. FULL LOCAL BACKUP & IMPORT EVERYTHING */}
-        <section className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
+        <section className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 min-w-0 overflow-hidden">
           <div>
             <h2 className="font-bold text-base flex items-center gap-2">
-              <HardDrive className="w-5 h-5 text-[var(--bronze-btn)]" /> Full Local Backup &amp; Restore (Everything)
+              <HardDrive className="w-5 h-5 text-[var(--bronze-btn)] shrink-0" /> Full Local Backup &amp; Restore (Everything)
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
               Export or restore a complete snapshot of <strong>everything</strong> in your personal library: all Personal Notes, Highlights, Bookmarks, Custom Topics, Custom Connections, Custom Timeline Events, Research Library Docs, Devotional Progress, Custom Bible Versions, and App Preferences.
@@ -2007,22 +2313,22 @@ export const SettingsView: React.FC<{
               />
             </label>
           </div>
-          {backupStatus && <p className="text-xs text-[var(--bronze-btn)]">{backupStatus}</p>}
+          {backupStatus && <p className="text-xs text-[var(--bronze-btn)] break-words">{backupStatus}</p>}
         </section>
 
         {/* 2. PER-USER PERSONAL GOOGLE DRIVE ENCRYPTED SYNC */}
-        <section className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
+        <section className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <h2 className="font-bold text-base flex items-center gap-2">
-                <Cloud className="w-5 h-5 text-[var(--bronze-btn)]" /> Personal Google Drive Sync (Unique Per User)
+                <Cloud className="w-5 h-5 text-[var(--bronze-btn)] shrink-0" /> Personal Google Drive Sync (Unique Per User)
               </h2>
-              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5 break-words">
                 Each user signs into their own Google account. Notes, highlights, bookmarks, custom topics, and timeline events are encrypted locally with <strong>AES-256-GCM</strong> before upload to your private Google Drive <code>appDataFolder</code>. Never used for AI inference.
               </p>
             </div>
             <span
-              className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 ${
+              className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 max-w-full truncate ${
                 driveState.connectedEmail
                   ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                   : 'bg-[var(--bg-insight)] text-[var(--ink-secondary)]'
@@ -2033,7 +2339,7 @@ export const SettingsView: React.FC<{
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">
                 Google OAuth Web Client ID (Authorized for your GitHub Pages URL)
               </label>
@@ -2045,7 +2351,7 @@ export const SettingsView: React.FC<{
                 className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-mono"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">
                 <Lock className="w-3 h-3 inline mr-1" />
                 Personal End-to-End Encryption Passphrase (Never leaves your device)
@@ -2097,17 +2403,17 @@ export const SettingsView: React.FC<{
         </section>
 
         {/* 2. LOCAL AI MODEL MANAGER (ZERO CLOUD AI) */}
-        <section className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
+        <section className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 min-w-0 overflow-hidden">
           <div>
             <h2 className="font-bold text-base flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-[var(--bronze-btn)]" /> Local AI Model Manager (100% Free &amp; Local — Zero Cloud AI)
+              <Cpu className="w-5 h-5 text-[var(--bronze-btn)] shrink-0" /> Local AI Model Manager (100% Free &amp; Local — Zero Cloud AI)
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              Choose an in-browser <strong>WebGPU</strong> model (runs directly on your GPU with zero server) OR connect to your local <strong>Ollama / LM Studio / llama.cpp</strong> loopback server for 12B–30B models. All deterministic features work 100% offline even with AI disabled.
+              Choose <strong>Deterministic Local Engine</strong> (instant &amp; recommended on mobile phones), in-browser <strong>WebGPU</strong> (desktop/supported GPU), OR your local <strong>Ollama / LM Studio / llama.cpp</strong> loopback server. If a local LLM is unreachable, IHS Nexus 360 automatically falls back to Deterministic Local Synthesis within seconds—never cloud AI.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
               <input
                 type="checkbox"
@@ -2132,9 +2438,9 @@ export const SettingsView: React.FC<{
                 };
                 onUpdateAIConfig({ ...aiConfig, provider: p, endpoint: defaultEndpoints[p] });
               }}
-              className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-semibold"
+              className="w-full sm:w-auto max-w-full px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-semibold"
             >
-              <option value="deterministic">Deterministic Local Engine Only (No LLM)</option>
+              <option value="deterministic">Deterministic Local Engine Only (Instant · Best for Mobile)</option>
               <option value="webgpu">In-Browser WebGPU Local Model (Zero Server)</option>
               <option value="ollama">Local Ollama (127.0.0.1:11434)</option>
               <option value="lmstudio">Local LM Studio (127.0.0.1:1234)</option>
@@ -2148,18 +2454,20 @@ export const SettingsView: React.FC<{
               <select
                 value={aiConfig.webgpuModel}
                 onChange={(e) => onUpdateAIConfig({ ...aiConfig, webgpuModel: e.target.value })}
-                className="w-full md:w-96 px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-mono"
+                className="w-full md:w-96 max-w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-mono"
               >
-                <option value="gemma-2-2b-it-q4f16_1-MLC">Gemma 2 2B Instruct (4-bit WebGPU — Fast)</option>
-                <option value="Llama-3.2-3B-Instruct-q4f16_1-MLC">Llama 3.2 3B Instruct (4-bit WebGPU)</option>
-                <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Qwen 2.5 3B Instruct (4-bit WebGPU)</option>
+                <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen 2.5 0.5B Instruct (Ultra-Light WebGPU)</option>
+                <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen 2.5 1.5B Instruct (Light WebGPU)</option>
+                <option value="gemma-2-2b-it-q4f16_1-MLC">Gemma 2 2B Instruct (4-bit WebGPU — Desktop)</option>
+                <option value="Llama-3.2-3B-Instruct-q4f16_1-MLC">Llama 3.2 3B Instruct (4-bit WebGPU — Desktop)</option>
+                <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Qwen 2.5 3B Instruct (4-bit WebGPU — Desktop)</option>
               </select>
             </div>
           )}
 
           {(aiConfig.provider === 'ollama' || aiConfig.provider === 'lmstudio' || aiConfig.provider === 'llamacpp') && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">Loopback Endpoint</label>
                 <input
                   type="text"
@@ -2168,7 +2476,7 @@ export const SettingsView: React.FC<{
                   className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-mono"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">Local Model Name</label>
                 <input
                   type="text"
@@ -2178,13 +2486,13 @@ export const SettingsView: React.FC<{
                   className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-mono"
                 />
               </div>
-              <p className="md:col-span-2 text-[11px] text-[var(--ink-secondary)]">
+              <p className="md:col-span-2 text-xs text-[var(--ink-secondary)]">
                 Tip for GitHub Pages → Localhost: In Ollama set <code>OLLAMA_ORIGINS=&quot;*&quot;</code>; in LM Studio enable <strong>CORS</strong> in Local Server settings.
               </p>
             </div>
           )}
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={async () => {
@@ -2192,22 +2500,22 @@ export const SettingsView: React.FC<{
                 const res = await testLocalLLMConnection(aiConfig);
                 setAiStatus(res.message);
               }}
-              className="px-4 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-bold cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-bold cursor-pointer shrink-0"
             >
               Verify Local AI
             </button>
-            {aiStatus && <span className="text-xs text-[var(--bronze-btn)]">{aiStatus}</span>}
+            {aiStatus && <span className="text-xs text-[var(--bronze-btn)] break-words">{aiStatus}</span>}
           </div>
         </section>
 
         {/* 3. APPEARANCE & PRIVACY */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <section className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
+          <section className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0">
             <h2 className="font-bold text-sm">Appearance (Color Scheme)</h2>
             <p className="text-xs text-[var(--ink-secondary)]">
               Follows your OS preference by default, or pin Light / Dark mode explicitly.
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {(['system', 'light', 'dark'] as const).map((pref) => (
                 <button
                   key={pref}
@@ -2225,9 +2533,9 @@ export const SettingsView: React.FC<{
             </div>
           </section>
 
-          <section className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+          <section className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0">
             <h2 className="font-bold text-sm flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
-              <ShieldCheck className="w-4 h-4" /> Strict Privacy &amp; Zero Cloud AI Guarantee
+              <ShieldCheck className="w-4 h-4 shrink-0" /> Strict Privacy &amp; Zero Cloud AI Guarantee
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
               <code>PrivacyGuard</code> blocks OpenAI, Anthropic, Gemini API, and all hosted AI endpoints. All Bible text, STEPBible interlinear, Thompson Topics, and Personal Notes live locally in IndexedDB and work offline as an installable PWA.

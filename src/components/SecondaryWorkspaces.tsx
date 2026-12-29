@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   Clock,
@@ -47,10 +48,11 @@ import { RichEditorialPreview } from './RichEditorialPreview';
 // 1. DEVOTIONALS VIEW (Spurgeon's Morning & Evening — All 366 Days)
 // ============================================================================
 export const DevotionalsView: React.FC<{
+  fontSize: number;
   onNavigateVerse: (cid: string) => void;
   onJournalDevotional: (dev: DailyDevotional, timeOfDay: 'morning' | 'evening') => void;
   onAskLocalAI: (prompt: string) => void;
-}> = ({ onNavigateVerse, onJournalDevotional, onAskLocalAI }) => {
+}> = ({ fontSize, onNavigateVerse, onJournalDevotional, onAskLocalAI }) => {
   const now = new Date();
   const [allDevs, setAllDevs] = useState<Record<string, DailyDevotional>>({});
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -58,6 +60,7 @@ export const DevotionalsView: React.FC<{
   const [timeTab, setTimeTab] = useState<'both' | 'morning' | 'evening'>('both');
   const [search, setSearch] = useState('');
   const [completed, setCompleted] = useState<Set<string>>(new Set());
+  const [mobileShowCalendar, setMobileShowCalendar] = useState(false);
 
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -100,12 +103,12 @@ export const DevotionalsView: React.FC<{
   const renderCard = (label: 'Morning' | 'Evening', reading: DailyDevotional['morning']) => {
     const refs = extractScriptureReferences(`${reading.reference} ${reading.quote} ${reading.body}`).slice(0, 6);
     return (
-      <div className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 shadow-xs">
-        <div className="flex items-center justify-between">
+      <div className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 shadow-xs min-w-0 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-[var(--bg-insight)] text-[var(--bronze-btn)]">
             {label} Reading · C. H. Spurgeon
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {activeDev && (
               <>
                 <button
@@ -132,7 +135,10 @@ export const DevotionalsView: React.FC<{
         </div>
 
         {reading.quote && (
-          <blockquote className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-4 py-3 rounded-r-xl font-serif-editorial italic text-base text-[var(--ink-primary)]">
+          <blockquote
+            className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-3.5 sm:px-4 py-3 rounded-r-xl font-serif-editorial italic text-[var(--ink-primary)] break-words"
+            style={{ fontSize }}
+          >
             &ldquo;{reading.quote}&rdquo;
             {reading.reference && (
               <div className="not-italic text-xs font-bold text-[var(--bronze-btn)] mt-1">— {reading.reference}</div>
@@ -155,22 +161,35 @@ export const DevotionalsView: React.FC<{
           </div>
         )}
 
-        <RichEditorialPreview content={reading.body} fontSize={15.5} onNavigateVerse={onNavigateVerse} />
+        <RichEditorialPreview content={reading.body} fontSize={fontSize} onNavigateVerse={onNavigateVerse} />
       </div>
     );
   };
 
   return (
-    <div className="flex flex-col md:flex-row h-full overflow-hidden">
-      {/* Left Calendar & Search */}
-      <aside className="w-full md:w-[300px] max-h-[36vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3 overflow-y-auto">
-        <div>
-          <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
-            <Sun className="w-4 h-4 text-[var(--bronze-btn)]" /> Morning &amp; Evening
-          </h2>
-          <p className="text-[11px] text-[var(--ink-secondary)]">
-            Charles H. Spurgeon · {completed.size} / 366 days read
-          </p>
+    <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
+      {/* Left Calendar & Search (Full screen on mobile when picking date; side pane on md+) */}
+      <aside
+        className={`${
+          mobileShowCalendar ? 'flex' : 'hidden'
+        } md:flex w-full md:w-[300px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 overflow-y-auto min-w-0`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
+              <Sun className="w-4 h-4 text-[var(--bronze-btn)]" /> Morning &amp; Evening
+            </h2>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Charles H. Spurgeon · {completed.size} / 366 days read
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileShowCalendar(false)}
+            className="md:hidden px-2.5 py-1 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0"
+          >
+            Done
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -195,6 +214,7 @@ export const DevotionalsView: React.FC<{
             onClick={() => {
               setMonth(now.getMonth() + 1);
               setDay(now.getDate());
+              setMobileShowCalendar(false);
             }}
             className="px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-semibold cursor-pointer"
           >
@@ -212,7 +232,10 @@ export const DevotionalsView: React.FC<{
               <button
                 key={d}
                 type="button"
-                onClick={() => setDay(d)}
+                onClick={() => {
+                  setDay(d);
+                  setMobileShowCalendar(false);
+                }}
                 className={`h-8 rounded-lg text-xs font-semibold flex flex-col items-center justify-center cursor-pointer border ${
                   isSel
                     ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
@@ -247,11 +270,12 @@ export const DevotionalsView: React.FC<{
                 onClick={() => {
                   setMonth(d.month);
                   setDay(d.day);
+                  setMobileShowCalendar(false);
                 }}
                 className="w-full text-left p-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] text-xs cursor-pointer hover:border-[var(--bronze-btn)]"
               >
                 <div className="font-bold text-[var(--bronze-btn)]">{d.dateLabel}</div>
-                <div className="text-[11px] text-[var(--ink-secondary)] line-clamp-2">{d.morning.quote || d.evening.quote}</div>
+                <div className="text-xs text-[var(--ink-secondary)] line-clamp-2">{d.morning.quote || d.evening.quote}</div>
               </button>
             ))}
           </div>
@@ -259,51 +283,63 @@ export const DevotionalsView: React.FC<{
       </aside>
 
       {/* Right Reading Area */}
-      <div className="flex-1 overflow-y-auto p-6 md:p-8">
-        <div className="max-w-4xl mx-auto space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
-            <div>
-              <h1 className="font-serif-editorial text-3xl font-bold">{activeDev?.dateLabel || `${MONTHS[month - 1]} ${day}`}</h1>
-              <p className="text-xs text-[var(--ink-secondary)]">Spurgeon&apos;s Morning and Evening · 100% Offline</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold overflow-hidden">
-                {(['both', 'morning', 'evening'] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTimeTab(t)}
-                    className={`px-3 py-1.5 capitalize cursor-pointer ${
-                      timeTab === t ? 'bg-[var(--bronze-btn)] text-white' : 'text-[var(--ink-secondary)]'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
+      <div className={`${mobileShowCalendar ? 'hidden' : 'flex'} md:flex flex-1 flex-col min-w-0 overflow-hidden`}>
+        <div className="md:hidden px-3 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] flex items-center justify-between gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowCalendar(true)}
+            className="flex items-center gap-1.5 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Pick Date / Search 366 Days
+          </button>
+          <span className="text-xs text-[var(--ink-secondary)]">{completed.size}/366 read</span>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 md:p-8 min-w-0">
+          <div className="max-w-4xl mx-auto space-y-5 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
+              <div className="min-w-0">
+                <h1 className="font-serif-editorial text-2xl sm:text-3xl font-bold">{activeDev?.dateLabel || `${MONTHS[month - 1]} ${day}`}</h1>
+                <p className="text-xs text-[var(--ink-secondary)]">Spurgeon&apos;s Morning and Evening · 100% Offline</p>
               </div>
-              <button
-                type="button"
-                onClick={toggleCompleted}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
-                  completed.has(currentKey)
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {completed.has(currentKey) ? 'Read' : 'Mark Read'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold overflow-hidden">
+                  {(['both', 'morning', 'evening'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTimeTab(t)}
+                      className={`px-3 py-1.5 capitalize cursor-pointer ${
+                        timeTab === t ? 'bg-[var(--bronze-btn)] text-white' : 'text-[var(--ink-secondary)]'
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleCompleted}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
+                    completed.has(currentKey)
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {completed.has(currentKey) ? 'Read' : 'Mark Read'}
+                </button>
+              </div>
             </div>
-          </div>
 
-          {activeDev ? (
-            <div className="space-y-6">
-              {(timeTab === 'both' || timeTab === 'morning') && renderCard('Morning', activeDev.morning)}
-              {(timeTab === 'both' || timeTab === 'evening') && renderCard('Evening', activeDev.evening)}
-            </div>
-          ) : (
-            <p className="text-sm text-[var(--ink-secondary)]">Loading devotional...</p>
-          )}
+            {activeDev ? (
+              <div className="space-y-5">
+                {(timeTab === 'both' || timeTab === 'morning') && renderCard('Morning', activeDev.morning)}
+                {(timeTab === 'both' || timeTab === 'evening') && renderCard('Evening', activeDev.evening)}
+              </div>
+            ) : (
+              <p className="text-sm text-[var(--ink-secondary)]">Loading devotional...</p>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -351,40 +387,40 @@ export const DiscoverSearchView: React.FC<{
   const visible = filter === 'all' ? hits : hits.filter((h) => h.type === filter);
 
   return (
-    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
-      <div className="p-5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] space-y-3">
-        <h1 className="font-serif-editorial text-2xl font-bold">Discover &amp; Unified Local Search</h1>
+    <div className="flex flex-col h-full min-w-0 overflow-hidden bg-[var(--bg-paper)]">
+      <div className="p-3.5 sm:p-5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] space-y-3 min-w-0">
+        <h1 className="font-serif-editorial text-xl sm:text-2xl font-bold">Discover &amp; Unified Local Search</h1>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             runSearch(query);
           }}
-          className="flex gap-2"
+          className="flex flex-col sm:flex-row gap-2 min-w-0"
         >
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 absolute left-3 top-3 text-[var(--ink-secondary)]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search concepts ('God's faithfulness'), references ('John 3:16'), Strong's ('G2962'), people, places, notes..."
+              placeholder="Search concepts, references ('John 3:16'), Strong's ('G2962'), people, places, notes..."
               className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
             />
           </div>
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-xl bg-[var(--bronze-btn)] text-white text-sm font-bold cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-[var(--bronze-btn)] text-white text-sm font-bold cursor-pointer shrink-0"
           >
             {loading ? 'Searching...' : 'Search'}
           </button>
         </form>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
           {['all', 'verse', 'topic', 'person', 'place', 'word', 'note', 'library'].map((f) => (
             <button
               key={f}
               type="button"
               onClick={() => setFilter(f)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold capitalize cursor-pointer border ${
+              className={`px-3 py-1 rounded-full text-xs font-semibold capitalize cursor-pointer border shrink-0 ${
                 filter === f
                   ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
                   : 'bg-[var(--bg-card)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
@@ -396,8 +432,8 @@ export const DiscoverSearchView: React.FC<{
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-4xl mx-auto space-y-2.5">
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 min-w-0">
+        <div className="max-w-4xl mx-auto space-y-2.5 min-w-0">
           {visible.map((h) => (
             <button
               key={h.id}
@@ -411,15 +447,15 @@ export const DiscoverSearchView: React.FC<{
                 else if (h.type === 'note') onOpenNote(h.targetId);
                 else if (h.type === 'library') onOpenLibraryDoc(h.targetId);
               }}
-              className="w-full text-left p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
+              className="w-full text-left p-3.5 sm:p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1 min-w-0 overflow-hidden"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-sm text-[var(--ink-primary)]">{h.title}</span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <span className="font-bold text-sm text-[var(--ink-primary)] break-words">{h.title}</span>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] shrink-0">
                   {h.subtitle}
                 </span>
               </div>
-              <p className="font-serif-editorial text-xs text-[var(--ink-secondary)] line-clamp-2">{h.snippet}</p>
+              <p className="font-serif-editorial text-sm text-[var(--ink-secondary)] line-clamp-2 break-words">{h.snippet}</p>
             </button>
           ))}
         </div>
@@ -435,6 +471,7 @@ export const StudyAssistantView: React.FC<{
   responses: LocalAIResponse[];
   aiConfig: LocalAIConfig;
   selectedVerseId: string;
+  fontSize: number;
   isRunningStudy: boolean;
   onAsk: (question: string, entireAppScope: boolean) => void;
   onNavigateVerse: (cid: string) => void;
@@ -444,6 +481,7 @@ export const StudyAssistantView: React.FC<{
   responses,
   aiConfig,
   selectedVerseId,
+  fontSize,
   isRunningStudy,
   onAsk,
   onNavigateVerse,
@@ -461,16 +499,16 @@ export const StudyAssistantView: React.FC<{
   };
 
   return (
-    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
-      <div className="p-5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-serif-editorial text-2xl font-bold">Local Study Assistant</h1>
+    <div className="flex flex-col h-full min-w-0 overflow-hidden bg-[var(--bg-paper)]">
+      <div className="p-3.5 sm:p-5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] space-y-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="font-serif-editorial text-xl sm:text-2xl font-bold">Local Study Assistant</h1>
             <p className="text-xs text-[var(--ink-secondary)]">
               Open across all 66 Bible books, STEPBible Lexicon, Thompson Topics, Commentaries, Notes &amp; Research Library · Zero Cloud AI
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold overflow-hidden">
               <button
                 type="button"
@@ -502,25 +540,25 @@ export const StudyAssistantView: React.FC<{
             e.preventDefault();
             submit(prompt);
           }}
-          className="flex gap-2"
+          className="flex flex-col sm:flex-row gap-2 min-w-0"
         >
           <input
             type="text"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask a biblical question, compare original Hebrew/Greek words, or synthesize a passage..."
-            className="flex-1 px-4 py-2.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+            placeholder="Ask a biblical question, compare Hebrew/Greek words, or synthesize a passage..."
+            className="flex-1 min-w-0 px-3.5 sm:px-4 py-2.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
           />
           <button
             type="submit"
             disabled={!prompt.trim()}
-            className="px-5 py-2.5 rounded-xl bg-[var(--bronze-btn)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+            className="px-5 py-2.5 rounded-xl bg-[var(--bronze-btn)] text-white text-sm font-bold cursor-pointer disabled:opacity-50 shrink-0"
           >
             {isRunningStudy ? 'Queue Study' : 'Research'}
           </button>
         </form>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 overflow-x-auto pb-0.5 sm:flex-wrap">
           {[
             "Summarize key biblical passages about God's steadfast faithfulness",
             'Explain Romans 10:13 with original Greek lexicon & OT background',
@@ -531,7 +569,7 @@ export const StudyAssistantView: React.FC<{
               key={q}
               type="button"
               onClick={() => submit(q)}
-              className="text-xs px-3 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+              className="text-xs px-3 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer shrink-0 max-w-[85vw] truncate sm:max-w-none sm:whitespace-normal text-left"
             >
               {q}
             </button>
@@ -539,10 +577,10 @@ export const StudyAssistantView: React.FC<{
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 min-w-0">
+        <div className="max-w-4xl mx-auto space-y-5 min-w-0">
           {responses.length === 0 ? (
-            <div className="text-center py-20 space-y-2">
+            <div className="text-center py-16 sm:py-20 space-y-2">
               <Sparkles className="w-10 h-10 mx-auto text-[var(--gold-accent)]" />
               <h2 className="font-serif-editorial text-xl font-bold">Your Private Biblical Research Companion</h2>
               <p className="text-sm text-[var(--ink-secondary)] max-w-lg mx-auto">
@@ -551,43 +589,43 @@ export const StudyAssistantView: React.FC<{
             </div>
           ) : (
             responses.map((res) => (
-              <div key={res.id} className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--border-warm)]">
-                  <div>
-                    <h3 className="font-serif-editorial text-xl font-bold">{res.question}</h3>
-                    <span className="text-[11px] font-semibold text-[var(--bronze-btn)]">{res.modelUsed}</span>
+              <div key={res.id} className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 min-w-0 overflow-hidden">
+                <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--border-warm)] min-w-0">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-serif-editorial text-lg sm:text-xl font-bold break-words">{res.question}</h3>
+                    <span className="text-xs font-semibold text-[var(--bronze-btn)]">{res.modelUsed}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => onSaveResponseToNote(res)}
-                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer border border-[var(--border-warm)]"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer border border-[var(--border-warm)] shrink-0"
                   >
                     Save to Personal Notes
                   </button>
                 </div>
 
                 {res.warning && (
-                  <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-600/30 text-xs text-amber-800 dark:text-amber-200">
+                  <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-600/30 text-xs text-amber-800 dark:text-amber-200 break-words">
                     {res.warning}
                   </div>
                 )}
 
-                <div className="space-y-4">
+                <div className="space-y-4 min-w-0">
                   {res.sections.length > 0 ? (
                     res.sections.map((sec, idx) => (
-                      <div key={idx} className="p-4 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] space-y-2">
-                        <h4 className="font-serif-editorial font-bold text-base text-[var(--bronze-btn)]">{sec.title}</h4>
-                        <RichEditorialPreview content={sec.body} fontSize={14.5} onNavigateVerse={onNavigateVerse} />
+                      <div key={idx} className="p-3.5 sm:p-4 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] space-y-2 min-w-0 overflow-hidden">
+                        <h4 className="font-serif-editorial font-bold text-base text-[var(--bronze-btn)] break-words">{sec.title}</h4>
+                        <RichEditorialPreview content={sec.body} fontSize={fontSize} onNavigateVerse={onNavigateVerse} />
                       </div>
                     ))
                   ) : (
-                    <RichEditorialPreview content={res.answer} fontSize={14.5} onNavigateVerse={onNavigateVerse} />
+                    <RichEditorialPreview content={res.answer} fontSize={fontSize} onNavigateVerse={onNavigateVerse} />
                   )}
                 </div>
 
                 {res.citedRefs.length > 0 && (
                   <div className="pt-2 border-t border-[var(--border-warm)]">
-                    <div className="text-[11px] font-bold text-[var(--ink-secondary)] mb-1.5">
+                    <div className="text-xs font-bold text-[var(--ink-secondary)] mb-1.5">
                       Verified Supporting Scriptures ({res.citedRefs.length})
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -596,7 +634,7 @@ export const StudyAssistantView: React.FC<{
                           key={cid}
                           type="button"
                           onClick={() => onNavigateVerse(cid)}
-                          className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                          className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
                         >
                           {formatCanonicalRef(cid)}
                         </button>
@@ -620,6 +658,9 @@ export const PersonalNotesView: React.FC<{
   notes: PersonalNote[];
   selectedNoteId: string | null;
   topics: BiblicalTopic[];
+  fontSize: number;
+  mobileInitialDetail?: boolean;
+  onChangeFontSize: (delta: number) => void;
   onSelectNote: (id: string) => void;
   onCreateNote: () => void;
   onSaveNote: (note: PersonalNote) => void;
@@ -630,6 +671,9 @@ export const PersonalNotesView: React.FC<{
   notes,
   selectedNoteId,
   topics,
+  fontSize,
+  mobileInitialDetail = false,
+  onChangeFontSize,
   onSelectNote,
   onCreateNote,
   onSaveNote,
@@ -639,7 +683,11 @@ export const PersonalNotesView: React.FC<{
 }) => {
   const [search, setSearch] = useState('');
   const [previewMode, setPreviewMode] = useState(true); // Default to Preview!
-  const [fontSize, setFontSize] = useState(15.5);
+  const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
+
+  useEffect(() => {
+    if (mobileInitialDetail) setMobileShowDetail(true);
+  }, [mobileInitialDetail, selectedNoteId]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -688,20 +736,25 @@ export const PersonalNotesView: React.FC<{
   const activeLinkedTopics = active ? topics.filter((t) => active.linkedTopicIds.includes(t.id)) : [];
 
   return (
-    <div className="flex flex-col md:flex-row h-full overflow-hidden">
-      <aside className="w-full md:w-[290px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
+    <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
+      <aside
+        className={`${
+          mobileShowDetail ? 'hidden' : 'flex'
+        } md:flex w-full md:w-[290px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 min-w-0 overflow-hidden`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
             <h2 className="font-serif-editorial text-lg font-bold">Personal Notes</h2>
-            <p className="text-[11px] text-[var(--ink-secondary)]">{notes.length} note(s) · Encrypted local DB</p>
+            <p className="text-xs text-[var(--ink-secondary)]">{notes.length} note(s) · Local DB</p>
           </div>
           <button
             type="button"
             onClick={() => {
               onCreateNote();
               setPreviewMode(false);
+              setMobileShowDetail(true);
             }}
-            className="px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0"
           >
             + New
           </button>
@@ -718,12 +771,15 @@ export const PersonalNotesView: React.FC<{
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-1.5">
+        <div className="flex-1 overflow-y-auto space-y-1.5 min-w-0">
           {filtered.map((n) => (
             <button
               key={n.id}
               type="button"
-              onClick={() => onSelectNote(n.id)}
+              onClick={() => {
+                onSelectNote(n.id);
+                setMobileShowDetail(true);
+              }}
               className={`w-full text-left p-3 rounded-xl border cursor-pointer ${
                 active?.id === n.id
                   ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
@@ -731,7 +787,7 @@ export const PersonalNotesView: React.FC<{
               }`}
             >
               <div className="text-xs font-bold text-[var(--ink-primary)] truncate">{n.title}</div>
-              <div className="text-[10px] text-[var(--ink-secondary)] mt-0.5">
+              <div className="text-xs text-[var(--ink-secondary)] mt-0.5 truncate">
                 {n.folder} · {n.linkedRefs.length} refs · rev {n.revision}
               </div>
             </button>
@@ -739,36 +795,60 @@ export const PersonalNotesView: React.FC<{
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-paper)]">
+      <div className={`${mobileShowDetail ? 'flex' : 'hidden'} md:flex flex-1 flex-col min-w-0 overflow-hidden bg-[var(--bg-paper)]`}>
+        <div className="md:hidden px-3 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] flex items-center justify-between shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowDetail(false)}
+            className="flex items-center gap-1.5 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> All Notes ({notes.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onCreateNote();
+              setPreviewMode(false);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+          >
+            + New
+          </button>
+        </div>
         {active ? (
           <>
-            <div className="px-6 py-4 border-b border-[var(--border-warm)] bg-[var(--bg-toolbar)] space-y-3">
-              <div className="flex items-center gap-3">
+            <div className="px-3.5 sm:px-6 py-3 sm:py-4 border-b border-[var(--border-warm)] bg-[var(--bg-toolbar)] space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="flex-1 font-serif-editorial text-2xl font-bold bg-transparent outline-none text-[var(--ink-primary)]"
+                  className="flex-1 min-w-[180px] font-serif-editorial text-xl sm:text-2xl font-bold bg-transparent outline-none text-[var(--ink-primary)]"
                 />
-                <input
-                  type="text"
-                  value={folder}
-                  onChange={(e) => setFolder(e.target.value)}
-                  aria-label="Folder"
-                  className="w-32 px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={() => onDeleteNote(active.id)}
-                  className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
-                  title="Delete Note"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <input
+                    type="text"
+                    value={folder}
+                    onChange={(e) => setFolder(e.target.value)}
+                    aria-label="Folder"
+                    className="w-28 sm:w-32 px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDeleteNote(active.id);
+                      setMobileShowDetail(false);
+                    }}
+                    className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                    title="Delete Note"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setPreviewMode((p) => !p)}
@@ -781,16 +861,16 @@ export const PersonalNotesView: React.FC<{
                     {previewMode ? <Pencil className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     {previewMode ? 'Edit Markdown' : 'Reading Preview'}
                   </button>
-                  <span className="text-xs text-[var(--ink-secondary)]">
+                  <span className="text-xs text-[var(--ink-secondary)] hidden sm:inline">
                     {previewMode ? 'Reading Mode (Auto-links Scriptures)' : 'Markdown Editor'}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs px-1">
-                  <button type="button" onClick={() => setFontSize((s) => Math.max(12, s - 1))} className="px-2 py-1 cursor-pointer">
+                  <button type="button" onClick={() => onChangeFontSize(-1)} className="px-2 py-1 cursor-pointer">
                     A-
                   </button>
-                  <button type="button" onClick={() => setFontSize((s) => Math.min(22, s + 1))} className="px-2 py-1 cursor-pointer font-bold">
+                  <button type="button" onClick={() => onChangeFontSize(1)} className="px-2 py-1 cursor-pointer font-bold">
                     A+
                   </button>
                 </div>
@@ -803,7 +883,7 @@ export const PersonalNotesView: React.FC<{
                       key={cid}
                       type="button"
                       onClick={() => onNavigateVerse(cid)}
-                      className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
                     >
                       {formatCanonicalRef(cid)}
                     </button>
@@ -813,7 +893,7 @@ export const PersonalNotesView: React.FC<{
                       key={t.id}
                       type="button"
                       onClick={() => onOpenTopic(t.id)}
-                      className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-800 dark:text-purple-300 border border-purple-500/25 cursor-pointer"
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-800 dark:text-purple-300 border border-purple-500/25 cursor-pointer"
                     >
                       #{t.chainNumber} {t.name}
                     </button>
@@ -822,9 +902,9 @@ export const PersonalNotesView: React.FC<{
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto min-w-0">
               {previewMode ? (
-                <div className="p-8">
+                <div className="p-4 sm:p-8 min-w-0">
                   <RichEditorialPreview content={content} fontSize={fontSize} onNavigateVerse={onNavigateVerse} />
                 </div>
               ) : (
@@ -832,16 +912,16 @@ export const PersonalNotesView: React.FC<{
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Write your study note in Markdown... Mention any Scripture like Genesis 1:1 or Romans 10:13 to auto-link!"
-                  className="w-full h-full p-6 bg-[var(--bg-card)] outline-none resize-none leading-relaxed font-mono"
-                  style={{ fontSize: fontSize - 1 }}
+                  className="w-full h-full p-4 sm:p-6 bg-[var(--bg-card)] outline-none resize-none leading-relaxed font-mono"
+                  style={{ fontSize: Math.max(12, fontSize - 1) }}
                 />
               )}
             </div>
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 text-[var(--ink-secondary)]">
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 text-[var(--ink-secondary)] p-6">
             <FolderOpen className="w-10 h-10 text-[var(--gold-accent)]" />
-            <p className="text-sm">Select or create a personal study note.</p>
+            <p className="text-sm text-center">Select or create a personal study note.</p>
           </div>
         )}
       </div>
@@ -856,6 +936,9 @@ export const ResearchLibraryView: React.FC<{
   docs: LibraryDocument[];
   selectedDocId: string | null;
   topics: BiblicalTopic[];
+  fontSize: number;
+  mobileInitialDetail?: boolean;
+  onChangeFontSize: (delta: number) => void;
   onSelectDoc: (id: string) => void;
   onQueueUploadFiles: (files: FileList) => void;
   onDeleteDoc: (id: string) => void;
@@ -866,6 +949,9 @@ export const ResearchLibraryView: React.FC<{
   docs,
   selectedDocId,
   topics,
+  fontSize,
+  mobileInitialDetail = false,
+  onChangeFontSize,
   onSelectDoc,
   onQueueUploadFiles,
   onDeleteDoc,
@@ -877,7 +963,11 @@ export const ResearchLibraryView: React.FC<{
   const [inDocSearch, setInDocSearch] = useState('');
   const [matchesOnly, setMatchesOnly] = useState(false);
   const [previewMode, setPreviewMode] = useState(true);
-  const [fontSize, setFontSize] = useState(15);
+  const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
+
+  useEffect(() => {
+    if (mobileInitialDetail) setMobileShowDetail(true);
+  }, [mobileInitialDetail, selectedDocId]);
 
   const filteredDocs = useMemo(() => {
     const q = librarySearch.trim().toLowerCase();
@@ -899,16 +989,20 @@ export const ResearchLibraryView: React.FC<{
   }, [active, activeQuery]);
 
   return (
-    <div className="flex flex-col md:flex-row h-full overflow-hidden">
-      <aside className="w-full md:w-[300px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
+      <aside
+        className={`${
+          mobileShowDetail ? 'hidden' : 'flex'
+        } md:flex w-full md:w-[300px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 min-w-0 overflow-hidden`}
+      >
         <div>
           <h2 className="font-serif-editorial text-lg font-bold">Research Library</h2>
-          <p className="text-[11px] text-[var(--ink-secondary)]">{docs.length} document(s) · Local PDF &amp; OCR Queue</p>
+          <p className="text-xs text-[var(--ink-secondary)]">{docs.length} document(s) · Local PDF &amp; OCR Queue</p>
         </div>
 
         <label className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer">
-          <Upload className="w-3.5 h-3.5" />
-          Add PDF / Image / MD (Queue OCR)
+          <Upload className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Add PDF / Image / MD (Queue OCR)</span>
           <input
             type="file"
             multiple
@@ -932,12 +1026,15 @@ export const ResearchLibraryView: React.FC<{
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-2">
+        <div className="flex-1 overflow-y-auto space-y-2 min-w-0">
           {filteredDocs.map((d) => (
             <button
               key={d.id}
               type="button"
-              onClick={() => onSelectDoc(d.id)}
+              onClick={() => {
+                onSelectDoc(d.id);
+                setMobileShowDetail(true);
+              }}
               className={`w-full text-left p-3 rounded-xl border cursor-pointer ${
                 active?.id === d.id
                   ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
@@ -947,10 +1044,10 @@ export const ResearchLibraryView: React.FC<{
               <div className="flex items-center justify-between gap-1">
                 <span className="text-xs font-bold truncate">{d.title}</span>
                 {d.ocrUsed && (
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-teal-600 text-white">OCR</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-teal-600 text-white shrink-0">OCR</span>
                 )}
               </div>
-              <div className="text-[10px] text-[var(--ink-secondary)] mt-0.5">
+              <div className="text-xs text-[var(--ink-secondary)] mt-0.5 truncate">
                 {d.fileType} · {d.pageCount}p · {d.linkedRefs.length} Bible refs
               </div>
             </button>
@@ -958,134 +1055,148 @@ export const ResearchLibraryView: React.FC<{
         </div>
       </aside>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        {active ? (
-          <div className="max-w-4xl mx-auto space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
-              <div>
-                <h1 className="font-serif-editorial text-2xl font-bold">{active.title}</h1>
-                <p className="text-xs text-[var(--ink-secondary)]">
-                  {active.fileName} · {active.pageCount} page(s) · {active.extractedText.length.toLocaleString()} chars indexed locally
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAskLocalAI(
-                      `Summarize the biblical themes and key Scripture references in my library document '${active.title}'. Excerpt:\n${active.extractedText.slice(0, 1200)}`
-                    )
-                  }
-                  className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
-                >
-                  Ask Local AI
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteDoc(active.id)}
-                  className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
-                  title="Remove Document"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {active.linkedRefs.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {active.linkedRefs.slice(0, 20).map((cid) => (
+      <div className={`${mobileShowDetail ? 'flex' : 'hidden'} md:flex flex-1 flex-col min-w-0 overflow-hidden`}>
+        <div className="md:hidden px-3 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] flex items-center justify-between shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowDetail(false)}
+            className="flex items-center gap-1.5 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> All Library Docs ({docs.length})
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 min-w-0">
+          {active ? (
+            <div className="max-w-4xl mx-auto space-y-5 min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)] min-w-0">
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-serif-editorial text-xl sm:text-2xl font-bold break-words">{active.title}</h1>
+                  <p className="text-xs text-[var(--ink-secondary)] break-words">
+                    {active.fileName} · {active.pageCount} page(s) · {active.extractedText.length.toLocaleString()} chars indexed locally
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
                   <button
-                    key={cid}
                     type="button"
-                    onClick={() => onNavigateVerse(cid)}
-                    className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                    onClick={() =>
+                      onAskLocalAI(
+                        `Summarize the biblical themes and key Scripture references in my library document '${active.title}'. Excerpt:\n${active.extractedText.slice(0, 1200)}`
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
                   >
-                    {formatCanonicalRef(cid)}
+                    Ask Local AI
                   </button>
-                ))}
-                {topics
-                  .filter((t) => active.linkedTopicIds.includes(t.id))
-                  .slice(0, 8)
-                  .map((t) => (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDeleteDoc(active.id);
+                      setMobileShowDetail(false);
+                    }}
+                    className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                    title="Remove Document"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {active.linkedRefs.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {active.linkedRefs.slice(0, 20).map((cid) => (
                     <button
-                      key={t.id}
+                      key={cid}
                       type="button"
-                      onClick={() => onOpenTopic(t.id)}
-                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-800 dark:text-purple-300 cursor-pointer"
+                      onClick={() => onNavigateVerse(cid)}
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
                     >
-                      #{t.chainNumber} {t.name}
+                      {formatCanonicalRef(cid)}
                     </button>
                   ))}
-              </div>
-            )}
-
-            {/* Enhanced Document Reader + Find in Document */}
-            <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
-              <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[var(--border-warm)]">
-                <span className="text-xs font-bold">Document Reader</span>
-                <div className="flex-1" />
-                <div className="relative">
-                  <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
-                  <input
-                    type="search"
-                    value={inDocSearch}
-                    onChange={(e) => setInDocSearch(e.target.value)}
-                    placeholder="Find in document..."
-                    className="pl-7 pr-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs w-44"
-                  />
+                  {topics
+                    .filter((t) => active.linkedTopicIds.includes(t.id))
+                    .slice(0, 8)
+                    .map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => onOpenTopic(t.id)}
+                        className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-800 dark:text-purple-300 cursor-pointer"
+                      >
+                        #{t.chainNumber} {t.name}
+                      </button>
+                    ))}
                 </div>
-                {activeQuery && (
-                  <>
-                    <span className="text-xs font-bold text-[var(--bronze-btn)]">{matchCount} matches</span>
-                    <button
-                      type="button"
-                      onClick={() => setMatchesOnly((m) => !m)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer border ${
-                        matchesOnly ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'border-[var(--border-warm)]'
-                      }`}
-                    >
-                      {matchesOnly ? 'Matches Only' : 'Show All'}
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode((p) => !p)}
-                  className="px-2.5 py-1 rounded-lg border border-[var(--border-warm)] text-xs font-semibold cursor-pointer"
-                >
-                  {previewMode ? 'Preview' : 'Raw Text'}
-                </button>
-                <div className="flex rounded-lg border border-[var(--border-warm)] text-xs">
-                  <button type="button" onClick={() => setFontSize((s) => Math.max(12, s - 1))} className="px-2 py-1 cursor-pointer">
-                    A-
-                  </button>
-                  <button type="button" onClick={() => setFontSize((s) => Math.min(22, s + 1))} className="px-2 py-1 cursor-pointer font-bold">
-                    A+
-                  </button>
-                </div>
-              </div>
-
-              {previewMode ? (
-                <RichEditorialPreview
-                  content={active.extractedText}
-                  fontSize={fontSize}
-                  highlightQuery={activeQuery}
-                  filterMatchesOnly={matchesOnly}
-                  onNavigateVerse={onNavigateVerse}
-                />
-              ) : (
-                <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[var(--ink-primary)]">
-                  {active.extractedText}
-                </pre>
               )}
+
+              {/* Enhanced Document Reader + Find in Document */}
+              <div className="p-3.5 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 min-w-0 overflow-hidden">
+                <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[var(--border-warm)]">
+                  <span className="text-xs font-bold">Document Reader</span>
+                  <div className="hidden sm:block flex-1" />
+                  <div className="relative flex-1 sm:flex-none min-w-[140px]">
+                    <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
+                    <input
+                      type="search"
+                      value={inDocSearch}
+                      onChange={(e) => setInDocSearch(e.target.value)}
+                      placeholder="Find in document..."
+                      className="pl-7 pr-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs w-full sm:w-44"
+                    />
+                  </div>
+                  {activeQuery && (
+                    <>
+                      <span className="text-xs font-bold text-[var(--bronze-btn)]">{matchCount} matches</span>
+                      <button
+                        type="button"
+                        onClick={() => setMatchesOnly((m) => !m)}
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer border ${
+                          matchesOnly ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'border-[var(--border-warm)]'
+                        }`}
+                      >
+                        {matchesOnly ? 'Matches Only' : 'Show All'}
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode((p) => !p)}
+                    className="px-2.5 py-1 rounded-lg border border-[var(--border-warm)] text-xs font-semibold cursor-pointer"
+                  >
+                    {previewMode ? 'Preview' : 'Raw Text'}
+                  </button>
+                  <div className="flex rounded-lg border border-[var(--border-warm)] text-xs">
+                    <button type="button" onClick={() => onChangeFontSize(-1)} className="px-2 py-1 cursor-pointer">
+                      A-
+                    </button>
+                    <button type="button" onClick={() => onChangeFontSize(1)} className="px-2 py-1 cursor-pointer font-bold">
+                      A+
+                    </button>
+                  </div>
+                </div>
+
+                {previewMode ? (
+                  <RichEditorialPreview
+                    content={active.extractedText}
+                    fontSize={fontSize}
+                    highlightQuery={activeQuery}
+                    filterMatchesOnly={matchesOnly}
+                    onNavigateVerse={onNavigateVerse}
+                  />
+                ) : (
+                  <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[var(--ink-primary)] overflow-x-auto">
+                    {active.extractedText}
+                  </pre>
+                )}
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="h-full flex flex-col items-center justify-center gap-3 text-[var(--ink-secondary)]">
-            <FilePlus className="w-10 h-10 text-[var(--gold-accent)]" />
-            <p className="text-sm">Upload PDFs, images (local OCR), or Markdown study guides to index them offline.</p>
-          </div>
-        )}
+          ) : (
+            <div className="h-full flex flex-col items-center justify-center gap-3 text-[var(--ink-secondary)] p-6 text-center">
+              <FilePlus className="w-10 h-10 text-[var(--gold-accent)]" />
+              <p className="text-sm">Upload PDFs, images (local OCR), or Markdown study guides to index them offline.</p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1098,6 +1209,7 @@ export const WordStudiesView: React.FC<{
   selectedStrongs: string;
   primaryTranslation: string;
   notes: PersonalNote[];
+  mobileInitialDetail?: boolean;
   onSelectStrongs: (s: string) => void;
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
@@ -1107,6 +1219,7 @@ export const WordStudiesView: React.FC<{
   selectedStrongs,
   primaryTranslation,
   notes,
+  mobileInitialDetail = false,
   onSelectStrongs,
   onNavigateVerse,
   onOpenNote,
@@ -1118,6 +1231,11 @@ export const WordStudiesView: React.FC<{
   const [query, setQuery] = useState('');
   const [lang, setLang] = useState<'ALL' | 'Hebrew' | 'Aramaic' | 'Greek'>('ALL');
   const [bookFilter, setBookFilter] = useState<string>('ALL');
+  const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
+
+  useEffect(() => {
+    if (mobileInitialDetail) setMobileShowDetail(true);
+  }, [mobileInitialDetail, selectedStrongs]);
 
   useEffect(() => {
     loadStrongsLexicon().then((r) => setWords(r.list));
@@ -1163,13 +1281,17 @@ export const WordStudiesView: React.FC<{
   }, [rawOccs, bookFilter]);
 
   return (
-    <div className="flex flex-col md:flex-row h-full overflow-hidden">
-      <aside className="w-full md:w-[310px] max-h-[36vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
+      <aside
+        className={`${
+          mobileShowDetail ? 'hidden' : 'flex'
+        } md:flex w-full md:w-[310px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 min-w-0 overflow-hidden`}
+      >
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
             <Languages className="w-4 h-4 text-[var(--bronze-btn)]" /> Strong&apos;s Lexicon
           </h2>
-          <p className="text-[11px] text-[var(--ink-secondary)]">
+          <p className="text-xs text-[var(--ink-secondary)]">
             {words.length.toLocaleString()} words · Exact STEPBible occurrences
           </p>
         </div>
@@ -1182,7 +1304,7 @@ export const WordStudiesView: React.FC<{
           className="w-full px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
         />
 
-        <div className="grid grid-cols-4 gap-1 text-[11px] font-semibold">
+        <div className="grid grid-cols-4 gap-1 text-xs font-semibold">
           {(['ALL', 'Hebrew', 'Aramaic', 'Greek'] as const).map((l) => (
             <button
               key={l}
@@ -1197,7 +1319,7 @@ export const WordStudiesView: React.FC<{
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-1.5">
+        <div className="flex-1 overflow-y-auto space-y-1.5 min-w-0">
           {filtered.map((w) => (
             <button
               key={w.strongsNumber}
@@ -1205,6 +1327,7 @@ export const WordStudiesView: React.FC<{
               onClick={() => {
                 onSelectStrongs(w.strongsNumber);
                 setBookFilter('ALL');
+                setMobileShowDetail(true);
               }}
               className={`w-full text-left p-2.5 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${
                 active?.strongsNumber === w.strongsNumber
@@ -1214,145 +1337,156 @@ export const WordStudiesView: React.FC<{
             >
               <div className="min-w-0">
                 <div className="font-bold text-sm truncate">{w.originalScript}</div>
-                <div className="text-[11px] text-[var(--ink-secondary)] truncate">
+                <div className="text-xs text-[var(--ink-secondary)] truncate">
                   {w.transliteration} · {w.shortDefinition}
                 </div>
               </div>
-              <span className="text-[10px] font-mono font-bold text-[var(--bronze-btn)] shrink-0">{w.strongsNumber}</span>
+              <span className="text-xs font-mono font-bold text-[var(--bronze-btn)] shrink-0">{w.strongsNumber}</span>
             </button>
           ))}
         </div>
       </aside>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        {active && (
-          <div className="max-w-4xl mx-auto space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
-              <div>
-                <h1 className="text-3xl font-bold flex items-baseline gap-3">
-                  <span>{active.originalScript}</span>
-                  <span className="text-base font-mono text-[var(--bronze-btn)]">{active.strongsNumber}</span>
-                </h1>
-                <p className="text-sm text-[var(--ink-secondary)]">
-                  {active.transliteration} {active.pronunciation ? `(${active.pronunciation})` : ''} · {active.language} Lexicon
-                </p>
-                <span className="inline-block mt-2 px-3 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] text-xs font-bold">
-                  {totalOccurrences.toLocaleString()} exact occurrences in {rawOccs.length.toLocaleString()} verses
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onAddNoteForWord(active, sortedOccVerses.slice(0, 6).map((v) => v.cid))}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
-                >
-                  <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAskLocalAI(
-                      `Provide a thorough biblical word study and theological synthesis for the ${active.language} word ${active.originalScript} (${active.transliteration}, ${active.strongsNumber}) meaning "${active.shortDefinition}". Full definition: ${active.fullDefinition || 'N/A'}. Root: ${active.rootWord || 'N/A'}. Total occurrences: ${totalOccurrences} across ${rawOccs.length} verses. Key verses: ${sortedOccVerses
-                        .slice(0, 8)
-                        .map((v) => formatCanonicalRef(v.cid))
-                        .join(', ')}. Explain its nuance across Scripture and how it connects to related biblical themes.`
-                    )
-                  }
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
-                </button>
-              </div>
-            </div>
-
-            {(() => {
-              const linked = notes.filter(
-                (n) =>
-                  (n.linkedEntityIds || []).includes(active.strongsNumber) ||
-                  n.title.includes(active.strongsNumber) ||
-                  n.content.includes(active.strongsNumber)
-              );
-              if (linked.length === 0) return null;
-              return (
-                <div className="space-y-1.5">
-                  <div className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                    Your Notes ({linked.length})
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {linked.map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => onOpenNote(n.id)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
-                      >
-                        <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
-                      </button>
-                    ))}
-                  </div>
+      <div className={`${mobileShowDetail ? 'flex' : 'hidden'} md:flex flex-1 flex-col min-w-0 overflow-hidden`}>
+        <div className="md:hidden px-3 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] flex items-center justify-between shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowDetail(false)}
+            className="flex items-center gap-1.5 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> All Strong&apos;s Words ({words.length.toLocaleString()})
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 min-w-0">
+          {active && (
+            <div className="max-w-4xl mx-auto space-y-5 min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)] min-w-0">
+                <div className="min-w-0">
+                  <h1 className="text-2xl sm:text-3xl font-bold flex flex-wrap items-baseline gap-2.5">
+                    <span>{active.originalScript}</span>
+                    <span className="text-base font-mono text-[var(--bronze-btn)]">{active.strongsNumber}</span>
+                  </h1>
+                  <p className="text-sm text-[var(--ink-secondary)] break-words">
+                    {active.transliteration} {active.pronunciation ? `(${active.pronunciation})` : ''} · {active.language} Lexicon
+                  </p>
+                  <span className="inline-block mt-2 px-3 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] text-xs font-bold">
+                    {totalOccurrences.toLocaleString()} exact occurrences in {rawOccs.length.toLocaleString()} verses
+                  </span>
                 </div>
-              );
-            })()}
-
-            <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
-              <div className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Lexical Definition</div>
-              <p className="text-base font-bold text-[var(--ink-primary)]">{active.shortDefinition}</p>
-              {active.fullDefinition && <p className="text-sm text-[var(--ink-primary)]/90 leading-relaxed">{active.fullDefinition}</p>}
-              {active.rootWord && <p className="text-xs text-[var(--ink-secondary)]">Root / Derivation: {active.rootWord}</p>}
-            </div>
-
-            {bookCounts.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setBookFilter('ALL')}
-                  className={`px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer border ${
-                    bookFilter === 'ALL' ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
-                  }`}
-                >
-                  All Books ({totalOccurrences})
-                </button>
-                {bookCounts.slice(0, 18).map((bc) => (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
-                    key={bc.bookId}
                     type="button"
-                    onClick={() => setBookFilter(bc.bookId)}
+                    onClick={() => onAddNoteForWord(active, sortedOccVerses.slice(0, 6).map((v) => v.cid))}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskLocalAI(
+                        `Provide a thorough biblical word study and theological synthesis for the ${active.language} word ${active.originalScript} (${active.transliteration}, ${active.strongsNumber}) meaning "${active.shortDefinition}". Full definition: ${active.fullDefinition || 'N/A'}. Root: ${active.rootWord || 'N/A'}. Total occurrences: ${totalOccurrences} across ${rawOccs.length} verses. Key verses: ${sortedOccVerses
+                          .slice(0, 8)
+                          .map((v) => formatCanonicalRef(v.cid))
+                          .join(', ')}. Explain its nuance across Scripture and how it connects to related biblical themes.`
+                      )
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const linked = notes.filter(
+                  (n) =>
+                    (n.linkedEntityIds || []).includes(active.strongsNumber) ||
+                    n.title.includes(active.strongsNumber) ||
+                    n.content.includes(active.strongsNumber)
+                );
+                if (linked.length === 0) return null;
+                return (
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                      Your Notes ({linked.length})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {linked.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => onOpenNote(n.id)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                        >
+                          <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 break-words">
+                <div className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Lexical Definition</div>
+                <p className="text-base font-bold text-[var(--ink-primary)]">{active.shortDefinition}</p>
+                {active.fullDefinition && <p className="text-sm text-[var(--ink-primary)]/90 leading-relaxed">{active.fullDefinition}</p>}
+                {active.rootWord && <p className="text-xs text-[var(--ink-secondary)]">Root / Derivation: {active.rootWord}</p>}
+              </div>
+
+              {bookCounts.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setBookFilter('ALL')}
                     className={`px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer border ${
-                      bookFilter === bc.bookId ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                      bookFilter === 'ALL' ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
                     }`}
                   >
-                    {bc.name} ({bc.count})
+                    All Books ({totalOccurrences})
                   </button>
-                ))}
-              </div>
-            )}
-
-            <div className="space-y-2">
-              {sortedOccVerses.slice(0, 150).map(({ cid, cnt }) => {
-                const text = getVerseTextSync(primaryTranslation, cid);
-                return (
-                  <button
-                    key={cid}
-                    type="button"
-                    onClick={() => onNavigateVerse(cid)}
-                    className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</span>
-                      {cnt > 1 && <span className="text-[10px] font-mono text-[var(--ink-secondary)]">{cnt}× in verse</span>}
-                    </div>
-                    <p className="font-serif-editorial text-sm text-[var(--ink-primary)]">{text}</p>
-                  </button>
-                );
-              })}
-              {sortedOccVerses.length > 150 && (
-                <p className="text-xs text-[var(--ink-secondary)] text-center py-2">
-                  Showing first 150 of {sortedOccVerses.length} matching verses. Filter by book above to narrow results.
-                </p>
+                  {bookCounts.slice(0, 18).map((bc) => (
+                    <button
+                      key={bc.bookId}
+                      type="button"
+                      onClick={() => setBookFilter(bc.bookId)}
+                      className={`px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer border ${
+                        bookFilter === bc.bookId ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                      }`}
+                    >
+                      {bc.name} ({bc.count})
+                    </button>
+                  ))}
+                </div>
               )}
+
+              <div className="space-y-2">
+                {sortedOccVerses.slice(0, 150).map(({ cid, cnt }) => {
+                  const text = getVerseTextSync(primaryTranslation, cid);
+                  return (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => onNavigateVerse(cid)}
+                      className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1 min-w-0 break-words"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</span>
+                        {cnt > 1 && <span className="text-xs font-mono text-[var(--ink-secondary)]">{cnt}× in verse</span>}
+                      </div>
+                      <p className="font-serif-editorial text-sm text-[var(--ink-primary)]">{text}</p>
+                    </button>
+                  );
+                })}
+                {sortedOccVerses.length > 150 && (
+                  <p className="text-xs text-[var(--ink-secondary)] text-center py-2">
+                    Showing first 150 of {sortedOccVerses.length} matching verses. Filter by book above to narrow results.
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1372,15 +1506,15 @@ export const JobsView: React.FC<{
   const finished = jobs.filter((j) => j.status === 'completed' || j.status === 'failed' || j.status === 'cancelled');
 
   return (
-    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
-      <div className="p-5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-serif-editorial text-2xl font-bold">Background Jobs &amp; Queue</h1>
+    <div className="flex flex-col h-full min-w-0 overflow-hidden bg-[var(--bg-paper)]">
+      <div className="p-3.5 sm:p-5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-serif-editorial text-xl sm:text-2xl font-bold">Background Jobs &amp; Queue</h1>
           <p className="text-xs text-[var(--ink-secondary)]">
             Study Syntheses, Local AI queries, Document OCR, and Drive Sync run sequentially so the app stays responsive.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="px-3 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold">
             {running ? 1 : 0} Running · {queued.length} Queued · {finished.length} Finished
           </span>
@@ -1396,8 +1530,8 @@ export const JobsView: React.FC<{
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 min-w-0">
+        <div className="max-w-4xl mx-auto space-y-6 min-w-0">
           {jobs.length === 0 ? (
             <div className="text-center py-20 text-[var(--ink-secondary)] space-y-2">
               <Clock className="w-10 h-10 mx-auto text-[var(--gold-accent)]" />
@@ -1407,12 +1541,13 @@ export const JobsView: React.FC<{
           ) : (
             <>
               {running && (
-                <div className="p-5 rounded-2xl bg-[var(--bg-insight)] border border-[var(--border-selected)] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 font-bold text-sm">
-                      <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)]" /> {running.title}
+                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-insight)] border border-[var(--border-selected)] space-y-3 min-w-0">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="flex items-center gap-2 font-bold text-sm min-w-0 truncate">
+                      <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)] shrink-0" />
+                      <span className="truncate">{running.title}</span>
                     </span>
-                    <span className="text-xs font-mono font-bold text-[var(--bronze-btn)]">
+                    <span className="text-xs font-mono font-bold text-[var(--bronze-btn)] shrink-0">
                       {Math.round(running.progress * 100)}%
                     </span>
                   </div>
@@ -1422,7 +1557,7 @@ export const JobsView: React.FC<{
                       style={{ width: `${Math.max(8, running.progress * 100)}%` }}
                     />
                   </div>
-                  <p className="text-xs text-[var(--ink-secondary)]">{running.statusMessage}</p>
+                  <p className="text-xs text-[var(--ink-secondary)] break-words">{running.statusMessage}</p>
                 </div>
               )}
 
@@ -1432,18 +1567,18 @@ export const JobsView: React.FC<{
                   {queued.map((j, idx) => (
                     <div
                       key={j.id}
-                      className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] flex items-center justify-between gap-3"
+                      className="p-3.5 sm:p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] flex flex-wrap items-center justify-between gap-3 min-w-0"
                     >
-                      <div>
-                        <div className="text-sm font-bold">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold break-words">
                           #{idx + 1} · {j.title}
                         </div>
-                        <div className="text-xs text-[var(--ink-secondary)]">{j.statusMessage}</div>
+                        <div className="text-xs text-[var(--ink-secondary)] break-words">{j.statusMessage}</div>
                       </div>
                       <button
                         type="button"
                         onClick={() => onCancelJob(j.id)}
-                        className="px-3 py-1 rounded-lg bg-red-500/10 text-red-600 text-xs font-bold cursor-pointer"
+                        className="px-3 py-1 rounded-lg bg-red-500/10 text-red-600 text-xs font-bold cursor-pointer shrink-0"
                       >
                         Cancel
                       </button>
@@ -1458,17 +1593,17 @@ export const JobsView: React.FC<{
                   {finished.map((j) => (
                     <div
                       key={j.id}
-                      className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] flex items-center justify-between gap-3"
+                      className="p-3.5 sm:p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] flex flex-wrap items-center justify-between gap-3 min-w-0"
                     >
-                      <div className="flex items-start gap-3">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
                         {j.status === 'completed' ? (
                           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                         ) : (
                           <XCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                         )}
-                        <div>
-                          <div className="text-sm font-bold">{j.title}</div>
-                          <div className="text-xs text-[var(--ink-secondary)]">{j.statusMessage}</div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-bold break-words">{j.title}</div>
+                          <div className="text-xs text-[var(--ink-secondary)] break-words">{j.statusMessage}</div>
                         </div>
                       </div>
                       {j.status === 'completed' && (
@@ -1497,10 +1632,11 @@ export const JobsView: React.FC<{
 // ============================================================================
 export const SermonsView: React.FC<{
   selectedVerseId: string;
+  fontSize: number;
   onNavigateVerse: (cid: string) => void;
   onJournalSermon: (s: SermonItem) => void;
   onAskLocalAI: (prompt: string) => void;
-}> = ({ selectedVerseId, onNavigateVerse, onJournalSermon, onAskLocalAI }) => {
+}> = ({ selectedVerseId, fontSize, onNavigateVerse, onJournalSermon, onAskLocalAI }) => {
   const [sermons, setSermons] = useState<SermonItem[]>([]);
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState<'all' | 'passage'>('all');
@@ -1508,6 +1644,7 @@ export const SermonsView: React.FC<{
   const [transcript, setTranscript] = useState<string>('');
   const [loadingTranscript, setLoadingTranscript] = useState<boolean>(false);
   const [transcriptSearch, setTranscriptSearch] = useState<string>('');
+  const [mobileShowDetail, setMobileShowDetail] = useState(false);
 
   useEffect(() => {
     loadSermons().then((list) => {
@@ -1563,8 +1700,12 @@ export const SermonsView: React.FC<{
   }, [active?.id, active?.transcriptBucket]);
 
   return (
-    <div className="flex flex-col md:flex-row h-full overflow-hidden">
-      <aside className="w-full md:w-[320px] max-h-[36vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
+      <aside
+        className={`${
+          mobileShowDetail ? 'hidden' : 'flex'
+        } md:flex w-full md:w-[320px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 min-w-0 overflow-hidden`}
+      >
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
             <Mic className="w-4 h-4 text-[var(--bronze-btn)]" /> Sermons Library
@@ -1614,7 +1755,10 @@ export const SermonsView: React.FC<{
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setSelectedId(s.id)}
+                onClick={() => {
+                  setSelectedId(s.id);
+                  setMobileShowDetail(true);
+                }}
                 className={`w-full text-left p-3 rounded-xl border cursor-pointer space-y-1 ${
                   active?.id === s.id
                     ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
@@ -1622,7 +1766,7 @@ export const SermonsView: React.FC<{
                 }`}
               >
                 <div className="text-xs font-bold text-[var(--ink-primary)] line-clamp-2">{s.title}</div>
-                <div className="flex items-center justify-between text-[10px] text-[var(--ink-secondary)]">
+                <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)]">
                   <span className="font-semibold text-[var(--bronze-btn)] truncate">{s.speaker}</span>
                   {s.duration && <span className="font-mono shrink-0 ml-2">{s.duration}</span>}
                 </div>
@@ -1632,152 +1776,163 @@ export const SermonsView: React.FC<{
         </div>
       </aside>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        {active ? (
-          <div className="max-w-4xl mx-auto space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
-              <div className="space-y-1">
-                <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold">
-                  {active.speaker} {active.duration ? `· ${active.duration}` : ''}
-                </span>
-                <h1 className="font-serif-editorial text-3xl font-bold">{active.title}</h1>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onJournalSermon(active)}
-                  className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-bold cursor-pointer"
-                >
-                  Save to Notes
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAskLocalAI(
-                      `Synthesize the biblical message of the sermon '${active.title}' by ${active.speaker}. Summary: ${active.summary}. Key verses: ${active.refs.map(formatCanonicalRef).join(', ')}.`
-                    )
-                  }
-                  className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
-                >
-                  Study with Local AI
-                </button>
-              </div>
-            </div>
-
-            {active.mp3Url && (
-              <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
-                <div className="text-xs font-bold text-[var(--bronze-btn)]">Audio Sermon Player (SermonIndex)</div>
-                <audio controls preload="none" src={active.mp3Url} className="w-full" />
-              </div>
-            )}
-
-            {(active.refs.length > 0 || active.topics.length > 0) && (
-              <div className="flex flex-wrap gap-1.5">
-                {active.refs.map((cid) => (
-                  <button
-                    key={cid}
-                    type="button"
-                    onClick={() => onNavigateVerse(cid)}
-                    className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
-                  >
-                    {formatCanonicalRef(cid)} →
-                  </button>
-                ))}
-                {active.topics.map((t) => (
-                  <span key={t} className="text-xs px-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-warm)] text-[var(--ink-secondary)]">
-                    #{t}
+      <div className={`${mobileShowDetail ? 'flex' : 'hidden'} md:flex flex-1 flex-col min-w-0 overflow-hidden`}>
+        <div className="md:hidden px-3 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] flex items-center justify-between shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowDetail(false)}
+            className="flex items-center gap-1.5 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> All Sermons ({sermons.length.toLocaleString()})
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 min-w-0">
+          {active ? (
+            <div className="max-w-4xl mx-auto space-y-5 min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)] min-w-0">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold">
+                    {active.speaker} {active.duration ? `· ${active.duration}` : ''}
                   </span>
-                ))}
+                  <h1 className="font-serif-editorial text-2xl sm:text-3xl font-bold break-words">{active.title}</h1>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onJournalSermon(active)}
+                    className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-bold cursor-pointer"
+                  >
+                    Save to Notes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskLocalAI(
+                        `Synthesize the biblical message of the sermon '${active.title}' by ${active.speaker}. Summary: ${active.summary}. Key verses: ${active.refs.map(formatCanonicalRef).join(', ')}.`
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Study with Local AI
+                  </button>
+                </div>
               </div>
-            )}
 
-            {active.summary && (
-              <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
-                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Summary</h3>
-                <p className="font-serif-editorial text-sm leading-relaxed">{active.summary}</p>
-              </div>
-            )}
+              {active.mp3Url && (
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 overflow-hidden">
+                  <div className="text-xs font-bold text-[var(--bronze-btn)]">Audio Sermon Player (SermonIndex)</div>
+                  <audio controls preload="none" src={active.mp3Url} className="w-full max-w-full" />
+                </div>
+              )}
 
-            {active.outline.length > 0 && (
-              <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
-                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Outline</h3>
-                {active.outline.map((sec, idx) => (
-                  <div key={idx} className="space-y-1">
-                    <div className="font-serif-editorial font-bold text-sm text-[var(--bronze-btn)]">{sec.heading}</div>
-                    <ul className="list-disc pl-5 space-y-1 text-xs text-[var(--ink-primary)]">
-                      {sec.points.map((pt, i) => (
-                        <li key={i}>{pt}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {active.quotes.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Key Quotes</h3>
-                {active.quotes.map((q, i) => (
-                  <blockquote key={i} className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-4 py-2.5 rounded-r-xl italic font-serif-editorial text-sm">
-                    &ldquo;{q}&rdquo;
-                  </blockquote>
-                ))}
-              </div>
-            )}
-
-            {active.applicationPoints.length > 0 && (
-              <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
-                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Application Points</h3>
-                <ul className="list-disc pl-5 space-y-1.5 text-sm font-serif-editorial">
-                  {active.applicationPoints.map((pt, i) => (
-                    <li key={i}>{pt}</li>
+              {(active.refs.length > 0 || active.topics.length > 0) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {active.refs.map((cid) => (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => onNavigateVerse(cid)}
+                      className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                    >
+                      {formatCanonicalRef(cid)} →
+                    </button>
                   ))}
-                </ul>
-              </div>
-            )}
+                  {active.topics.map((t) => (
+                    <span key={t} className="text-xs px-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-warm)] text-[var(--ink-secondary)]">
+                      #{t}
+                    </span>
+                  ))}
+                </div>
+              )}
 
-            {/* Full Offline Sermon Transcript */}
-            <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-warm)]">
-                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                  Full Sermon Transcript {transcript ? `(${transcript.length.toLocaleString()} chars)` : ''}
-                </h3>
-                {transcript && (
-                  <div className="relative">
-                    <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
-                    <input
-                      type="search"
-                      value={transcriptSearch}
-                      onChange={(e) => setTranscriptSearch(e.target.value)}
-                      placeholder="Find in transcript..."
-                      className="pl-7 pr-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs w-44"
-                    />
+              {active.summary && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 break-words">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Summary</h3>
+                  <p className="font-serif-editorial text-sm leading-relaxed">{active.summary}</p>
+                </div>
+              )}
+
+              {active.outline.length > 0 && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 break-words">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Outline</h3>
+                  {active.outline.map((sec, idx) => (
+                    <div key={idx} className="space-y-1">
+                      <div className="font-serif-editorial font-bold text-sm text-[var(--bronze-btn)]">{sec.heading}</div>
+                      <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--ink-primary)]">
+                        {sec.points.map((pt, i) => (
+                          <li key={i}>{pt}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {active.quotes.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Key Quotes</h3>
+                  {active.quotes.map((q, i) => (
+                    <blockquote key={i} className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-4 py-2.5 rounded-r-xl italic font-serif-editorial text-sm break-words">
+                      &ldquo;{q}&rdquo;
+                    </blockquote>
+                  ))}
+                </div>
+              )}
+
+              {active.applicationPoints.length > 0 && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 break-words">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Application Points</h3>
+                  <ul className="list-disc pl-5 space-y-1.5 text-sm font-serif-editorial">
+                    {active.applicationPoints.map((pt, i) => (
+                      <li key={i}>{pt}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Full Offline Sermon Transcript */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-warm)]">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                    Full Sermon Transcript {transcript ? `(${transcript.length.toLocaleString()} chars)` : ''}
+                  </h3>
+                  {transcript && (
+                    <div className="relative w-full sm:w-44">
+                      <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
+                      <input
+                        type="search"
+                        value={transcriptSearch}
+                        onChange={(e) => setTranscriptSearch(e.target.value)}
+                        placeholder="Find in transcript..."
+                        className="pl-7 pr-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs w-full"
+                      />
+                    </div>
+                  )}
+                </div>
+                {loadingTranscript ? (
+                  <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] py-4">
+                    <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)]" /> Loading offline transcript...
                   </div>
+                ) : transcript ? (
+                  <RichEditorialPreview
+                    content={transcript}
+                    fontSize={fontSize}
+                    highlightQuery={transcriptSearch}
+                    onNavigateVerse={onNavigateVerse}
+                  />
+                ) : (
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    No written transcript available for this audio recording.
+                  </p>
                 )}
               </div>
-              {loadingTranscript ? (
-                <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] py-4">
-                  <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)]" /> Loading offline transcript...
-                </div>
-              ) : transcript ? (
-                <RichEditorialPreview
-                  content={transcript}
-                  fontSize={15}
-                  highlightQuery={transcriptSearch}
-                  onNavigateVerse={onNavigateVerse}
-                />
-              ) : (
-                <p className="text-xs text-[var(--ink-secondary)]">
-                  No written transcript available for this audio recording.
-                </p>
-              )}
             </div>
-          </div>
-        ) : (
-          <div className="h-full flex items-center justify-center text-sm text-[var(--ink-secondary)]">
-            Select a sermon to listen and study.
-          </div>
-        )}
+          ) : (
+            <div className="h-full flex items-center justify-center text-sm text-[var(--ink-secondary)] p-6">
+              Select a sermon to listen and study.
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

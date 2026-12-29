@@ -89,9 +89,21 @@ function loadSaved<T>(key: string, fallback: T): T {
   }
 }
 
+function safeRandomId(prefix: string): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+    }
+  } catch {
+    // fallback
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
 export function App() {
   const [section, setSection] = useState<SidebarSection>('bible');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [mobileDeepLink, setMobileDeepLink] = useState<boolean>(false);
   const [activeBookId, setActiveBookId] = useState<string>(() => loadSaved('scriptura.book', 'ROM'));
   const [activeChapter, setActiveChapter] = useState<number>(() => loadSaved('scriptura.chapter', 10));
   const [selectedVerseId, setSelectedVerseId] = useState<string>(() => loadSaved('scriptura.verse', 'ROM.10.13'));
@@ -134,12 +146,20 @@ export function App() {
   const [selectedLibraryDocId, setSelectedLibraryDocId] = useState<string | null>(null);
   const [selectedTimelineEventId, setSelectedTimelineEventId] = useState<string>('ev-creation');
 
-  // Sequential FIFO Background Job Queue
+  // Sequential FIFO Background Job Queue (pure imperative queue ref — zero side effects inside setState!)
   const [jobs, setJobs] = useState<AppJob[]>([]);
   const [jobToast, setJobToast] = useState<AppJob | null>(null);
-  const pendingWorkRef = useRef<Map<string, JobWorkFn>>(new Map());
+  const jobQueueRef = useRef<Array<{ id: string; work: JobWorkFn; job: AppJob }>>([]);
+  const cancelledJobIdsRef = useRef<Set<string>>(new Set());
   const workerBusyRef = useRef<boolean>(false);
   const toastTimerRef = useRef<number | null>(null);
+
+  // Sync global text scale across ALL sections, insight panels, and study cards!
+  useEffect(() => {
+    const scale = Math.round((fontSize / 16) * 1000) / 1000;
+    document.documentElement.style.setProperty('--app-font-size', `${fontSize}px`);
+    document.documentElement.style.setProperty('--app-font-scale', String(scale));
+  }, [fontSize]);
 
   // Persist reading position & preferences
   useEffect(() => {
@@ -214,7 +234,7 @@ export function App() {
     reloadUserData();
   }, [primaryTranslation, reloadUserData]);
 
-  // Sequential FIFO Job Queue Processor
+  // Sequential FIFO Job Queue Processor (100% mobile-safe — never calls new Notification synchronously inside setState!)
   const triggerJobCompletionToast = useCallback((finished: AppJob) => {
     setJobToast(finished);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -222,88 +242,110 @@ export function App() {
       setJobToast((cur) => (cur?.id === finished.id ? null : cur));
     }, 7000);
 
-    if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification(finished.status === 'completed' ? 'Scriptura Job Complete' : 'Scriptura Job Failed', {
-        body: `${finished.title} — ${finished.statusMessage}`,
-      });
+    try {
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        const title = finished.status === 'completed' ? 'IHS Nexus 360 Job Complete' : 'IHS Nexus 360 Job Failed';
+        const body = `${finished.title} — ${finished.statusMessage}`;
+        try {
+          new Notification(title, { body });
+        } catch {
+          // Android Chrome & iOS Safari PWA require ServiceWorkerRegistration.showNotification
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready
+              .then((reg) => reg.showNotification(title, { body }))
+              .catch(() => {});
+          }
+        }
+      }
+    } catch {
+      // Ignore notification errors on restricted mobile browsers
     }
   }, []);
 
-  const processNextJob = useCallback(() => {
+  const drainJobQueue = useCallback(() => {
     if (workerBusyRef.current) return;
-    setJobs((prev) => {
-      // Oldest queued job (FIFO: jobs are inserted at index 0, so search from end)
-      const revIdx = [...prev].reverse().findIndex((j) => j.status === 'queued');
-      if (revIdx === -1) return prev;
-      const actualIdx = prev.length - 1 - revIdx;
-      const targetJob = prev[actualIdx];
-      const work = pendingWorkRef.current.get(targetJob.id);
-      if (!work) return prev;
-      pendingWorkRef.current.delete(targetJob.id);
+    while (jobQueueRef.current.length > 0) {
+      const nextItem = jobQueueRef.current.shift()!;
+      if (cancelledJobIdsRef.current.has(nextItem.id)) {
+        cancelledJobIdsRef.current.delete(nextItem.id);
+        continue;
+      }
+
       workerBusyRef.current = true;
+      const startedAt = Date.now();
+      setJobs((curr) =>
+        curr.map((j) =>
+          j.id === nextItem.id
+            ? { ...j, status: 'running', startedAt, progress: 0.15, statusMessage: 'Starting...' }
+            : j
+        )
+      );
 
-      const updated = [...prev];
-      updated[actualIdx] = {
-        ...targetJob,
-        status: 'running',
-        startedAt: Date.now(),
-        progress: 0.12,
-        statusMessage: 'Starting...',
-      };
-
-      // Execute async work outside setState
-      queueMicrotask(async () => {
+      (async () => {
+        let finishedJob: AppJob;
         try {
-          const outcome = await work(targetJob.id, (pct, msg) => {
-            setJobs((curr) =>
-              curr.map((j) => (j.id === targetJob.id ? { ...j, progress: Math.min(1, Math.max(0, pct)), statusMessage: msg } : j))
-            );
-          });
-          setJobs((curr) => {
-            let finishedJob: AppJob | null = null;
-            const next = curr.map((j) => {
-              if (j.id !== targetJob.id) return j;
-              finishedJob = {
-                ...j,
-                status: outcome.ok ? 'completed' : 'failed',
-                progress: 1,
-                statusMessage: outcome.summary,
-                finishedAt: Date.now(),
-                resultTargetId: outcome.targetId,
-              };
-              return finishedJob;
-            });
-            if (finishedJob) triggerJobCompletionToast(finishedJob);
-            return next;
-          });
+          const outcome = await Promise.race([
+            nextItem.work(nextItem.id, (pct, msg) => {
+              setJobs((curr) =>
+                curr.map((j) =>
+                  j.id === nextItem.id
+                    ? { ...j, progress: Math.min(0.99, Math.max(0.05, pct)), statusMessage: msg }
+                    : j
+                )
+              );
+            }),
+            new Promise<never>((_, reject) => {
+              window.setTimeout(
+                () => reject(new Error('Job timed out after 90s. Check your Local AI setting or use Deterministic Mode on mobile.')),
+                90000
+              );
+            }),
+          ]);
+
+          finishedJob = {
+            ...nextItem.job,
+            status: outcome.ok ? 'completed' : 'failed',
+            startedAt,
+            finishedAt: Date.now(),
+            progress: 1,
+            statusMessage: outcome.summary,
+            resultTargetId: outcome.targetId,
+          };
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
-          setJobs((curr) => {
-            let finishedJob: AppJob | null = null;
-            const next = curr.map((j) => {
-              if (j.id !== targetJob.id) return j;
-              finishedJob = { ...j, status: 'failed', progress: 1, statusMessage: errMsg, finishedAt: Date.now() };
-              return finishedJob;
-            });
-            if (finishedJob) triggerJobCompletionToast(finishedJob);
-            return next;
-          });
-        } finally {
-          workerBusyRef.current = false;
-          processNextJob();
+          finishedJob = {
+            ...nextItem.job,
+            status: 'failed',
+            startedAt,
+            finishedAt: Date.now(),
+            progress: 1,
+            statusMessage: errMsg,
+          };
         }
-      });
 
-      return updated;
-    });
+        setJobs((curr) => curr.map((j) => (j.id === nextItem.id ? finishedJob : j)));
+        triggerJobCompletionToast(finishedJob);
+        workerBusyRef.current = false;
+        window.setTimeout(() => drainJobQueue(), 0);
+      })();
+      return;
+    }
   }, [triggerJobCompletionToast]);
 
   const enqueueJob = useCallback(
     (kind: AppJobKind, title: string, initialMessage: string, resultSection: SidebarSection, work: JobWorkFn) => {
-      if ('Notification' in window && Notification.permission === 'default') {
-        Notification.requestPermission().catch(() => {});
+      try {
+        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+          const maybePromise = Notification.requestPermission();
+          if (maybePromise && typeof maybePromise.catch === 'function') {
+            maybePromise.catch(() => {});
+          }
+        }
+      } catch {
+        // Ignore on mobile browsers that disallow non-gesture Notification requests
       }
-      const id = `job-${crypto.randomUUID().slice(0, 8)}`;
+
+      const id = safeRandomId('job');
       const newJob: AppJob = {
         id,
         kind,
@@ -314,11 +356,11 @@ export function App() {
         createdAt: Date.now(),
         resultSection,
       };
-      pendingWorkRef.current.set(id, work);
+      jobQueueRef.current.push({ id, work, job: newJob });
       setJobs((prev) => [newJob, ...prev]);
-      setTimeout(() => processNextJob(), 20);
+      window.setTimeout(() => drainJobQueue(), 0);
     },
-    [processNextJob]
+    [drainJobQueue]
   );
 
   // Navigation helpers
@@ -436,7 +478,7 @@ export function App() {
   ) => {
     const refs = extractScriptureReferences(`${title}\n${initialContent}`);
     const note: PersonalNote = {
-      id: `note-${crypto.randomUUID().slice(0, 8)}`,
+      id: safeRandomId('note'),
       title,
       folder,
       content: initialContent,
@@ -451,6 +493,7 @@ export function App() {
     await userDb.notes.put(note);
     await reloadUserData();
     setSelectedNoteId(note.id);
+    setMobileDeepLink(true);
     setSection('notes');
   };
 
@@ -535,7 +578,7 @@ export function App() {
       }
 
       if (Object.keys(normalized).length === 0) {
-        throw new Error('Unrecognized Bible JSON format. Expected Scriptura, thiagobodruk, keyed-chapter, or flat-verse JSON.');
+        throw new Error('Unrecognized Bible JSON format. Expected IHS Nexus 360, thiagobodruk, keyed-chapter, or flat-verse JSON.');
       }
       const code = file.name.replace(/\.json$/i, '').replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 12) || 'CUSTOM';
       await userDb.customTranslations.put({ code, name: file.name.replace(/\.json$/i, ''), data: normalized, importedAt: new Date().toISOString() });
@@ -591,13 +634,13 @@ export function App() {
   ];
 
   const activeNavLabel =
-    navGroups.flatMap((g) => g.items).find((i) => i.id === section)?.label || 'Scriptura';
+    navGroups.flatMap((g) => g.items).find((i) => i.id === section)?.label || 'IHS Nexus 360';
 
   const renderSidebarContent = (isMobileDrawer: boolean) => (
     <>
       <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between lg:justify-center">
         <div className="text-left lg:text-center">
-          <div className="font-serif-editorial text-2xl font-bold tracking-tight text-[#F6EAD4]">Scriptura</div>
+          <div className="font-serif-editorial text-xl font-bold tracking-tight text-[#F6EAD4]">IHS Nexus 360</div>
           <div className="text-[10px] tracking-widest uppercase text-[var(--sidebar-muted)] mt-0.5">
             Study · Connect · Grow
           </div>
@@ -626,6 +669,7 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    setMobileDeepLink(false);
                     setSection(item.id);
                     if (isMobileDrawer) setMobileMenuOpen(false);
                   }}
@@ -647,7 +691,29 @@ export function App() {
         ))}
       </div>
 
-      <div className="px-3.5 py-3 border-t border-white/10 text-[11px] space-y-0.5">
+      <div className="px-3.5 py-3 border-t border-white/10 text-[11px] space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] text-[var(--sidebar-muted)]">Text Size</span>
+          <div className="flex items-center gap-1 rounded bg-white/10 px-1 py-0.5 text-[10px] font-bold text-[#F6EAD4]">
+            <button
+              type="button"
+              onClick={() => setFontSize((s) => Math.max(12, s - 1))}
+              className="px-1.5 cursor-pointer hover:text-[#E7C67A]"
+              title="Smaller text everywhere"
+            >
+              A-
+            </button>
+            <span className="font-mono text-[9px] text-[#E7C67A]">{Math.round((fontSize / 16) * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => setFontSize((s) => Math.min(24, s + 1))}
+              className="px-1.5 cursor-pointer hover:text-[#E7C67A]"
+              title="Larger text everywhere"
+            >
+              A+
+            </button>
+          </div>
+        </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-emerald-400 font-semibold">
             <span className="w-2 h-2 rounded-full bg-emerald-400" /> Zero Cloud AI
@@ -667,7 +733,7 @@ export function App() {
   );
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-paper)] text-[var(--ink-primary)]">
+    <div className="flex h-[100dvh] w-full max-w-[100vw] overflow-hidden bg-[var(--bg-paper)] text-[var(--ink-primary)]">
       {/* Desktop Fixed Sidebar (lg and up) */}
       <nav
         aria-label="Primary Navigation"
@@ -699,25 +765,45 @@ export function App() {
       )}
 
       {/* Main Workspace + Mobile Top Bar + Persistent Bottom Status Bar + Completion Toast */}
-      <div className="flex-1 flex flex-col min-w-0 relative">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
         {/* Compact Mobile Header Bar (< lg) */}
         <header
-          className="flex lg:hidden items-center justify-between px-3 py-2.5 text-[#F6EAD4] shrink-0 border-b border-white/10"
+          className="flex lg:hidden items-center justify-between gap-2 px-2.5 py-2 text-[#F6EAD4] shrink-0 border-b border-white/10 min-w-0"
           style={{ background: 'linear-gradient(90deg, var(--sidebar-top), var(--sidebar-mid))' }}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
-              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="font-serif-editorial font-bold text-lg tracking-tight">Scriptura</span>
-            <span className="text-xs text-[#E7C67A] truncate">· {activeNavLabel}</span>
+            <div className="min-w-0 leading-tight">
+              <div className="font-serif-editorial font-bold text-sm tracking-tight truncate">IHS Nexus 360</div>
+              <div className="text-[11px] text-[#E7C67A] truncate">{activeNavLabel}</div>
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center rounded bg-white/10 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setFontSize((s) => Math.max(12, s - 1))}
+                className="px-1.5 py-1 cursor-pointer"
+                aria-label="Decrease text size"
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() => setFontSize((s) => Math.min(24, s + 1))}
+                className="px-1.5 py-1 border-l border-white/15 cursor-pointer"
+                aria-label="Increase text size"
+              >
+                A+
+              </button>
+            </div>
             {activeJobsCount > 0 && (
               <button
                 type="button"
@@ -733,7 +819,7 @@ export function App() {
           </div>
         </header>
 
-        <main className="flex-1 min-h-0 overflow-hidden">
+        <main className="study-scalable flex-1 min-h-0 min-w-0 overflow-hidden">
           {section === 'bible' && (
             <BibleWorkspace
               activeBookId={activeBookId}
@@ -760,10 +846,12 @@ export function App() {
               onToggleSerif={() => setUseSerif((v) => !v)}
               onOpenWordStudy={(strongs) => {
                 setSelectedStrongs(strongs);
+                setMobileDeepLink(true);
                 setSection('wordStudies');
               }}
               onOpenNote={(id) => {
                 setSelectedNoteId(id);
+                setMobileDeepLink(true);
                 setSection('notes');
               }}
               onCreateNoteForVerse={(cid, txt) =>
@@ -780,7 +868,7 @@ export function App() {
                 const bk = cid.split('.')[0];
                 const era = BOOK_CHRONOLOGY[bk];
                 const ev: BiblicalEvent = {
-                  id: `ev-user-${crypto.randomUUID().slice(0, 8)}`,
+                  id: safeRandomId('ev-user'),
                   title: `Study Event: ${formatCanonicalRef(cid)}`,
                   category: era?.category || 'Personal',
                   description: `${formatCanonicalRef(cid)} — "${txt}"`,
@@ -802,6 +890,7 @@ export function App() {
 
           {section === 'devotionals' && (
             <DevotionalsView
+              fontSize={fontSize}
               onNavigateVerse={navigateToVerse}
               onJournalDevotional={(dev: DailyDevotional, tod) => {
                 const r = tod === 'morning' ? dev.morning : dev.evening;
@@ -824,26 +913,32 @@ export function App() {
               onNavigateVerse={navigateToVerse}
               onOpenTopic={(id) => {
                 setSelectedTopicId(id);
+                setMobileDeepLink(true);
                 setSection('topics');
               }}
               onOpenPerson={(id) => {
                 setSelectedPersonId(id);
+                setMobileDeepLink(true);
                 setSection('people');
               }}
               onOpenPlace={(id) => {
                 setSelectedPlaceId(id);
+                setMobileDeepLink(true);
                 setSection('places');
               }}
               onOpenWordStudy={(s) => {
                 setSelectedStrongs(s);
+                setMobileDeepLink(true);
                 setSection('wordStudies');
               }}
               onOpenNote={(id) => {
                 setSelectedNoteId(id);
+                setMobileDeepLink(true);
                 setSection('notes');
               }}
               onOpenLibraryDoc={(id) => {
                 setSelectedLibraryDocId(id);
+                setMobileDeepLink(true);
                 setSection('library');
               }}
             />
@@ -854,6 +949,7 @@ export function App() {
               responses={assistantResponses}
               aiConfig={aiConfig}
               selectedVerseId={selectedVerseId}
+              fontSize={fontSize}
               isRunningStudy={Boolean(runningJob && (runningJob.kind === 'studyAssistant' || runningJob.kind === 'studySynthesis'))}
               onAsk={handleAskAssistant}
               onNavigateVerse={navigateToVerse}
@@ -867,6 +963,9 @@ export function App() {
               notes={notes}
               selectedNoteId={selectedNoteId}
               topics={topics}
+              fontSize={fontSize}
+              mobileInitialDetail={mobileDeepLink}
+              onChangeFontSize={(d) => setFontSize((s) => Math.min(24, Math.max(12, s + d)))}
               onSelectNote={setSelectedNoteId}
               onCreateNote={() => createNote('New Study Note', 'General', '# Study Note\n\n')}
               onSaveNote={async (n) => {
@@ -881,6 +980,7 @@ export function App() {
               onNavigateVerse={navigateToVerse}
               onOpenTopic={(id) => {
                 setSelectedTopicId(id);
+                setMobileDeepLink(true);
                 setSection('topics');
               }}
             />
@@ -896,26 +996,32 @@ export function App() {
               onNavigateVerse={navigateToVerse}
               onOpenTopic={(id) => {
                 setSelectedTopicId(id);
+                setMobileDeepLink(true);
                 setSection('topics');
               }}
               onOpenNote={(id) => {
                 setSelectedNoteId(id);
+                setMobileDeepLink(true);
                 setSection('notes');
               }}
               onOpenLibraryDoc={(id) => {
                 setSelectedLibraryDocId(id);
+                setMobileDeepLink(true);
                 setSection('library');
               }}
               onOpenPerson={(id) => {
                 setSelectedPersonId(id);
+                setMobileDeepLink(true);
                 setSection('people');
               }}
               onOpenPlace={(id) => {
                 setSelectedPlaceId(id);
+                setMobileDeepLink(true);
                 setSection('places');
               }}
               onOpenWordStudy={(strongs) => {
                 setSelectedStrongs(strongs);
+                setMobileDeepLink(true);
                 setSection('wordStudies');
               }}
             />
@@ -924,6 +1030,7 @@ export function App() {
           {section === 'sermons' && (
             <SermonsView
               selectedVerseId={selectedVerseId}
+              fontSize={fontSize}
               onNavigateVerse={navigateToVerse}
               onJournalSermon={(s) =>
                 createNote(
@@ -944,6 +1051,9 @@ export function App() {
               docs={libraryDocs}
               selectedDocId={selectedLibraryDocId}
               topics={topics}
+              fontSize={fontSize}
+              mobileInitialDetail={mobileDeepLink}
+              onChangeFontSize={(d) => setFontSize((s) => Math.min(24, Math.max(12, s + d)))}
               onSelectDoc={setSelectedLibraryDocId}
               onQueueUploadFiles={handleQueueLibraryFiles}
               onDeleteDoc={async (id) => {
@@ -953,6 +1063,7 @@ export function App() {
               onNavigateVerse={navigateToVerse}
               onOpenTopic={(id) => {
                 setSelectedTopicId(id);
+                setMobileDeepLink(true);
                 setSection('topics');
               }}
               onAskLocalAI={(p) => {
@@ -967,10 +1078,12 @@ export function App() {
               selectedStrongs={selectedStrongs}
               primaryTranslation={primaryTranslation}
               notes={notes}
+              mobileInitialDetail={mobileDeepLink}
               onSelectStrongs={setSelectedStrongs}
               onNavigateVerse={navigateToVerse}
               onOpenNote={(id) => {
                 setSelectedNoteId(id);
+                setMobileDeepLink(true);
                 setSection('notes');
               }}
               onAddNoteForWord={(w, sampleRefs) =>
@@ -994,11 +1107,12 @@ export function App() {
               selectedTopicId={selectedTopicId}
               primaryTranslation={primaryTranslation}
               notes={notes}
+              mobileInitialDetail={mobileDeepLink}
               onSelectTopic={setSelectedTopicId}
               onCreateTopic={async (name, category, description) => {
                 const maxNum = topics.reduce((m, t) => Math.max(m, t.chainNumber), 5333);
                 const newTopic: BiblicalTopic = {
-                  id: `t-user-${crypto.randomUUID().slice(0, 8)}`,
+                  id: safeRandomId('t-user'),
                   chainNumber: maxNum + 1,
                   name,
                   category,
@@ -1014,6 +1128,7 @@ export function App() {
               onNavigateVerse={navigateToVerse}
               onOpenNote={(id) => {
                 setSelectedNoteId(id);
+                setMobileDeepLink(true);
                 setSection('notes');
               }}
               onAddNoteForTopic={(t) =>
@@ -1036,10 +1151,12 @@ export function App() {
               selectedPersonId={selectedPersonId}
               primaryTranslation={primaryTranslation}
               notes={notes}
+              mobileInitialDetail={mobileDeepLink}
               onSelectPerson={setSelectedPersonId}
               onNavigateVerse={navigateToVerse}
               onOpenNote={(id) => {
                 setSelectedNoteId(id);
+                setMobileDeepLink(true);
                 setSection('notes');
               }}
               onAddNoteForPerson={(p, sampleRefs) =>
@@ -1062,10 +1179,12 @@ export function App() {
               selectedPlaceId={selectedPlaceId}
               primaryTranslation={primaryTranslation}
               notes={notes}
+              mobileInitialDetail={mobileDeepLink}
               onSelectPlace={setSelectedPlaceId}
               onNavigateVerse={navigateToVerse}
               onOpenNote={(id) => {
                 setSelectedNoteId(id);
+                setMobileDeepLink(true);
                 setSection('notes');
               }}
               onAddNoteForPlace={(pl, sampleRefs) =>
@@ -1091,7 +1210,7 @@ export function App() {
               onCreateEvent={async (ev) => {
                 const created: BiblicalEvent = {
                   ...ev,
-                  id: `ev-user-${crypto.randomUUID().slice(0, 8)}`,
+                  id: safeRandomId('ev-user'),
                   isUserCreated: true,
                 };
                 await userDb.customTimelineEvents.put(created);
@@ -1108,7 +1227,7 @@ export function App() {
             <JobsView
               jobs={jobs}
               onCancelJob={(id) => {
-                pendingWorkRef.current.delete(id);
+                cancelledJobIdsRef.current.add(id);
                 setJobs((prev) =>
                   prev.map((j) =>
                     j.id === id && j.status === 'queued'
@@ -1121,7 +1240,10 @@ export function App() {
                 setJobs((prev) => prev.filter((j) => j.status === 'running' || j.status === 'queued'))
               }
               onOpenJobResult={(job) => {
-                if (job.resultSection === 'library' && job.resultTargetId) setSelectedLibraryDocId(job.resultTargetId);
+                if (job.resultSection === 'library' && job.resultTargetId) {
+                  setSelectedLibraryDocId(job.resultTargetId);
+                  setMobileDeepLink(true);
+                }
                 setSection(job.resultSection);
               }}
             />
@@ -1130,10 +1252,15 @@ export function App() {
           {section === 'settings' && (
             <SettingsView
               colorScheme={colorScheme}
+              fontSize={fontSize}
+              useSerif={useSerif}
               aiConfig={aiConfig}
               driveState={driveState}
               passphrase={passphrase}
               primaryTranslation={primaryTranslation}
+              onChangeFontSize={(d) => setFontSize((s) => Math.min(24, Math.max(12, s + d)))}
+              onSetFontSize={(sz) => setFontSize(Math.min(24, Math.max(12, sz)))}
+              onToggleSerif={() => setUseSerif((v) => !v)}
               onSetPrimaryTranslation={setPrimaryTranslation}
               onImportCustomBibleJson={handleImportCustomBibleJson}
               onDeleteCustomBible={handleDeleteCustomBible}
@@ -1154,32 +1281,32 @@ export function App() {
 
         {/* Persistent Bottom Running-Job Status Bar */}
         {runningJob && (
-          <div className="px-4 py-2 bg-[var(--bg-toolbar)] border-t border-[var(--border-warm)] flex items-center gap-3 text-xs shrink-0">
+          <div className="px-3 sm:px-4 py-2 bg-[var(--bg-toolbar)] border-t border-[var(--border-warm)] flex items-center gap-2 sm:gap-3 text-xs shrink-0 min-w-0">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--bronze-btn)] shrink-0" />
             <span className="font-bold truncate">{runningJob.title}</span>
             <span className="text-[var(--ink-secondary)] truncate hidden md:inline">· {runningJob.statusMessage}</span>
             <div className="flex-1" />
-            <div className="w-28 h-1.5 rounded-full bg-[var(--border-warm)] overflow-hidden">
+            <div className="w-20 sm:w-28 h-1.5 rounded-full bg-[var(--border-warm)] overflow-hidden shrink-0">
               <div className="h-full bg-[var(--bronze-btn)]" style={{ width: `${Math.max(10, runningJob.progress * 100)}%` }} />
             </div>
             {queuedCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white text-[10px] font-bold">
-                +{queuedCount} queued
+              <span className="px-2 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white text-[10px] font-bold shrink-0">
+                +{queuedCount}
               </span>
             )}
             <button
               type="button"
               onClick={() => setSection('jobs')}
-              className="font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+              className="font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline shrink-0"
             >
-              View Jobs →
+              Jobs →
             </button>
           </div>
         )}
 
         {/* Floating Job Completion Notification Toast */}
         {jobToast && (
-          <div className="fixed top-4 right-4 z-50 max-w-md p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-selected)] shadow-xl flex items-start gap-3">
+          <div className="fixed top-3 left-3 right-3 sm:left-auto sm:top-4 sm:right-4 z-50 sm:max-w-md p-3.5 sm:p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-selected)] shadow-xl flex items-start gap-2.5 sm:gap-3">
             {jobToast.status === 'completed' ? (
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             ) : (
@@ -1197,6 +1324,7 @@ export function App() {
               onClick={() => {
                 if (jobToast.resultSection === 'library' && jobToast.resultTargetId) {
                   setSelectedLibraryDocId(jobToast.resultTargetId);
+                  setMobileDeepLink(true);
                 }
                 setSection(jobToast.resultSection);
                 setJobToast(null);
@@ -1205,7 +1333,7 @@ export function App() {
             >
               Open →
             </button>
-            <button type="button" onClick={() => setJobToast(null)} className="p-0.5 cursor-pointer" aria-label="Dismiss">
+            <button type="button" onClick={() => setJobToast(null)} className="p-0.5 cursor-pointer shrink-0" aria-label="Dismiss">
               <X className="w-3.5 h-3.5" />
             </button>
           </div>

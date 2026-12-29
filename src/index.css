@@ -31,10 +31,26 @@
   --sidebar-text: #EFE5D5;
   --sidebar-muted: #B6A38C;
   --sidebar-active: #9B6F36;
+  --app-font-size: 16px;
+  --app-font-scale: 1;
+}
+
+/* Global Font Scaling across all sections, insight panels, and study cards */
+.study-scalable {
+  --text-xs: calc(0.75rem * var(--app-font-scale, 1));
+  --text-sm: calc(0.875rem * var(--app-font-scale, 1));
+  --text-base: calc(1rem * var(--app-font-scale, 1));
+  --text-lg: calc(1.125rem * var(--app-font-scale, 1));
+  --text-xl: calc(1.25rem * var(--app-font-scale, 1));
+  --text-2xl: calc(1.5rem * var(--app-font-scale, 1));
+  --text-3xl: calc(1.875rem * var(--app-font-scale, 1));
 }
 
 html, body, #root {
   height: 100%;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
   margin: 0;
   padding: 0;
   background: var(--bg-paper);

@@ -121,7 +121,7 @@ export const RichEditorialPreview: React.FC<Props> = ({
   }
 
   return (
-    <div className="max-w-[840px] space-y-3.5 select-text">
+    <div className="w-full min-w-0 max-w-[840px] space-y-3.5 select-text break-words [overflow-wrap:anywhere]">
       {visible.map((b, idx) => {
         const isMatch = Boolean(q && b.text.toLowerCase().includes(q));
         const refs = onNavigateVerse && b.text ? extractScriptureReferences(b.text).slice(0, 6) : [];
@@ -163,17 +163,17 @@ export const RichEditorialPreview: React.FC<Props> = ({
               </blockquote>
             )}
             {b.type === 'bullet' && (
-              <div className="flex items-start gap-2.5 pl-2 font-serif-editorial leading-relaxed" style={{ fontSize }}>
+              <div className="flex items-start gap-2.5 pl-1 sm:pl-2 font-serif-editorial leading-relaxed min-w-0" style={{ fontSize }}>
                 <span className="mt-2.5 w-1.5 h-1.5 rounded-full bg-[var(--bronze-btn)] shrink-0" />
-                <div>{renderInline(b.text)}</div>
+                <div className="min-w-0 flex-1">{renderInline(b.text)}</div>
               </div>
             )}
             {b.type === 'numbered' && (
-              <div className="flex items-start gap-2 pl-1 font-serif-editorial leading-relaxed" style={{ fontSize }}>
+              <div className="flex items-start gap-2 pl-0.5 sm:pl-1 font-serif-editorial leading-relaxed min-w-0" style={{ fontSize }}>
                 <span className="font-mono font-bold text-[var(--bronze-btn)] min-w-[24px] text-right shrink-0">
                   {b.num}
                 </span>
-                <div>{renderInline(b.text)}</div>
+                <div className="min-w-0 flex-1">{renderInline(b.text)}</div>
               </div>
             )}
             {b.type === 'divider' && <hr className="border-[var(--border-warm)] my-3" />}

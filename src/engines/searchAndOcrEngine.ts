@@ -72,10 +72,13 @@ export async function runUnifiedLocalSearch(query: string, translationCode: stri
   // 2. Full Bible exact & semantic search
   let verseCount = 0;
   for (const [bk, chaps] of Object.entries(bible)) {
+    if (!Array.isArray(chaps)) continue;
     for (let ci = 0; ci < chaps.length; ci++) {
       const verses = chaps[ci];
+      if (!Array.isArray(verses)) continue;
       for (let vi = 0; vi < verses.length; vi++) {
         const text = verses[vi];
+        if (typeof text !== 'string') continue;
         const low = text.toLowerCase();
         let score = 0;
         if (low.includes(qLow)) {

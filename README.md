@@ -1,4 +1,4 @@
-# Scriptura (IHSNexus360) — Local-First Bible Study Web App
+# IHS Nexus 360 — Local-First Bible Study Web App
 
 A private, offline-capable Progressive Web App (PWA) for deep personal Bible study, built for **GitHub Pages** with **Zero Cloud AI** and **per-user End-to-End Encrypted Google Drive sync**.
 
