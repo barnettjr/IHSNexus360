@@ -1,7 +1,7 @@
 {
   "name": "ihs-nexus-360",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Scriptura / IHSNexus360 — 100% Local-First Personal Bible Study & Scripture Intelligence Web App (Zero Cloud AI)",
   "type": "module",
   "scripts": {

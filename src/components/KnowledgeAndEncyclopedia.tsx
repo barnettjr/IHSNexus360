@@ -685,24 +685,8 @@ export const PeopleView: React.FC<{
 };
 
 // ============================================================================
-// 3. BIBLICAL PLACES (Interactive English Map + Open in Local Device Maps!)
+// 3. BIBLICAL PLACES (Interactive English Map + Non-Obstructive Local Maps Bar)
 // ============================================================================
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function getNativeMapsUrl(lat: number, lon: number, name: string): string {
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-  const encName = encodeURIComponent(name);
-  if (/iPhone|iPad|iPod|Macintosh/i.test(ua)) {
-    return `https://maps.apple.com/?ll=${lat},${lon}&q=${encName}`;
-  }
-  if (/Android/i.test(ua)) {
-    return `geo:${lat},${lon}?q=${lat},${lon}(${encName})`;
-  }
-  return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
-}
-
 export const PlacesView: React.FC<{
   selectedPlaceId: string;
   primaryTranslation: string;
@@ -727,12 +711,14 @@ export const PlacesView: React.FC<{
   const [places, setPlaces] = useState<BiblicalPlace[]>([]);
   const [search, setSearch] = useState('');
   const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
-  const [mapStyle, setMapStyle] = useState<'english' | 'satellite' | 'osm'>('english');
+  const [mapStyle, setMapStyle] = useState<'english' | 'satellite'>('english');
   const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
   const mapElRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileLayersRef = useRef<L.TileLayer[]>([]);
   const markerRef = useRef<L.CircleMarker | null>(null);
+  const activeRef = useRef<BiblicalPlace | undefined>(undefined);
+  const mapStyleRef = useRef<'english' | 'satellite'>('english');
 
   useEffect(() => {
     if (mobileInitialDetail) setMobileShowDetail(true);
@@ -751,6 +737,8 @@ export const PlacesView: React.FC<{
   }, [places, search]);
 
   const active = places.find((p) => p.id === selectedPlaceId) || filtered[0];
+  activeRef.current = active;
+  mapStyleRef.current = mapStyle;
 
   useEffect(() => {
     if (!active) return;
@@ -763,26 +751,11 @@ export const PlacesView: React.FC<{
     };
   }, [active?.id, primaryTranslation]);
 
-  // Initialize Leaflet map once
-  useEffect(() => {
-    if (!mapElRef.current || mapRef.current) return;
-    const map = L.map(mapElRef.current).setView([31.777, 35.235], 7);
-    mapRef.current = map;
-    return () => {
-      map.remove();
-      mapRef.current = null;
-      tileLayersRef.current = [];
-    };
-  }, []);
-
-  // Switch tile layers cleanly (English Esri default / Satellite + English Labels / CARTO Voyager OSM)
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
+  const applyTileLayer = (map: L.Map, style: 'english' | 'satellite') => {
     for (const lyr of tileLayersRef.current) lyr.remove();
     tileLayersRef.current = [];
 
-    if (mapStyle === 'english') {
+    if (style === 'english') {
       const esriEn = L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
         {
@@ -791,7 +764,7 @@ export const PlacesView: React.FC<{
         }
       ).addTo(map);
       tileLayersRef.current.push(esriEn);
-    } else if (mapStyle === 'satellite') {
+    } else {
       const sat = L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         {
@@ -807,68 +780,98 @@ export const PlacesView: React.FC<{
         }
       ).addTo(map);
       tileLayersRef.current.push(sat, labels);
-    } else {
-      const carto = L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-        {
-          attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-          subdomains: 'abcd',
-          maxZoom: 20,
-        }
-      ).addTo(map);
-      tileLayersRef.current.push(carto);
     }
-  }, [mapStyle]);
+  };
 
-  // Recalculate Leaflet container dimensions when toggling mobile detail view
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      if (mapRef.current) {
-        mapRef.current.invalidateSize();
-        if (active && active.lat != null && active.lon != null) {
-          mapRef.current.setView([active.lat, active.lon], 9);
-        }
-      }
-    }, 80);
-    return () => window.clearTimeout(t);
-  }, [mobileShowDetail, active?.id]);
-
-  // Place dot marker + interactive "Open in Local Maps" popup
-  useEffect(() => {
-    if (!mapRef.current || !active || active.lat == null || active.lon == null) return;
-    const { lat, lon } = active;
-    mapRef.current.flyTo([lat, lon], 9, { duration: 0.7 });
-    if (markerRef.current) markerRef.current.remove();
-
-    const safeName = escapeHtml(active.name);
-    const safeType = escapeHtml(active.type || 'Biblical Place');
-    const encName = encodeURIComponent(active.name);
-    const appleUrl = `https://maps.apple.com/?ll=${lat},${lon}&q=${encName}`;
-    const googleUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
-    const geoUrl = `geo:${lat},${lon}?q=${lat},${lon}(${encName})`;
-
-    const popupHtml = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; min-width: 175px; line-height: 1.4;">
-        <div style="font-weight: 700; font-size: 13px; color: #2C2218;">${safeName}</div>
-        <div style="font-size: 11px; color: #6F5E4D; margin-bottom: 6px;">${safeType} · ${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E</div>
-        <div style="display: flex; flex-direction: column; gap: 4px;">
-          <a href="${appleUrl}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; padding: 5px 8px; border-radius: 6px; background: #8E622B; color: #fff; font-weight: 700; font-size: 11px; text-decoration: none;">Open in Apple Maps ↗</a>
-          <a href="${googleUrl}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; padding: 5px 8px; border-radius: 6px; background: #F5EFE3; color: #2C2218; border: 1px solid #D4A459; font-weight: 700; font-size: 11px; text-decoration: none;">Open in Google Maps ↗</a>
-          <a href="${geoUrl}" style="display:block; text-align:center; padding: 4px 8px; border-radius: 6px; background: #FAF6EE; color: #8E622B; font-weight: 600; font-size: 10px; text-decoration: none;">Open in Device Maps App</a>
-        </div>
-      </div>
-    `;
-
+  const syncMarkerAndCenter = (map: L.Map, place: BiblicalPlace | undefined, animate: boolean) => {
+    if (markerRef.current) {
+      markerRef.current.remove();
+      markerRef.current = null;
+    }
+    if (!place || place.lat == null || place.lon == null) return;
+    const { lat, lon } = place;
+    map.setView([lat, lon], 9, { animate });
     markerRef.current = L.circleMarker([lat, lon], {
-      radius: 10,
+      radius: 9,
       color: '#8E622B',
       fillColor: '#E0B262',
       fillOpacity: 0.92,
       weight: 3,
     })
-      .bindPopup(popupHtml)
-      .addTo(mapRef.current)
-      .openPopup();
+      .bindTooltip(place.name, { direction: 'top', offset: [0, -10] })
+      .addTo(map);
+  };
+
+  // Lazily initialize & resize Leaflet ONLY when map container has real non-zero dimensions (fixes blank map on mobile!)
+  useEffect(() => {
+    const el = mapElRef.current;
+    if (!el) return;
+
+    const ensureVisibleMap = () => {
+      if (el.clientWidth === 0 || el.clientHeight === 0) return;
+      if (!mapRef.current) {
+        const p = activeRef.current;
+        const initLat = p?.lat ?? 31.777;
+        const initLon = p?.lon ?? 35.235;
+        const map = L.map(el).setView([initLat, initLon], p?.lat != null ? 9 : 7);
+        mapRef.current = map;
+        applyTileLayer(map, mapStyleRef.current);
+        syncMarkerAndCenter(map, p, false);
+      } else {
+        mapRef.current.invalidateSize({ animate: false });
+        syncMarkerAndCenter(mapRef.current, activeRef.current, false);
+      }
+    };
+
+    ensureVisibleMap();
+    const ro = new ResizeObserver(() => {
+      ensureVisibleMap();
+    });
+    ro.observe(el);
+
+    return () => {
+      ro.disconnect();
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
+      tileLayersRef.current = [];
+      markerRef.current = null;
+    };
+  }, []);
+
+  // Re-check size immediately after toggling mobile detail view
+  useEffect(() => {
+    if (!mobileShowDetail) return;
+    const raf = requestAnimationFrame(() => {
+      const el = mapElRef.current;
+      if (!el || el.clientWidth === 0 || el.clientHeight === 0) return;
+      if (!mapRef.current) {
+        const p = activeRef.current;
+        const map = L.map(el).setView([p?.lat ?? 31.777, p?.lon ?? 35.235], p?.lat != null ? 9 : 7);
+        mapRef.current = map;
+        applyTileLayer(map, mapStyleRef.current);
+        syncMarkerAndCenter(map, p, false);
+      } else {
+        mapRef.current.invalidateSize({ animate: false });
+        syncMarkerAndCenter(mapRef.current, activeRef.current, false);
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [mobileShowDetail]);
+
+  // Switch tile layers cleanly (English Map / Satellite EN)
+  useEffect(() => {
+    if (!mapRef.current) return;
+    applyTileLayer(mapRef.current, mapStyle);
+  }, [mapStyle]);
+
+  // Update marker & center when active place changes
+  useEffect(() => {
+    const el = mapElRef.current;
+    if (!mapRef.current || !el || el.clientWidth === 0 || el.clientHeight === 0) return;
+    mapRef.current.invalidateSize({ animate: false });
+    syncMarkerAndCenter(mapRef.current, active, true);
   }, [active]);
 
   return (
@@ -937,16 +940,6 @@ export const PlacesView: React.FC<{
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {active.lat != null && active.lon != null && (
-                    <a
-                      href={getNativeMapsUrl(active.lat, active.lon, active.name)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--bronze-btn)] bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold no-underline"
-                    >
-                      <Navigation className="w-3.5 h-3.5" /> Open in Maps <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
                   <button
                     type="button"
                     onClick={() => onAddNoteForPlace(active, matchedVerses.slice(0, 6).map((v) => v.cid))}
@@ -1003,18 +996,20 @@ export const PlacesView: React.FC<{
                 );
               })()}
 
-            {/* Map Style Switcher (English Default) */}
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[var(--ink-secondary)]">
-                  Tap the golden map dot to open directly in Apple Maps, Google Maps, or your device Maps app.
+            {/* Unobstructed English Map Card + Clean Local Maps Bar Below */}
+            <div className="rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-card)] overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] text-xs">
+                <span className="font-semibold text-[var(--ink-secondary)] flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[var(--bronze-btn)]" />
+                  {active?.lat != null && active?.lon != null
+                    ? `${active.lat.toFixed(4)}° N, ${active.lon.toFixed(4)}° E`
+                    : 'Biblical Atlas (English Labels)'}
                 </span>
                 <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] overflow-hidden font-semibold shrink-0">
                   {(
                     [
                       ['english', 'English Map'],
                       ['satellite', 'Satellite (EN)'],
-                      ['osm', 'OSM (CARTO)'],
                     ] as const
                   ).map(([id, label]) => (
                     <button
@@ -1030,10 +1025,40 @@ export const PlacesView: React.FC<{
                   ))}
                 </div>
               </div>
-              <div
-                ref={mapElRef}
-                className="w-full h-[280px] sm:h-[340px] rounded-2xl border border-[var(--border-warm)] overflow-hidden z-0"
-              />
+
+              <div ref={mapElRef} className="w-full h-[270px] sm:h-[340px] z-0" />
+
+              {active?.lat != null && active?.lon != null && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-[var(--bg-subtoolbar)] border-t border-[var(--border-warm)] text-xs">
+                  <span className="font-semibold text-[var(--ink-secondary)] flex items-center gap-1.5">
+                    <Navigation className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Open in Local Maps:
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <a
+                      href={`https://maps.apple.com/?ll=${active.lat},${active.lon}&q=${encodeURIComponent(active.name)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bronze-btn)] text-white font-bold no-underline"
+                    >
+                      Apple Maps <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${active.lat},${active.lon}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-[var(--ink-primary)] font-bold no-underline"
+                    >
+                      Google Maps <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={`geo:${active.lat},${active.lon}?q=${active.lat},${active.lon}(${encodeURIComponent(active.name)})`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] text-[var(--bronze-btn)] font-semibold no-underline"
+                    >
+                      Device Maps
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
 
             {active && (
