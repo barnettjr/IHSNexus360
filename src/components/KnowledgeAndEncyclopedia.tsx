@@ -1218,8 +1218,18 @@ export const SettingsView: React.FC<{
     { code: 'ASV', name: 'American Standard Version (1901)', license: 'Public Domain' },
   ];
 
-  const countVersesInBible = (data: Record<string, string[][]>) =>
-    Object.values(data).reduce((sum, chs) => sum + chs.reduce((s2, vs) => s2 + vs.length, 0), 0);
+  const countVersesInBible = (data: unknown): number => {
+    if (!data || typeof data !== 'object') return 0;
+    let total = 0;
+    for (const chs of Object.values(data as Record<string, unknown>)) {
+      if (Array.isArray(chs)) {
+        for (const vs of chs) {
+          if (Array.isArray(vs)) total += vs.length;
+        }
+      }
+    }
+    return total;
+  };
 
   const handleFullLocalExport = async () => {
     const snap = await exportUserSnapshot();

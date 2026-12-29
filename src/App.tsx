@@ -451,19 +451,84 @@ export function App() {
     try {
       const rawText = (await file.text()).replace(/^\uFEFF/, '');
       const parsed = JSON.parse(rawText) as unknown;
-      let normalized: Record<string, string[][]> = {};
-      if (Array.isArray(parsed)) {
-        // Support thiagobodruk/bible array format: [{ abbrev, name, chapters: [[...]] }, ...]
-        parsed.forEach((item, idx) => {
-          if (item && typeof item === 'object' && Array.isArray((item as { chapters?: unknown }).chapters) && BOOKS[idx]) {
-            normalized[BOOKS[idx].id] = (item as { chapters: string[][] }).chapters;
-          }
-        });
-      } else if (parsed && typeof parsed === 'object') {
-        normalized = parsed as Record<string, string[][]>;
+      const normalized: Record<string, string[][]> = {};
+      const aliasMap: Record<string, string> = {};
+      for (const b of BOOKS) {
+        aliasMap[b.id.toLowerCase()] = b.id;
+        aliasMap[b.name.toLowerCase()] = b.id;
+        for (const a of b.aliases) aliasMap[a.toLowerCase()] = b.id;
       }
+
+      if (Array.isArray(parsed)) {
+        // 1. thiagobodruk/bible array format: [{ abbrev, name, chapters: [[...]] }, ...]
+        if (parsed.length > 0 && typeof parsed[0] === 'object' && parsed[0] !== null && 'chapters' in parsed[0]) {
+          parsed.forEach((item, idx) => {
+            if (item && typeof item === 'object' && Array.isArray((item as { chapters?: unknown }).chapters) && BOOKS[idx]) {
+              normalized[BOOKS[idx].id] = (item as { chapters: string[][] }).chapters;
+            }
+          });
+        } else {
+          // 2. Flat verse array: [{ book/book_name, chapter, verse, text }]
+          for (const row of parsed as Array<Record<string, unknown>>) {
+            const rawBk = String(row.book_name || row.book || row.bookId || '').toLowerCase().trim();
+            const bkId = aliasMap[rawBk] || (typeof row.book === 'number' ? BOOKS[row.book - 1]?.id : undefined);
+            const ch = Number(row.chapter);
+            const vs = Number(row.verse);
+            const txt = String(row.text || '');
+            if (bkId && ch >= 1 && vs >= 1 && txt) {
+              normalized[bkId] ||= [];
+              normalized[bkId][ch - 1] ||= [];
+              normalized[bkId][ch - 1][vs - 1] = txt;
+            }
+          }
+        }
+      } else if (parsed && typeof parsed === 'object') {
+        const obj = parsed as Record<string, unknown>;
+        // 3. Wrapped { verses: [...] } or { books: [...] }
+        if (Array.isArray(obj.verses)) {
+          for (const row of obj.verses as Array<Record<string, unknown>>) {
+            const rawBk = String(row.book_name || row.book || row.bookId || '').toLowerCase().trim();
+            const bkId = aliasMap[rawBk] || (typeof row.book === 'number' ? BOOKS[row.book - 1]?.id : undefined);
+            const ch = Number(row.chapter);
+            const vs = Number(row.verse);
+            const txt = String(row.text || '');
+            if (bkId && ch >= 1 && vs >= 1 && txt) {
+              normalized[bkId] ||= [];
+              normalized[bkId][ch - 1] ||= [];
+              normalized[bkId][ch - 1][vs - 1] = txt;
+            }
+          }
+        } else {
+          // 4. Keyed by book ID or book name: { "GEN": [[...]] } OR { "Genesis": { "1": { "1": "..." } } }
+          for (const [k, val] of Object.entries(obj)) {
+            const bkId = aliasMap[k.toLowerCase().trim()];
+            if (!bkId || !val) continue;
+            if (Array.isArray(val) && val.every((c) => Array.isArray(c))) {
+              normalized[bkId] = val as string[][];
+            } else if (typeof val === 'object' && !Array.isArray(val)) {
+              const chArr: string[][] = [];
+              for (const [chKey, vsObj] of Object.entries(val as Record<string, unknown>)) {
+                const chNum = Number(chKey);
+                if (!Number.isInteger(chNum) || chNum < 1 || !vsObj || typeof vsObj !== 'object') continue;
+                const vArr: string[] = [];
+                if (Array.isArray(vsObj)) {
+                  vsObj.forEach((t, i) => { vArr[i] = String(t); });
+                } else {
+                  for (const [vKey, vText] of Object.entries(vsObj as Record<string, unknown>)) {
+                    const vNum = Number(vKey);
+                    if (Number.isInteger(vNum) && vNum >= 1) vArr[vNum - 1] = String(vText);
+                  }
+                }
+                chArr[chNum - 1] = vArr;
+              }
+              if (chArr.length > 0) normalized[bkId] = chArr;
+            }
+          }
+        }
+      }
+
       if (Object.keys(normalized).length === 0) {
-        throw new Error('Unrecognized Bible JSON format.');
+        throw new Error('Unrecognized Bible JSON format. Expected Scriptura, thiagobodruk, keyed-chapter, or flat-verse JSON.');
       }
       const code = file.name.replace(/\.json$/i, '').replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 12) || 'CUSTOM';
       await userDb.customTranslations.put({ code, name: file.name.replace(/\.json$/i, ''), data: normalized, importedAt: new Date().toISOString() });
