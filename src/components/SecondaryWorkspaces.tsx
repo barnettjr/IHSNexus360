@@ -13,6 +13,7 @@ import {
   Pencil,
   Search,
   Sparkles,
+  StickyNote,
   Sun,
   Trash2,
   Upload,
@@ -1096,9 +1097,22 @@ export const ResearchLibraryView: React.FC<{
 export const WordStudiesView: React.FC<{
   selectedStrongs: string;
   primaryTranslation: string;
+  notes: PersonalNote[];
   onSelectStrongs: (s: string) => void;
   onNavigateVerse: (cid: string) => void;
-}> = ({ selectedStrongs, primaryTranslation, onSelectStrongs, onNavigateVerse }) => {
+  onOpenNote: (id: string) => void;
+  onAddNoteForWord: (word: LexiconWord, sampleRefs: string[]) => void;
+  onAskLocalAI: (prompt: string) => void;
+}> = ({
+  selectedStrongs,
+  primaryTranslation,
+  notes,
+  onSelectStrongs,
+  onNavigateVerse,
+  onOpenNote,
+  onAddNoteForWord,
+  onAskLocalAI,
+}) => {
   const [words, setWords] = useState<LexiconWord[]>([]);
   const [occMap, setOccMap] = useState<Record<string, [string, number][]>>({});
   const [query, setQuery] = useState('');
@@ -1213,7 +1227,7 @@ export const WordStudiesView: React.FC<{
       <div className="flex-1 overflow-y-auto p-6">
         {active && (
           <div className="max-w-4xl mx-auto space-y-5">
-            <div className="flex items-baseline justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
               <div>
                 <h1 className="text-3xl font-bold flex items-baseline gap-3">
                   <span>{active.originalScript}</span>
@@ -1222,11 +1236,63 @@ export const WordStudiesView: React.FC<{
                 <p className="text-sm text-[var(--ink-secondary)]">
                   {active.transliteration} {active.pronunciation ? `(${active.pronunciation})` : ''} · {active.language} Lexicon
                 </p>
+                <span className="inline-block mt-2 px-3 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] text-xs font-bold">
+                  {totalOccurrences.toLocaleString()} exact occurrences in {rawOccs.length.toLocaleString()} verses
+                </span>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[var(--bronze-btn)] text-white text-xs font-bold">
-                {totalOccurrences.toLocaleString()} exact occurrences in {rawOccs.length.toLocaleString()} verses
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onAddNoteForWord(active, sortedOccVerses.slice(0, 6).map((v) => v.cid))}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                >
+                  <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskLocalAI(
+                      `Provide a thorough biblical word study and theological synthesis for the ${active.language} word ${active.originalScript} (${active.transliteration}, ${active.strongsNumber}) meaning "${active.shortDefinition}". Full definition: ${active.fullDefinition || 'N/A'}. Root: ${active.rootWord || 'N/A'}. Total occurrences: ${totalOccurrences} across ${rawOccs.length} verses. Key verses: ${sortedOccVerses
+                        .slice(0, 8)
+                        .map((v) => formatCanonicalRef(v.cid))
+                        .join(', ')}. Explain its nuance across Scripture and how it connects to related biblical themes.`
+                    )
+                  }
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
+                </button>
+              </div>
             </div>
+
+            {(() => {
+              const linked = notes.filter(
+                (n) =>
+                  (n.linkedEntityIds || []).includes(active.strongsNumber) ||
+                  n.title.includes(active.strongsNumber) ||
+                  n.content.includes(active.strongsNumber)
+              );
+              if (linked.length === 0) return null;
+              return (
+                <div className="space-y-1.5">
+                  <div className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                    Your Notes ({linked.length})
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {linked.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => onOpenNote(n.id)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                      >
+                        <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
               <div className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Lexical Definition</div>

@@ -428,7 +428,12 @@ export function App() {
     );
   };
 
-  const createNote = async (title: string, folder: string, initialContent: string) => {
+  const createNote = async (
+    title: string,
+    folder: string,
+    initialContent: string,
+    links?: { linkedTopicIds?: string[]; linkedEntityIds?: string[] }
+  ) => {
     const refs = extractScriptureReferences(`${title}\n${initialContent}`);
     const note: PersonalNote = {
       id: `note-${crypto.randomUUID().slice(0, 8)}`,
@@ -437,8 +442,8 @@ export function App() {
       content: initialContent,
       tags: [],
       linkedRefs: refs,
-      linkedTopicIds: [],
-      linkedEntityIds: [],
+      linkedTopicIds: links?.linkedTopicIds || [],
+      linkedEntityIds: links?.linkedEntityIds || [],
       revision: 1,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -961,8 +966,25 @@ export function App() {
             <WordStudiesView
               selectedStrongs={selectedStrongs}
               primaryTranslation={primaryTranslation}
+              notes={notes}
               onSelectStrongs={setSelectedStrongs}
               onNavigateVerse={navigateToVerse}
+              onOpenNote={(id) => {
+                setSelectedNoteId(id);
+                setSection('notes');
+              }}
+              onAddNoteForWord={(w, sampleRefs) =>
+                createNote(
+                  `Word Study: ${w.originalScript} (${w.strongsNumber})`,
+                  'Word Studies',
+                  `# ${w.originalScript} — ${w.transliteration} (${w.strongsNumber})\n\n**Language:** ${w.language}\n**Definition:** ${w.shortDefinition}\n${w.fullDefinition ? `\n${w.fullDefinition}\n` : ''}${w.rootWord ? `\n**Root / Derivation:** ${w.rootWord}\n` : ''}${sampleRefs.length ? `\n**Key Passages:** ${sampleRefs.map(formatCanonicalRef).join(', ')}\n` : ''}\n## My Notes\n\n`,
+                  { linkedEntityIds: [w.strongsNumber] }
+                )
+              }
+              onAskLocalAI={(p) => {
+                setSection('assistant');
+                handleAskAssistant(p, true);
+              }}
             />
           )}
 
@@ -971,6 +993,7 @@ export function App() {
               topics={topics}
               selectedTopicId={selectedTopicId}
               primaryTranslation={primaryTranslation}
+              notes={notes}
               onSelectTopic={setSelectedTopicId}
               onCreateTopic={async (name, category, description) => {
                 const maxNum = topics.reduce((m, t) => Math.max(m, t.chainNumber), 5333);
@@ -989,6 +1012,22 @@ export function App() {
                 setSelectedTopicId(newTopic.id);
               }}
               onNavigateVerse={navigateToVerse}
+              onOpenNote={(id) => {
+                setSelectedNoteId(id);
+                setSection('notes');
+              }}
+              onAddNoteForTopic={(t) =>
+                createNote(
+                  `Topic #${t.chainNumber}: ${t.name}`,
+                  'Topics',
+                  `# Chain #${t.chainNumber}: ${t.name}\n\n**Category:** ${t.category}\n${t.description ? `\n${t.description}\n` : ''}${t.keyVerses.length ? `\n**Key Scriptures:** ${t.keyVerses.slice(0, 8).map(formatCanonicalRef).join(', ')}\n` : ''}\n## My Notes\n\n`,
+                  { linkedTopicIds: [t.id] }
+                )
+              }
+              onAskLocalAI={(p) => {
+                setSection('assistant');
+                handleAskAssistant(p, true);
+              }}
             />
           )}
 
@@ -996,8 +1035,25 @@ export function App() {
             <PeopleView
               selectedPersonId={selectedPersonId}
               primaryTranslation={primaryTranslation}
+              notes={notes}
               onSelectPerson={setSelectedPersonId}
               onNavigateVerse={navigateToVerse}
+              onOpenNote={(id) => {
+                setSelectedNoteId(id);
+                setSection('notes');
+              }}
+              onAddNoteForPerson={(p, sampleRefs) =>
+                createNote(
+                  `Person Study: ${p.name}`,
+                  'People',
+                  `# ${p.name}\n${(p.alt || []).length ? `\n**Also known as:** ${(p.alt || []).join(', ')}\n` : ''}${p.bio ? `\n${p.bio}\n` : ''}${(p.rels || []).length ? `\n**Relationships:** ${(p.rels || []).slice(0, 10).map((r) => `${r.name} (${r.rel})`).join(', ')}\n` : ''}${sampleRefs.length ? `\n**Key Passages:** ${sampleRefs.map(formatCanonicalRef).join(', ')}\n` : ''}\n## My Notes\n\n`,
+                  { linkedEntityIds: [p.id] }
+                )
+              }
+              onAskLocalAI={(p) => {
+                setSection('assistant');
+                handleAskAssistant(p, true);
+              }}
             />
           )}
 
@@ -1005,8 +1061,25 @@ export function App() {
             <PlacesView
               selectedPlaceId={selectedPlaceId}
               primaryTranslation={primaryTranslation}
+              notes={notes}
               onSelectPlace={setSelectedPlaceId}
               onNavigateVerse={navigateToVerse}
+              onOpenNote={(id) => {
+                setSelectedNoteId(id);
+                setSection('notes');
+              }}
+              onAddNoteForPlace={(pl, sampleRefs) =>
+                createNote(
+                  `Place Study: ${pl.name}`,
+                  'Places',
+                  `# ${pl.name}\n${pl.type ? `\n**Type:** ${pl.type}\n` : ''}${pl.lat != null && pl.lon != null ? `**Coordinates:** ${pl.lat.toFixed(4)}° N, ${pl.lon.toFixed(4)}° E\n` : ''}${pl.desc ? `\n${pl.desc}\n` : ''}${sampleRefs.length ? `\n**Key Passages:** ${sampleRefs.map(formatCanonicalRef).join(', ')}\n` : ''}\n## My Notes\n\n`,
+                  { linkedEntityIds: [pl.id] }
+                )
+              }
+              onAskLocalAI={(p) => {
+                setSection('assistant');
+                handleAskAssistant(p, true);
+              }}
             />
           )}
 

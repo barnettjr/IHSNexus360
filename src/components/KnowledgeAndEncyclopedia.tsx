@@ -16,6 +16,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  StickyNote,
   Trash2,
   Upload,
   Users,
@@ -55,10 +56,25 @@ export const TopicsView: React.FC<{
   topics: BiblicalTopic[];
   selectedTopicId: string;
   primaryTranslation: string;
+  notes: PersonalNote[];
   onSelectTopic: (id: string) => void;
   onCreateTopic: (name: string, category: string, description: string) => void;
   onNavigateVerse: (cid: string) => void;
-}> = ({ topics, selectedTopicId, primaryTranslation, onSelectTopic, onCreateTopic, onNavigateVerse }) => {
+  onOpenNote: (id: string) => void;
+  onAddNoteForTopic: (topic: BiblicalTopic) => void;
+  onAskLocalAI: (prompt: string) => void;
+}> = ({
+  topics,
+  selectedTopicId,
+  primaryTranslation,
+  notes,
+  onSelectTopic,
+  onCreateTopic,
+  onNavigateVerse,
+  onOpenNote,
+  onAddNoteForTopic,
+  onAskLocalAI,
+}) => {
   const [search, setSearch] = useState('');
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState('Theology');
@@ -174,15 +190,69 @@ export const TopicsView: React.FC<{
         {active && (
           <div className="max-w-4xl mx-auto space-y-6">
             <div className="space-y-2 pb-4 border-b border-[var(--border-warm)]">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white text-xs font-mono font-bold">
-                  CHAIN #{active.chainNumber}
-                </span>
-                <span className="text-xs font-semibold text-[var(--ink-secondary)]">{active.category}</span>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-2 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white text-xs font-mono font-bold">
+                      CHAIN #{active.chainNumber}
+                    </span>
+                    <span className="text-xs font-semibold text-[var(--ink-secondary)]">{active.category}</span>
+                  </div>
+                  <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onAddNoteForTopic(active)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskLocalAI(
+                        `Synthesize the biblical theme and Thompson Chain Topic #${active.chainNumber}: "${active.name}" (${active.category}). Description: ${active.description}. Key scriptures in this chain: ${active.keyVerses
+                          .slice(0, 12)
+                          .map(formatCanonicalRef)
+                          .join(', ')}. Related topics: ${relatedObjs
+                          .slice(0, 6)
+                          .map((r) => `#${r.chainNumber} ${r.name}`)
+                          .join(', ')}. Trace how this theme develops from the Old Testament to the New Testament and highlight key cross-references.`
+                      )
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
+                  </button>
+                </div>
               </div>
-              <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
               <p className="text-sm text-[var(--ink-secondary)]">{active.description}</p>
             </div>
+
+            {(() => {
+              const linked = notes.filter((n) => (n.linkedTopicIds || []).includes(active.id));
+              if (linked.length === 0) return null;
+              return (
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                    Your Notes on this Topic ({linked.length})
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {linked.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => onOpenNote(n.id)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                      >
+                        <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {relatedObjs.length > 0 && (
               <div className="space-y-2">
@@ -344,9 +414,22 @@ export const TopicsView: React.FC<{
 export const PeopleView: React.FC<{
   selectedPersonId: string;
   primaryTranslation: string;
+  notes: PersonalNote[];
   onSelectPerson: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
-}> = ({ selectedPersonId, primaryTranslation, onSelectPerson, onNavigateVerse }) => {
+  onOpenNote: (id: string) => void;
+  onAddNoteForPerson: (person: BiblicalPerson, sampleRefs: string[]) => void;
+  onAskLocalAI: (prompt: string) => void;
+}> = ({
+  selectedPersonId,
+  primaryTranslation,
+  notes,
+  onSelectPerson,
+  onNavigateVerse,
+  onOpenNote,
+  onAddNoteForPerson,
+  onAskLocalAI,
+}) => {
   const [people, setPeople] = useState<BiblicalPerson[]>([]);
   const [search, setSearch] = useState('');
   const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
@@ -420,12 +503,68 @@ export const PeopleView: React.FC<{
       <div className="flex-1 overflow-y-auto p-6">
         {active && (
           <div className="max-w-4xl mx-auto space-y-5">
-            <div className="pb-4 border-b border-[var(--border-warm)]">
-              <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
-              {(active.alt || []).length > 0 && (
-                <p className="text-xs text-[var(--ink-secondary)] mt-1">Also known as: {(active.alt || []).join(', ')}</p>
-              )}
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
+              <div>
+                <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
+                {(active.alt || []).length > 0 && (
+                  <p className="text-xs text-[var(--ink-secondary)] mt-1">Also known as: {(active.alt || []).join(', ')}</p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onAddNoteForPerson(active, matchedVerses.slice(0, 6).map((v) => v.cid))}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                >
+                  <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskLocalAI(
+                      `Provide a comprehensive biblical biography and theological significance study of ${active.name}${
+                        (active.alt || []).length ? ` (also known as ${(active.alt || []).join(', ')})` : ''
+                      }. Bio: ${active.bio || 'N/A'}. Known biblical relationships: ${
+                        (active.rels || [])
+                          .slice(0, 10)
+                          .map((r) => `${r.name} (${r.rel})`)
+                          .join(', ') || 'None listed'
+                      }. Key passages: ${matchedVerses
+                        .slice(0, 10)
+                        .map((v) => formatCanonicalRef(v.cid))
+                        .join(', ')}. Summarize their role in redemptive history and lessons from their life.`
+                    )
+                  }
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
+                </button>
+              </div>
             </div>
+
+            {(() => {
+              const linked = notes.filter((n) => (n.linkedEntityIds || []).includes(active.id));
+              if (linked.length === 0) return null;
+              return (
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                    Your Notes ({linked.length})
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {linked.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => onOpenNote(n.id)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                      >
+                        <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {active.bio && (
               <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] font-serif-editorial text-sm leading-relaxed">
@@ -486,9 +625,22 @@ export const PeopleView: React.FC<{
 export const PlacesView: React.FC<{
   selectedPlaceId: string;
   primaryTranslation: string;
+  notes: PersonalNote[];
   onSelectPlace: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
-}> = ({ selectedPlaceId, primaryTranslation, onSelectPlace, onNavigateVerse }) => {
+  onOpenNote: (id: string) => void;
+  onAddNoteForPlace: (place: BiblicalPlace, sampleRefs: string[]) => void;
+  onAskLocalAI: (prompt: string) => void;
+}> = ({
+  selectedPlaceId,
+  primaryTranslation,
+  notes,
+  onSelectPlace,
+  onNavigateVerse,
+  onOpenNote,
+  onAddNoteForPlace,
+  onAskLocalAI,
+}) => {
   const [places, setPlaces] = useState<BiblicalPlace[]>([]);
   const [search, setSearch] = useState('');
   const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
@@ -588,15 +740,71 @@ export const PlacesView: React.FC<{
       <div className="flex-1 overflow-y-auto p-6 space-y-5">
         <div className="max-w-4xl mx-auto space-y-5">
           {active && (
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
-              {active.lat != null && active.lon != null && (
-                <span className="text-xs font-mono text-[var(--bronze-btn)]">
-                  {active.lat.toFixed(4)}° N, {active.lon.toFixed(4)}° E
-                </span>
-              )}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
+                {active.lat != null && active.lon != null && (
+                  <span className="text-xs font-mono text-[var(--bronze-btn)]">
+                    {active.lat.toFixed(4)}° N, {active.lon.toFixed(4)}° E{active.type ? ` · ${active.type}` : ''}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onAddNoteForPlace(active, matchedVerses.slice(0, 6).map((v) => v.cid))}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                >
+                  <StickyNote className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Add Note
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskLocalAI(
+                      `Provide a historical, geographical, and biblical significance study of the biblical place ${active.name}${
+                        active.type ? ` (${active.type})` : ''
+                      }${
+                        active.lat != null && active.lon != null
+                          ? ` located at ${active.lat.toFixed(3)}°N, ${active.lon.toFixed(3)}°E`
+                          : ''
+                      }. Description: ${active.desc || 'N/A'}. Key scripture passages: ${matchedVerses
+                        .slice(0, 10)
+                        .map((v) => formatCanonicalRef(v.cid))
+                        .join(', ')}. Explain the major biblical events that occurred here and their significance.`
+                    )
+                  }
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
+                </button>
+              </div>
             </div>
           )}
+
+          {active &&
+            (() => {
+              const linked = notes.filter((n) => (n.linkedEntityIds || []).includes(active.id));
+              if (linked.length === 0) return null;
+              return (
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                    Your Notes ({linked.length})
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {linked.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => onOpenNote(n.id)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                      >
+                        <StickyNote className="w-3 h-3 text-[var(--bronze-btn)]" /> {n.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
           <div
             ref={mapElRef}
