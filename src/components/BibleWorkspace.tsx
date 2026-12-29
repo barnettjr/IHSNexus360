@@ -13,6 +13,7 @@ import {
   Sparkles,
   StickyNote,
   Upload,
+  X,
 } from 'lucide-react';
 import { BOOK_BY_ID, BOOK_CHRONOLOGY, BOOKS, formatCanonicalRef } from '../data/books';
 import type {
@@ -111,6 +112,7 @@ export const BibleWorkspace: React.FC<Props> = ({
   const [timelineMatches, setTimelineMatches] = useState<BiblicalEvent[]>([]);
   const [testamentFilter, setTestamentFilter] = useState<'ALL' | 'OT' | 'NT'>('ALL');
   const [copiedToast, setCopiedToast] = useState(false);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
 
   const book = BOOK_BY_ID[activeBookId] || BOOKS[0];
   const eraCtx = BOOK_CHRONOLOGY[activeBookId];
@@ -244,10 +246,10 @@ export const BibleWorkspace: React.FC<Props> = ({
 
   return (
     <div className="flex flex-col h-full bg-[var(--bg-paper)]">
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)]">
-        {/* Testament Filter */}
-        <div className="flex items-center rounded-lg overflow-hidden border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold">
+      {/* Top Toolbar (Responsive & Compact on Mobile) */}
+      <div className="flex flex-wrap items-center gap-1.5 md:gap-2 px-3 md:px-4 py-2 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)]">
+        {/* Testament Filter (hidden on very narrow screens to save space) */}
+        <div className="hidden sm:flex items-center rounded-lg overflow-hidden border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold">
           {(['ALL', 'OT', 'NT'] as const).map((t) => (
             <button
               key={t}
@@ -393,14 +395,24 @@ export const BibleWorkspace: React.FC<Props> = ({
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-semibold cursor-pointer"
         >
           <StickyNote className="w-3.5 h-3.5" />
-          Add Note
+          <span className="hidden sm:inline">Add Note</span>
+        </button>
+
+        {/* Mobile Inspector Drawer Toggle (< lg) */}
+        <button
+          type="button"
+          onClick={() => setMobileInspectorOpen(true)}
+          className="flex lg:hidden items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--bronze-btn)] bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          Insights
         </button>
       </div>
 
-      {/* Main Split: Scripture Reader + Contextual Inspector */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      {/* Main Split: Full-Width Scripture Reader + Desktop Side Inspector / Mobile Slide-Over Inspector */}
+      <div className="flex-1 flex min-h-0 overflow-hidden relative">
         {/* Center Scripture Column */}
-        <div className="flex-1 overflow-y-auto px-6 md:px-10 py-6">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 md:px-10 py-5 pb-20 lg:pb-8">
           <div className="max-w-4xl mx-auto">
             <div className="flex items-end justify-between pb-4 mb-5 border-b border-[var(--border-warm)]">
               <div>
@@ -541,34 +553,89 @@ export const BibleWorkspace: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Right Contextual Inspector */}
-        <aside className="w-[370px] xl:w-[410px] shrink-0 border-l border-[var(--border-warm)] bg-[var(--bg-inspector)] flex flex-col">
+        {/* Mobile Floating Active-Verse Bar to open Insights/Lexicon Drawer (< lg) */}
+        {!mobileInspectorOpen && (
+          <div className="lg:hidden fixed bottom-4 left-4 right-4 z-30 flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-selected)] shadow-lg">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[var(--ink-primary)] truncate">
+                {formatCanonicalRef(selectedVerseId)}
+              </div>
+              <div className="text-[10px] text-[var(--ink-secondary)]">
+                {connections.length} refs · {commentaries.length} comm · {uniqueLexicon.length} lexicon
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  onSetInspectorTab('lexicon');
+                  setMobileInspectorOpen(true);
+                }}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+              >
+                Lexicon
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileInspectorOpen(true)}
+                className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+              >
+                Insights ↑
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Right Contextual Inspector (Side panel on desktop lg+, Full-screen Drawer on mobile < lg) */}
+        {mobileInspectorOpen && (
+          <div
+            className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]"
+            onClick={() => setMobileInspectorOpen(false)}
+          />
+        )}
+        <aside
+          className={`${
+            mobileInspectorOpen
+              ? 'fixed inset-x-0 bottom-0 top-12 z-50 flex w-full rounded-t-2xl shadow-2xl'
+              : 'hidden'
+          } lg:static lg:flex lg:w-[370px] xl:w-[410px] shrink-0 border-l border-[var(--border-warm)] bg-[var(--bg-inspector)] flex-col overflow-hidden`}
+        >
           {/* Inspector Tabs */}
-          <div className="grid grid-cols-5 gap-1 p-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)]">
-            {(
-              [
-                ['context', 'Context', BookOpen],
-                ['commentary', 'Comment.', FileText],
-                ['notes', 'Notes', StickyNote],
-                ['lexicon', 'Lexicon', Languages],
-                ['study', 'Study', Sparkles],
-              ] as const
-            ).map(([id, label, Icon]) => {
-              const active = inspectorTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onSetInspectorTab(id)}
-                  className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                    active ? 'bg-[var(--bronze-btn)] text-white' : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-card)]'
-                  }`}
-                >
-                  <Icon className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{label}</span>
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-1 p-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)]">
+            <div className="flex-1 grid grid-cols-5 gap-1">
+              {(
+                [
+                  ['context', 'Context', BookOpen],
+                  ['commentary', 'Comment.', FileText],
+                  ['notes', 'Notes', StickyNote],
+                  ['lexicon', 'Lexicon', Languages],
+                  ['study', 'Study', Sparkles],
+                ] as const
+              ).map(([id, label, Icon]) => {
+                const active = inspectorTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onSetInspectorTab(id)}
+                    className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                      active ? 'bg-[var(--bronze-btn)] text-white' : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-card)]'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileInspectorOpen(false)}
+              aria-label="Close Insights"
+              className="lg:hidden p-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           <div className="px-4 py-3 border-b border-[var(--border-warm)]">

@@ -8,6 +8,7 @@ import {
   Languages,
   Loader2,
   MapPin,
+  Menu,
   Mic,
   Network,
   Search,
@@ -90,6 +91,7 @@ function loadSaved<T>(key: string, fallback: T): T {
 
 export function App() {
   const [section, setSection] = useState<SidebarSection>('bible');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [activeBookId, setActiveBookId] = useState<string>(() => loadSaved('scriptura.book', 'ROM'));
   const [activeChapter, setActiveChapter] = useState<number>(() => loadSaved('scriptura.chapter', 10));
   const [selectedVerseId, setSelectedVerseId] = useState<string>(() => loadSaved('scriptura.verse', 'ROM.10.13'));
@@ -583,73 +585,149 @@ export function App() {
     },
   ];
 
-  return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-paper)] text-[var(--ink-primary)]">
-      {/* Warm Editorial Sidebar */}
-      <nav
-        aria-label="Primary Navigation"
-        className="w-[220px] shrink-0 flex flex-col text-[var(--sidebar-text)] select-none"
-        style={{
-          background: 'linear-gradient(180deg, var(--sidebar-top), var(--sidebar-mid) 55%, var(--sidebar-bottom))',
-        }}
-      >
-        <div className="px-4 py-5 border-b border-white/10 text-center">
+  const activeNavLabel =
+    navGroups.flatMap((g) => g.items).find((i) => i.id === section)?.label || 'Scriptura';
+
+  const renderSidebarContent = (isMobileDrawer: boolean) => (
+    <>
+      <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between lg:justify-center">
+        <div className="text-left lg:text-center">
           <div className="font-serif-editorial text-2xl font-bold tracking-tight text-[#F6EAD4]">Scriptura</div>
           <div className="text-[10px] tracking-widest uppercase text-[var(--sidebar-muted)] mt-0.5">
             Study · Connect · Grow
           </div>
         </div>
+        {isMobileDrawer && (
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close navigation"
+            className="p-1.5 rounded-lg text-[var(--sidebar-text)] hover:bg-white/10 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
+      </div>
 
-        <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
-          {navGroups.map((g) => (
-            <div key={g.title} className="space-y-1">
-              <div className="px-2.5 text-[10px] font-bold tracking-wider text-[var(--sidebar-muted)]/85">{g.title}</div>
-              {g.items.map((item) => {
-                const Icon = item.icon;
-                const active = section === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSection(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] cursor-pointer transition-colors ${
-                      active ? 'bg-[var(--sidebar-active)] text-white font-semibold' : 'text-[var(--sidebar-text)] hover:bg-white/5'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#E0B262]'}`} />
-                    <span className="truncate">{item.label}</span>
-                    {item.id === 'jobs' && activeJobsCount > 0 && (
-                      <span className="ml-auto px-1.5 py-0.5 rounded-full bg-[#E0B262] text-[#22170F] text-[10px] font-mono font-bold">
-                        {activeJobsCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+      <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
+        {navGroups.map((g) => (
+          <div key={g.title} className="space-y-1">
+            <div className="px-2.5 text-[10px] font-bold tracking-wider text-[var(--sidebar-muted)]/85">{g.title}</div>
+            {g.items.map((item) => {
+              const Icon = item.icon;
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSection(item.id);
+                    if (isMobileDrawer) setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] cursor-pointer transition-colors ${
+                    active ? 'bg-[var(--sidebar-active)] text-white font-semibold' : 'text-[var(--sidebar-text)] hover:bg-white/5'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-[#E0B262]'}`} />
+                  <span className="truncate">{item.label}</span>
+                  {item.id === 'jobs' && activeJobsCount > 0 && (
+                    <span className="ml-auto px-1.5 py-0.5 rounded-full bg-[#E0B262] text-[#22170F] text-[10px] font-mono font-bold">
+                      {activeJobsCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+
+      <div className="px-3.5 py-3 border-t border-white/10 text-[11px] space-y-0.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5 text-emerald-400 font-semibold">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" /> Zero Cloud AI
+          </div>
+          <span
+            className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#E7C67A]"
+            title={`Build timestamp: ${typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : 'dev'}`}
+          >
+            v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
+          </span>
         </div>
+        <div className="text-[10px] text-[var(--sidebar-muted)] truncate">
+          {driveState.connectedEmail ? `Drive: ${driveState.connectedEmail}` : 'Offline PWA · Local IndexedDB'}
+        </div>
+      </div>
+    </>
+  );
 
-        <div className="px-3.5 py-3 border-t border-white/10 text-[11px] space-y-0.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-emerald-400 font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" /> Zero Cloud AI
-            </div>
-            <span
-              className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#E7C67A]"
-              title={`Build timestamp: ${typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : 'dev'}`}
+  return (
+    <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-paper)] text-[var(--ink-primary)]">
+      {/* Desktop Fixed Sidebar (lg and up) */}
+      <nav
+        aria-label="Primary Navigation"
+        className="hidden lg:flex w-[220px] shrink-0 flex-col text-[var(--sidebar-text)] select-none"
+        style={{
+          background: 'linear-gradient(180deg, var(--sidebar-top), var(--sidebar-mid) 55%, var(--sidebar-bottom))',
+        }}
+      >
+        {renderSidebarContent(false)}
+      </nav>
+
+      {/* Mobile Slide-Out Navigation Drawer (< lg) */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <nav
+            aria-label="Mobile Navigation"
+            className="relative z-10 w-[260px] max-w-[82vw] h-full flex flex-col text-[var(--sidebar-text)] shadow-2xl"
+            style={{
+              background: 'linear-gradient(180deg, var(--sidebar-top), var(--sidebar-mid) 55%, var(--sidebar-bottom))',
+            }}
+          >
+            {renderSidebarContent(true)}
+          </nav>
+        </div>
+      )}
+
+      {/* Main Workspace + Mobile Top Bar + Persistent Bottom Status Bar + Completion Toast */}
+      <div className="flex-1 flex flex-col min-w-0 relative">
+        {/* Compact Mobile Header Bar (< lg) */}
+        <header
+          className="flex lg:hidden items-center justify-between px-3 py-2.5 text-[#F6EAD4] shrink-0 border-b border-white/10"
+          style={{ background: 'linear-gradient(90deg, var(--sidebar-top), var(--sidebar-mid))' }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
             >
+              <Menu className="w-5 h-5" />
+            </button>
+            <span className="font-serif-editorial font-bold text-lg tracking-tight">Scriptura</span>
+            <span className="text-xs text-[#E7C67A] truncate">· {activeNavLabel}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {activeJobsCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setSection('jobs')}
+                className="px-2 py-0.5 rounded-full bg-[#E0B262] text-[#22170F] text-[10px] font-mono font-bold cursor-pointer"
+              >
+                {activeJobsCount} job{activeJobsCount === 1 ? '' : 's'}
+              </button>
+            )}
+            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#E7C67A]">
               v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
             </span>
           </div>
-          <div className="text-[10px] text-[var(--sidebar-muted)] truncate">
-            {driveState.connectedEmail ? `Drive: ${driveState.connectedEmail}` : 'Offline PWA · Local IndexedDB'}
-          </div>
-        </div>
-      </nav>
+        </header>
 
-      {/* Main Workspace + Persistent Bottom Status Bar + Completion Toast */}
-      <div className="flex-1 flex flex-col min-w-0 relative">
         <main className="flex-1 min-h-0 overflow-hidden">
           {section === 'bible' && (
             <BibleWorkspace

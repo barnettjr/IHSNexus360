@@ -109,8 +109,8 @@ export const TopicsView: React.FC<{
   }, [topics, active]);
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className="w-[300px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
+      <aside className="w-full md:w-[300px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-serif-editorial text-lg font-bold">Thompson Topics</h2>
@@ -383,8 +383,8 @@ export const PeopleView: React.FC<{
   }, [active?.id, primaryTranslation]);
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className="w-[290px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
+      <aside className="w-full md:w-[290px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
             <Users className="w-4 h-4 text-[var(--bronze-btn)]" /> Biblical People
@@ -551,8 +551,8 @@ export const PlacesView: React.FC<{
   }, [active]);
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className="w-[290px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
+      <aside className="w-full md:w-[290px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
             <MapPin className="w-4 h-4 text-[var(--bronze-btn)]" /> Biblical Places
@@ -971,8 +971,8 @@ export const KnowledgeGraphView: React.FC<{
       </div>
 
       {/* Main Split: Left Category Filter + Interactive Pan/Zoom Canvas */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
-        <aside className="w-[215px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-3 space-y-1.5 overflow-y-auto">
+      <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+        <aside className="w-full md:w-[215px] max-h-[120px] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-2.5 md:p-3 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-y-auto">
           <div className="text-[11px] font-bold uppercase text-[var(--ink-secondary)] px-2 pb-1">Filter By Category</div>
           {filterButtons.map((fb) => {
             const active = filterKind === fb.id;
@@ -1100,6 +1100,40 @@ export const TimelineView: React.FC<{
 
   const categories = ['ALL', 'Creation', 'Patriarchs', 'Exodus', 'Judges', 'Kingdom', 'Prophecy', 'Exile', 'Intertestamental', 'Gospels', 'Early Church', 'Personal'];
 
+  const categoryColor = (cat: string): string => {
+    switch (cat) {
+      case 'Creation': return '#388570';
+      case 'Patriarchs': return '#B87A29';
+      case 'Exodus': return '#C75C33';
+      case 'Judges': return '#A37038';
+      case 'Kingdom': return '#8F52AD';
+      case 'Prophecy': return '#4275BD';
+      case 'Exile': return '#9E5747';
+      case 'Intertestamental': return '#736E61';
+      case 'Gospels': return '#C2801F';
+      case 'Early Church': return '#2E80AD';
+      case 'Personal': return '#29945C';
+      default: return '#8E622B';
+    }
+  };
+
+  const eraBands: Array<{ label: string; startY: number; endY: number; color: string }> = [
+    { label: 'Primeval', startY: -4100, endY: -2150, color: '#388570' },
+    { label: 'Patriarchs', startY: -2150, endY: -1500, color: '#B87A29' },
+    { label: 'Exodus & Judges', startY: -1500, endY: -1050, color: '#C75C33' },
+    { label: 'Kingdom & Prophets', startY: -1050, endY: -600, color: '#8F52AD' },
+    { label: 'Exile & Return', startY: -600, endY: -400, color: '#9E5747' },
+    { label: 'Intertestamental', startY: -400, endY: -10, color: '#736E61' },
+    { label: 'Gospels & Early Church', startY: -10, endY: 150, color: '#2E80AD' },
+  ];
+
+  const tickStep = zoom >= 7 ? 25 : zoom >= 4 ? 50 : zoom >= 2.2 ? 100 : zoom >= 1.2 ? 250 : 500;
+  const tickYears = useMemo(() => {
+    const arr: number[] = [];
+    for (let y = -4000; y <= 100; y += tickStep) arr.push(y);
+    return arr;
+  }, [tickStep]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return events.filter((ev) => {
@@ -1162,54 +1196,129 @@ export const TimelineView: React.FC<{
         </button>
       </div>
 
-      {/* Era Filter Pills */}
+      {/* Color-Coded Era Filter Pills */}
       <div className="flex gap-1.5 px-5 py-2 overflow-x-auto bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)]">
-        {categories.map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => setCategory(c)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer border ${
-              category === c ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
-            }`}
-          >
-            {c === 'ALL' ? 'All Eras' : c}
-          </button>
-        ))}
+        {categories.map((c) => {
+          const isAct = category === c;
+          const col = c === 'ALL' ? '#8E622B' : categoryColor(c);
+          return (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCategory(c)}
+              className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer border transition-colors"
+              style={
+                isAct
+                  ? { backgroundColor: col, color: '#FFFFFF', borderColor: col }
+                  : { backgroundColor: 'var(--bg-card)', color: 'var(--ink-primary)', borderColor: 'var(--border-warm)' }
+              }
+            >
+              {c !== 'ALL' && !isAct && (
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: col }} />
+              )}
+              {c === 'ALL' ? 'All Eras' : c}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Horizontal Zoomable Track */}
+      {/* Horizontal Zoomable Track with Era Bands, Ruler Ticks & Color-Coded Event Pins */}
       <div ref={scrollRef} className="overflow-x-auto border-b border-[var(--border-warm)] bg-[var(--bg-paper)] shrink-0">
-        <div className="relative h-[270px]" style={{ width: trackWidth }}>
-          <div className="absolute left-10 right-10 top-[135px] h-1 rounded-full bg-[var(--bronze-btn)]/70" />
+        <div className="relative h-[300px]" style={{ width: trackWidth }}>
+          {/* Era Background Bands + Dashed Separators + Era Headers */}
+          {eraBands.map((band) => {
+            const x1 = xPos(band.startY);
+            const x2 = xPos(band.endY);
+            const w = Math.max(2, x2 - x1);
+            return (
+              <div
+                key={band.label}
+                className="absolute top-0 bottom-0 pointer-events-none"
+                style={{
+                  left: x1,
+                  width: w,
+                  backgroundColor: `${band.color}12`,
+                  borderLeft: `1px dashed ${band.color}44`,
+                }}
+              >
+                <span
+                  className="absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wider truncate max-w-full pr-2"
+                  style={{ color: band.color }}
+                >
+                  {band.label}
+                </span>
+              </div>
+            );
+          })}
+
+          {/* Main Bronze Chronological Axis */}
+          <div className="absolute left-10 right-10 top-[150px] h-1 rounded-full bg-[var(--bronze-btn)]/75" />
+
+          {/* Adaptive Year Ruler Ticks */}
+          {tickYears.map((yr) => {
+            const tx = xPos(yr);
+            return (
+              <div key={yr} className="absolute pointer-events-none" style={{ left: tx, top: 143 }}>
+                <div className="w-[1.5px] h-3.5 bg-[var(--bronze-btn)]/55 -translate-x-1/2" />
+                <div className="text-[9px] font-mono text-[var(--ink-secondary)] -translate-x-1/2 mt-0.5 whitespace-nowrap">
+                  {yr < 0 ? `${Math.abs(yr)} BC` : yr === 0 ? '1 AD' : `AD ${yr}`}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Color-Coded Event Pins */}
           {filtered.map((ev, idx) => {
             const x = xPos(ev.yearNumeric);
             const isSel = ev.id === active?.id;
+            const col = categoryColor(ev.category);
             const tier = idx % 4;
-            const topPx = tier === 0 ? 22 : tier === 1 ? 196 : tier === 2 ? 72 : 154;
+            const topPx = tier === 0 ? 30 : tier === 1 ? 218 : tier === 2 ? 82 : 174;
+            const stemTop = Math.min(150, topPx + 18);
+            const stemHeight = Math.abs(150 - (topPx + 18));
             return (
               <React.Fragment key={ev.id}>
                 <div
-                  className="absolute w-0.5 bg-[var(--bronze-btn)]/45"
-                  style={{ left: x, top: Math.min(135, topPx + 18), height: Math.abs(135 - (topPx + 18)) }}
+                  className="absolute pointer-events-none"
+                  style={{
+                    left: x,
+                    top: stemTop,
+                    width: isSel ? 2.5 : 1.5,
+                    height: stemHeight,
+                    backgroundColor: col,
+                    opacity: isSel ? 0.95 : 0.5,
+                    transform: 'translateX(-50%)',
+                  }}
                 />
                 <div
-                  className={`absolute w-3 h-3 rounded-full -translate-x-1/2 -translate-y-1/2 border-2 border-white ${
-                    isSel ? 'bg-[var(--bronze-btn)] scale-125' : 'bg-[var(--gold-accent)]'
-                  }`}
-                  style={{ left: x, top: 136 }}
+                  className="absolute rounded-full -translate-x-1/2 -translate-y-1/2 border-2 border-white pointer-events-none"
+                  style={{
+                    left: x,
+                    top: 151,
+                    width: isSel ? 14 : 10,
+                    height: isSel ? 14 : 10,
+                    backgroundColor: isSel ? '#8E622B' : col,
+                  }}
                 />
                 <button
                   type="button"
                   onClick={() => onSelectEvent(ev.id)}
-                  style={{ left: x, top: topPx }}
-                  className={`absolute -translate-x-1/2 max-w-[190px] px-2.5 py-1 rounded-lg border text-left cursor-pointer shadow-xs ${
-                    isSel ? 'bg-[var(--bg-selected)] border-[var(--bronze-btn)] z-10' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                  style={{
+                    left: x,
+                    top: topPx,
+                    borderColor: isSel ? '#8E622B' : `${col}99`,
+                    borderWidth: isSel ? 2 : 1,
+                  }}
+                  className={`absolute -translate-x-1/2 max-w-[195px] px-2.5 py-1 rounded-lg text-left cursor-pointer shadow-xs flex items-center gap-1.5 ${
+                    isSel ? 'bg-[var(--bg-selected)] z-10 shadow-md' : 'bg-[var(--bg-card)]'
                   }`}
                 >
-                  <div className="text-[11px] font-bold truncate">{ev.title}</div>
-                  <div className="text-[9px] font-mono text-[var(--bronze-btn)]">
-                    {ev.yearNumeric < 0 ? `${Math.abs(ev.yearNumeric)} BC` : `AD ${ev.yearNumeric}`}
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: col }} />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold truncate">{ev.title}</div>
+                    <div className="text-[9px] font-mono font-semibold" style={{ color: col }}>
+                      {ev.yearNumeric < 0 ? `${Math.abs(ev.yearNumeric)} BC` : `AD ${ev.yearNumeric}`}
+                    </div>
                   </div>
                 </button>
               </React.Fragment>
@@ -1218,14 +1327,19 @@ export const TimelineView: React.FC<{
         </div>
       </div>
 
-      {/* Selected Event Inspector + Chronological Grid */}
+      {/* Selected Event Inspector + Color-Coded Chronological Grid */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {active && (
           <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white font-bold">{active.category}</span>
+                  <span
+                    className="px-2.5 py-0.5 rounded-full text-white font-bold uppercase text-[10px]"
+                    style={{ backgroundColor: categoryColor(active.category) }}
+                  >
+                    {active.category}
+                  </span>
                   <span className="font-bold text-[var(--bronze-btn)]">{active.dateDisplay}</span>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
                     {active.dateBasis === 'explicit_scripture' ? 'Explicit Biblical Anchor' : 'Estimated Historical'}
@@ -1284,24 +1398,32 @@ export const TimelineView: React.FC<{
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {filtered.map((ev) => (
-            <button
-              key={ev.id}
-              type="button"
-              onClick={() => onSelectEvent(ev.id)}
-              className={`text-left p-3 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
-                ev.id === active?.id ? 'bg-[var(--bg-selected)] border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
-              }`}
-            >
-              <span className="px-2 py-0.5 rounded bg-[var(--bronze-btn)] text-white text-[10px] font-mono font-bold shrink-0">
-                {ev.yearNumeric < 0 ? `${Math.abs(ev.yearNumeric)} BC` : `AD ${ev.yearNumeric}`}
-              </span>
-              <div className="min-w-0">
-                <div className="text-xs font-bold truncate">{ev.title}</div>
-                <div className="text-[10px] text-[var(--ink-secondary)]">{ev.category}</div>
-              </div>
-            </button>
-          ))}
+          {filtered.map((ev) => {
+            const col = categoryColor(ev.category);
+            return (
+              <button
+                key={ev.id}
+                type="button"
+                onClick={() => onSelectEvent(ev.id)}
+                className={`text-left p-3 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
+                  ev.id === active?.id ? 'bg-[var(--bg-selected)] border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                }`}
+              >
+                <span
+                  className="px-2 py-0.5 rounded text-white text-[10px] font-mono font-bold shrink-0"
+                  style={{ backgroundColor: col }}
+                >
+                  {ev.yearNumeric < 0 ? `${Math.abs(ev.yearNumeric)} BC` : `AD ${ev.yearNumeric}`}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold truncate">{ev.title}</div>
+                  <div className="text-[10px] font-semibold" style={{ color: col }}>
+                    {ev.category}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 

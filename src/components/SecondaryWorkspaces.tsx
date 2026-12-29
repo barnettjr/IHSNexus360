@@ -160,9 +160,9 @@ export const DevotionalsView: React.FC<{
   };
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
       {/* Left Calendar & Search */}
-      <aside className="w-[300px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3 overflow-y-auto">
+      <aside className="w-full md:w-[300px] max-h-[36vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3 overflow-y-auto">
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
             <Sun className="w-4 h-4 text-[var(--bronze-btn)]" /> Morning &amp; Evening
@@ -687,8 +687,8 @@ export const PersonalNotesView: React.FC<{
   const activeLinkedTopics = active ? topics.filter((t) => active.linkedTopicIds.includes(t.id)) : [];
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className="w-[290px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
+      <aside className="w-full md:w-[290px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-serif-editorial text-lg font-bold">Personal Notes</h2>
@@ -898,8 +898,8 @@ export const ResearchLibraryView: React.FC<{
   }, [active, activeQuery]);
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className="w-[300px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
+      <aside className="w-full md:w-[300px] max-h-[34vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
         <div>
           <h2 className="font-serif-editorial text-lg font-bold">Research Library</h2>
           <p className="text-[11px] text-[var(--ink-secondary)]">{docs.length} document(s) · Local PDF &amp; OCR Queue</p>
@@ -1149,8 +1149,8 @@ export const WordStudiesView: React.FC<{
   }, [rawOccs, bookFilter]);
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className="w-[310px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
+      <aside className="w-full md:w-[310px] max-h-[36vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
             <Languages className="w-4 h-4 text-[var(--bronze-btn)]" /> Strong&apos;s Lexicon
@@ -1497,8 +1497,8 @@ export const SermonsView: React.FC<{
   }, [active?.id, active?.transcriptBucket]);
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className="w-[320px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+    <div className="flex flex-col md:flex-row h-full overflow-hidden">
+      <aside className="w-full md:w-[320px] max-h-[36vh] md:max-h-none shrink-0 border-b md:border-b-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
             <Mic className="w-4 h-4 text-[var(--bronze-btn)]" /> Sermons Library
