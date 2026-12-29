@@ -135,6 +135,8 @@ export interface SermonItem {
   outline: Array<{ heading: string; points: string[] }>;
   quotes: string[];
   applicationPoints: string[];
+  hasTranscript?: boolean;
+  transcriptBucket?: number;
 }
 
 export interface BiblicalEvent {

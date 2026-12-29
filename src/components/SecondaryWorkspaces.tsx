@@ -34,6 +34,7 @@ import {
   getVerseTextSync,
   loadDevotionals,
   loadSermons,
+  loadSermonTranscript,
   loadStrongsLexicon,
   loadStrongsOccurrences,
 } from '../engines/dataLoader';
@@ -1438,6 +1439,9 @@ export const SermonsView: React.FC<{
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState<'all' | 'passage'>('all');
   const [selectedId, setSelectedId] = useState<string>('');
+  const [transcript, setTranscript] = useState<string>('');
+  const [loadingTranscript, setLoadingTranscript] = useState<boolean>(false);
+  const [transcriptSearch, setTranscriptSearch] = useState<string>('');
 
   useEffect(() => {
     loadSermons().then((list) => {
@@ -1472,6 +1476,25 @@ export const SermonsView: React.FC<{
   }, [sermons, search, mode, selectedVerseId, currentChapPrefix, currentBookPrefix]);
 
   const active = sermons.find((s) => s.id === selectedId) || filtered[0] || null;
+
+  useEffect(() => {
+    if (!active) {
+      setTranscript('');
+      return;
+    }
+    let cancelled = false;
+    setLoadingTranscript(true);
+    setTranscriptSearch('');
+    loadSermonTranscript(active.id, active.transcriptBucket).then((tr) => {
+      if (!cancelled) {
+        setTranscript(tr);
+        setLoadingTranscript(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [active?.id, active?.transcriptBucket]);
 
   return (
     <div className="flex h-full overflow-hidden">
@@ -1646,6 +1669,43 @@ export const SermonsView: React.FC<{
                 </ul>
               </div>
             )}
+
+            {/* Full Offline Sermon Transcript */}
+            <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-warm)]">
+                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                  Full Sermon Transcript {transcript ? `(${transcript.length.toLocaleString()} chars)` : ''}
+                </h3>
+                {transcript && (
+                  <div className="relative">
+                    <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
+                    <input
+                      type="search"
+                      value={transcriptSearch}
+                      onChange={(e) => setTranscriptSearch(e.target.value)}
+                      placeholder="Find in transcript..."
+                      className="pl-7 pr-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs w-44"
+                    />
+                  </div>
+                )}
+              </div>
+              {loadingTranscript ? (
+                <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] py-4">
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)]" /> Loading offline transcript...
+                </div>
+              ) : transcript ? (
+                <RichEditorialPreview
+                  content={transcript}
+                  fontSize={15}
+                  highlightQuery={transcriptSearch}
+                  onNavigateVerse={onNavigateVerse}
+                />
+              ) : (
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  No written transcript available for this audio recording.
+                </p>
+              )}
+            </div>
           </div>
         ) : (
           <div className="h-full flex items-center justify-center text-sm text-[var(--ink-secondary)]">

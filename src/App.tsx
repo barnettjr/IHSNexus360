@@ -806,11 +806,34 @@ export function App() {
           {section === 'graph' && (
             <KnowledgeGraphView
               anchorVerseId={selectedVerseId}
+              primaryTranslation={primaryTranslation}
               topics={topics}
+              notes={notes}
+              libraryDocs={libraryDocs}
               onNavigateVerse={navigateToVerse}
               onOpenTopic={(id) => {
                 setSelectedTopicId(id);
                 setSection('topics');
+              }}
+              onOpenNote={(id) => {
+                setSelectedNoteId(id);
+                setSection('notes');
+              }}
+              onOpenLibraryDoc={(id) => {
+                setSelectedLibraryDocId(id);
+                setSection('library');
+              }}
+              onOpenPerson={(id) => {
+                setSelectedPersonId(id);
+                setSection('people');
+              }}
+              onOpenPlace={(id) => {
+                setSelectedPlaceId(id);
+                setSection('places');
+              }}
+              onOpenWordStudy={(strongs) => {
+                setSelectedStrongs(strongs);
+                setSection('wordStudies');
               }}
             />
           )}

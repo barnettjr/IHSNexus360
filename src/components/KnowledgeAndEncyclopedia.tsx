@@ -29,15 +29,19 @@ import type {
   BiblicalTopic,
   ColorSchemePreference,
   GoogleDriveSyncState,
+  LibraryDocument,
   LocalAIConfig,
   LocalAIProvider,
+  PersonalNote,
 } from '../types/models';
 import {
   findVersesMentioningName,
   getConnectionsForVerse,
   getVerseTextSync,
+  loadBibleTranslation,
   loadPeople,
   loadPlaces,
+  loadStepBibleInterlinear,
   loadTimelineEvents,
 } from '../engines/dataLoader';
 import { testLocalLLMConnection } from '../engines/localAIEngine';
@@ -631,89 +635,272 @@ export const PlacesView: React.FC<{
 };
 
 // ============================================================================
-// 4. INTERACTIVE KNOWLEDGE GRAPH (Mind Map / Radial / Hierarchy + Zoom 35%-300% + Pan + Fit!)
+// 4. INTERACTIVE KNOWLEDGE GRAPH (All 7 Categories: Scriptures, Topics, Notes, Library, People, Places & Lexicon!)
 // ============================================================================
 export const KnowledgeGraphView: React.FC<{
   anchorVerseId: string;
+  primaryTranslation: string;
   topics: BiblicalTopic[];
+  notes: PersonalNote[];
+  libraryDocs: LibraryDocument[];
   onNavigateVerse: (cid: string) => void;
   onOpenTopic: (id: string) => void;
-}> = ({ anchorVerseId, topics, onNavigateVerse, onOpenTopic }) => {
+  onOpenNote: (id: string) => void;
+  onOpenLibraryDoc: (id: string) => void;
+  onOpenPerson: (id: string) => void;
+  onOpenPlace: (id: string) => void;
+  onOpenWordStudy: (strongs: string) => void;
+}> = ({
+  anchorVerseId,
+  primaryTranslation,
+  topics,
+  notes,
+  libraryDocs,
+  onNavigateVerse,
+  onOpenTopic,
+  onOpenNote,
+  onOpenLibraryDoc,
+  onOpenPerson,
+  onOpenPlace,
+  onOpenWordStudy,
+}) => {
+  type GraphKind = 'verse' | 'topic' | 'note' | 'library' | 'person' | 'place' | 'lexicon';
+  interface GraphItem {
+    id: string;
+    kind: GraphKind;
+    label: string;
+    sub: string;
+    color: string;
+    onClick: () => void;
+  }
+
   const [mode, setMode] = useState<'Mind Map' | 'Radial' | 'Hierarchy'>('Mind Map');
+  const [filterKind, setFilterKind] = useState<'ALL' | GraphKind>('ALL');
+  const [search, setSearch] = useState('');
   const [zoom, setZoom] = useState(1.0);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, px: 0, py: 0 });
+
   const [conns, setConns] = useState<Array<{ ref: string; label: string; type: string }>>([]);
+  const [matchedPeople, setMatchedPeople] = useState<BiblicalPerson[]>([]);
+  const [matchedPlaces, setMatchedPlaces] = useState<BiblicalPlace[]>([]);
+  const [lexTokens, setLexTokens] = useState<Array<{ strongs: string; orig: string; gloss: string }>>([]);
+
+  const chapPrefix = anchorVerseId.split('.').slice(0, 2).join('.') + '.';
+  const bookId = anchorVerseId.split('.')[0];
+  const chapNum = Number(anchorVerseId.split('.')[1]) || 1;
 
   useEffect(() => {
-    getConnectionsForVerse(anchorVerseId).then((list) =>
-      setConns(list.slice(0, 10).map((c) => ({ ref: c.otherRef, label: c.otherLabel, type: c.relationshipType })))
-    );
-  }, [anchorVerseId]);
+    let cancelled = false;
+    Promise.all([
+      getConnectionsForVerse(anchorVerseId),
+      loadPeople(),
+      loadPlaces(),
+      loadStepBibleInterlinear(anchorVerseId),
+      loadBibleTranslation(primaryTranslation),
+    ]).then(([connList, allPeople, allPlaces, interlinear, bible]) => {
+      if (cancelled) return;
+      setConns(connList.slice(0, 8).map((c) => ({ ref: c.otherRef, label: c.otherLabel, type: c.relationshipType })));
 
-  const linkedTopics = useMemo(
-    () => topics.filter((t) => t.keyVerses.includes(anchorVerseId)).slice(0, 8),
-    [topics, anchorVerseId]
-  );
+      // Match People & Places mentioned in this verse or its chapter!
+      const chapText = (bible[bookId]?.[chapNum - 1] || []).join(' ');
+      const verseText = getVerseTextSync(primaryTranslation, anchorVerseId);
+      const stopNames = new Set(['God', 'Lord', 'Man', 'Son', 'King', 'City', 'Land', 'East', 'West', 'North', 'South', 'One', 'All', 'Dan', 'Gad', 'Ram', 'Sin', 'Ai', 'Ar']);
 
-  // Compute clean non-overlapping SVG coordinates for Mind Map, Radial, and Hierarchy
-  const W = 1200;
-  const H = 720;
+      const pMatches: BiblicalPerson[] = [];
+      for (const p of allPeople) {
+        const base = p.name.split('(')[0].trim();
+        if (base.length < 3 || stopNames.has(base)) continue;
+        const rx = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+        if (rx.test(verseText) || rx.test(chapText)) {
+          pMatches.push(p);
+          if (pMatches.length >= 6) break;
+        }
+      }
+      setMatchedPeople(pMatches);
+
+      const plMatches: BiblicalPlace[] = [];
+      for (const pl of allPlaces) {
+        const base = pl.name.split('(')[0].trim();
+        if (base.length < 4 || stopNames.has(base)) continue;
+        const rx = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+        if (rx.test(verseText) || rx.test(chapText)) {
+          plMatches.push(pl);
+          if (plMatches.length >= 6) break;
+        }
+      }
+      setMatchedPlaces(plMatches);
+
+      const seenLex = new Set<string>();
+      const lexOut: Array<{ strongs: string; orig: string; gloss: string }> = [];
+      for (const tok of interlinear) {
+        if (tok.strongsNumber && !seenLex.has(tok.strongsNumber)) {
+          seenLex.add(tok.strongsNumber);
+          lexOut.push({ strongs: tok.strongsNumber, orig: tok.originalWord, gloss: tok.englishGloss || tok.transliteration });
+          if (lexOut.length >= 6) break;
+        }
+      }
+      setLexTokens(lexOut);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [anchorVerseId, primaryTranslation, bookId, chapNum]);
+
+  const linkedTopics = useMemo(() => {
+    const exact = topics.filter((t) => t.keyVerses.includes(anchorVerseId));
+    const chap = topics.filter((t) => !exact.some((e) => e.id === t.id) && t.keyVerses.some((v) => v.startsWith(chapPrefix)));
+    return [...exact, ...chap].slice(0, 7);
+  }, [topics, anchorVerseId, chapPrefix]);
+
+  const linkedNotes = useMemo(() => {
+    return notes
+      .filter((n) => n.linkedRefs.includes(anchorVerseId) || n.linkedRefs.some((r) => r.startsWith(chapPrefix)))
+      .slice(0, 6);
+  }, [notes, anchorVerseId, chapPrefix]);
+
+  const linkedDocs = useMemo(() => {
+    return libraryDocs
+      .filter((d) => d.linkedRefs.includes(anchorVerseId) || d.linkedRefs.some((r) => r.startsWith(chapPrefix)))
+      .slice(0, 6);
+  }, [libraryDocs, anchorVerseId, chapPrefix]);
+
+  const allItems = useMemo<GraphItem[]>(() => {
+    return [
+      ...conns.map((c) => ({
+        id: `v:${c.ref}`,
+        kind: 'verse' as const,
+        label: c.label,
+        sub: c.type.replace(/_/g, ' '),
+        color: '#2563EB',
+        onClick: () => onNavigateVerse(c.ref),
+      })),
+      ...linkedTopics.map((t) => ({
+        id: `t:${t.id}`,
+        kind: 'topic' as const,
+        label: `#${t.chainNumber} ${t.name}`,
+        sub: `${t.keyVerses.length} verses`,
+        color: '#7C3AED',
+        onClick: () => onOpenTopic(t.id),
+      })),
+      ...linkedNotes.map((n) => ({
+        id: `n:${n.id}`,
+        kind: 'note' as const,
+        label: n.title,
+        sub: `Note · ${n.folder}`,
+        color: '#B45309',
+        onClick: () => onOpenNote(n.id),
+      })),
+      ...linkedDocs.map((d) => ({
+        id: `d:${d.id}`,
+        kind: 'library' as const,
+        label: d.title,
+        sub: `Library · ${d.fileType}`,
+        color: '#0D9488',
+        onClick: () => onOpenLibraryDoc(d.id),
+      })),
+      ...matchedPeople.map((p) => ({
+        id: `p:${p.id}`,
+        kind: 'person' as const,
+        label: p.name,
+        sub: `Person · ${(p.rels || []).length} rels`,
+        color: '#D97706',
+        onClick: () => onOpenPerson(p.id),
+      })),
+      ...matchedPlaces.map((pl) => ({
+        id: `pl:${pl.id}`,
+        kind: 'place' as const,
+        label: pl.name,
+        sub: pl.type || 'Biblical Place',
+        color: '#059669',
+        onClick: () => onOpenPlace(pl.id),
+      })),
+      ...lexTokens.map((l) => ({
+        id: `l:${l.strongs}`,
+        kind: 'lexicon' as const,
+        label: `${l.orig} (${l.strongs})`,
+        sub: l.gloss,
+        color: '#4F46E5',
+        onClick: () => onOpenWordStudy(l.strongs),
+      })),
+    ];
+  }, [
+    conns,
+    linkedTopics,
+    linkedNotes,
+    linkedDocs,
+    matchedPeople,
+    matchedPlaces,
+    lexTokens,
+    onNavigateVerse,
+    onOpenTopic,
+    onOpenNote,
+    onOpenLibraryDoc,
+    onOpenPerson,
+    onOpenPlace,
+    onOpenWordStudy,
+  ]);
+
+  const visibleItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allItems.filter((it) => {
+      if (filterKind !== 'ALL' && it.kind !== filterKind) return false;
+      if (q && !it.label.toLowerCase().includes(q) && !it.sub.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [allItems, filterKind, search]);
+
+  const W = 1360;
+  const H = Math.max(760, Math.ceil(visibleItems.length / 2) * 74 + 140);
   const cx = W / 2;
   const cy = H / 2;
+  const centerY = mode === 'Hierarchy' ? 110 : cy;
 
-  const nodes = useMemo(() => {
-    const out: Array<{ id: string; label: string; sub: string; x: number; y: number; color: string; onClick: () => void }> = [];
+  const placedNodes = useMemo(() => {
+    const out: Array<GraphItem & { x: number; y: number }> = [];
     if (mode === 'Mind Map') {
-      conns.forEach((c, i) => {
-        const y = 90 + (i * (H - 180)) / Math.max(1, conns.length - 1);
-        out.push({
-          id: `v:${c.ref}`,
-          label: c.label,
-          sub: c.type.replace(/_/g, ' '),
-          x: 210,
-          y: conns.length === 1 ? cy : y,
-          color: '#2563EB',
-          onClick: () => onNavigateVerse(c.ref),
-        });
+      const leftKinds = new Set<GraphKind>(['verse', 'note', 'person', 'lexicon']);
+      const left = visibleItems.filter((i) => leftKinds.has(i.kind));
+      const right = visibleItems.filter((i) => !leftKinds.has(i.kind));
+      left.forEach((item, i) => {
+        const y = left.length === 1 ? cy : 75 + (i * (H - 150)) / Math.max(1, left.length - 1);
+        out.push({ ...item, x: 220, y });
       });
-      linkedTopics.forEach((t, i) => {
-        const y = 110 + (i * (H - 220)) / Math.max(1, linkedTopics.length - 1);
-        out.push({
-          id: `t:${t.id}`,
-          label: `#${t.chainNumber} ${t.name}`,
-          sub: `${t.keyVerses.length} verses`,
-          x: W - 210,
-          y: linkedTopics.length === 1 ? cy : y,
-          color: '#7C3AED',
-          onClick: () => onOpenTopic(t.id),
-        });
+      right.forEach((item, i) => {
+        const y = right.length === 1 ? cy : 75 + (i * (H - 150)) / Math.max(1, right.length - 1);
+        out.push({ ...item, x: W - 220, y });
       });
     } else if (mode === 'Radial') {
-      const combined = [
-        ...conns.map((c) => ({ id: `v:${c.ref}`, label: c.label, sub: c.type.replace(/_/g, ' '), color: '#2563EB', onClick: () => onNavigateVerse(c.ref) })),
-        ...linkedTopics.map((t) => ({ id: `t:${t.id}`, label: `#${t.chainNumber} ${t.name}`, sub: `${t.keyVerses.length}v`, color: '#7C3AED', onClick: () => onOpenTopic(t.id) })),
-      ];
-      combined.forEach((item, i) => {
-        const angle = (i / Math.max(1, combined.length)) * Math.PI * 2 - Math.PI / 2;
-        out.push({ ...item, x: cx + Math.cos(angle) * 320, y: cy + Math.sin(angle) * 240 });
+      const rX = Math.min(500, W * 0.36);
+      const rY = Math.min(310, H * 0.38);
+      visibleItems.forEach((item, i) => {
+        const angle = (i / Math.max(1, visibleItems.length)) * Math.PI * 2 - Math.PI / 2;
+        out.push({ ...item, x: cx + Math.cos(angle) * rX, y: cy + Math.sin(angle) * rY });
       });
     } else {
-      // Hierarchy: Center top, Scriptures row 2, Topics row 3
-      conns.slice(0, 7).forEach((c, i, arr) => {
-        const x = 140 + (i * (W - 280)) / Math.max(1, arr.length - 1);
-        out.push({ id: `v:${c.ref}`, label: c.label, sub: c.type.replace(/_/g, ' '), x: arr.length === 1 ? cx : x, y: 360, color: '#2563EB', onClick: () => onNavigateVerse(c.ref) });
-      });
-      linkedTopics.slice(0, 6).forEach((t, i, arr) => {
-        const x = 160 + (i * (W - 320)) / Math.max(1, arr.length - 1);
-        out.push({ id: `t:${t.id}`, label: `#${t.chainNumber} ${t.name}`, sub: `${t.keyVerses.length}v`, x: arr.length === 1 ? cx : x, y: 560, color: '#7C3AED', onClick: () => onOpenTopic(t.id) });
+      const cols = Math.min(6, Math.max(1, visibleItems.length));
+      visibleItems.forEach((item, i) => {
+        const row = Math.floor(i / cols);
+        const col = i % cols;
+        const rowCount = Math.min(cols, visibleItems.length - row * cols);
+        const x = 150 + (col * (W - 300)) / Math.max(1, rowCount - 1);
+        out.push({ ...item, x: rowCount === 1 ? cx : x, y: 270 + row * 95 });
       });
     }
     return out;
-  }, [mode, conns, linkedTopics, cx, cy, onNavigateVerse, onOpenTopic]);
+  }, [mode, visibleItems, cx, cy, H]);
 
-  const centerY = mode === 'Hierarchy' ? 120 : cy;
+  const filterButtons: Array<{ id: 'ALL' | GraphKind; label: string; count: number; dot: string }> = [
+    { id: 'ALL', label: 'All Connections', count: allItems.length, dot: '#8E622B' },
+    { id: 'verse', label: 'Scriptures', count: conns.length, dot: '#2563EB' },
+    { id: 'topic', label: 'Topics & Chains', count: linkedTopics.length, dot: '#7C3AED' },
+    { id: 'note', label: 'Personal Notes', count: linkedNotes.length, dot: '#B45309' },
+    { id: 'library', label: 'Library Docs', count: linkedDocs.length, dot: '#0D9488' },
+    { id: 'person', label: 'People', count: matchedPeople.length, dot: '#D97706' },
+    { id: 'place', label: 'Places', count: matchedPlaces.length, dot: '#059669' },
+    { id: 'lexicon', label: 'Lexicon', count: lexTokens.length, dot: '#4F46E5' },
+  ];
 
   return (
     <div className="flex flex-col h-full bg-[var(--bg-paper)]">
@@ -722,11 +909,19 @@ export const KnowledgeGraphView: React.FC<{
         <div>
           <h1 className="font-serif-editorial text-xl font-bold">Knowledge Graph</h1>
           <p className="text-xs text-[var(--ink-secondary)]">
-            Focused on {formatCanonicalRef(anchorVerseId)} · {conns.length} Scriptures · {linkedTopics.length} Thompson Chains
+            {formatCanonicalRef(anchorVerseId)} · {allItems.length} linked connections across Scriptures, Topics, Notes, Library, People, Places &amp; Lexicon
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter graph..."
+            className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs w-40"
+          />
+
           <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold overflow-hidden">
             {(['Mind Map', 'Radial', 'Hierarchy'] as const).map((m) => (
               <button
@@ -775,72 +970,101 @@ export const KnowledgeGraphView: React.FC<{
         </div>
       </div>
 
-      {/* Interactive SVG Pan/Zoom Viewport */}
-      <div
-        className="flex-1 overflow-hidden relative select-none cursor-grab active:cursor-grabbing"
-        onMouseDown={(e) => {
-          setDragging(true);
-          dragStart.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
-        }}
-        onMouseMove={(e) => {
-          if (!dragging) return;
-          setPan({ x: dragStart.current.px + (e.clientX - dragStart.current.x), y: dragStart.current.py + (e.clientY - dragStart.current.y) });
-        }}
-        onMouseUp={() => setDragging(false)}
-        onMouseLeave={() => setDragging(false)}
-        onWheel={(e) => {
-          if (e.ctrlKey || e.metaKey) {
-            e.preventDefault();
-            setZoom((z) => Math.min(3.0, Math.max(0.35, +(z - e.deltaY * 0.002).toFixed(2))));
-          }
-        }}
-      >
+      {/* Main Split: Left Category Filter + Interactive Pan/Zoom Canvas */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        <aside className="w-[215px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-3 space-y-1.5 overflow-y-auto">
+          <div className="text-[11px] font-bold uppercase text-[var(--ink-secondary)] px-2 pb-1">Filter By Category</div>
+          {filterButtons.map((fb) => {
+            const active = filterKind === fb.id;
+            return (
+              <button
+                key={fb.id}
+                type="button"
+                onClick={() => setFilterKind(fb.id)}
+                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                  active ? 'bg-[var(--bg-selected)] text-[var(--ink-primary)] border border-[var(--border-selected)]' : 'hover:bg-[var(--bg-card)] text-[var(--ink-secondary)]'
+                }`}
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: fb.dot }} />
+                  {fb.label}
+                </span>
+                <span className="font-mono text-[11px] font-bold">{fb.count}</span>
+              </button>
+            );
+          })}
+        </aside>
+
         <div
-          className="w-full h-full flex items-center justify-center"
-          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: 'center center' }}
+          className="flex-1 overflow-hidden relative select-none cursor-grab active:cursor-grabbing"
+          onMouseDown={(e) => {
+            setDragging(true);
+            dragStart.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+          }}
+          onMouseMove={(e) => {
+            if (!dragging) return;
+            setPan({ x: dragStart.current.px + (e.clientX - dragStart.current.x), y: dragStart.current.py + (e.clientY - dragStart.current.y) });
+          }}
+          onMouseUp={() => setDragging(false)}
+          onMouseLeave={() => setDragging(false)}
+          onWheel={(e) => {
+            if (e.ctrlKey || e.metaKey) {
+              e.preventDefault();
+              setZoom((z) => Math.min(3.0, Math.max(0.35, +(z - e.deltaY * 0.002).toFixed(2))));
+            }
+          }}
         >
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full max-w-[1200px] max-h-[720px]">
-            {nodes.map((n) => (
-              <path
-                key={`e-${n.id}`}
-                d={`M ${cx} ${centerY} C ${(cx + n.x) / 2} ${centerY}, ${(cx + n.x) / 2} ${n.y}, ${n.x} ${n.y}`}
-                fill="none"
-                stroke={n.color}
-                strokeOpacity={0.5}
-                strokeWidth={2.4}
-              />
-            ))}
-
-            {/* Center Anchor Medallion */}
-            <g className="cursor-pointer" onClick={() => onNavigateVerse(anchorVerseId)}>
-              <circle cx={cx} cy={centerY} r={58} fill="#8E622B" stroke="#E7C67A" strokeWidth={3} />
-              <text x={cx} y={centerY + 4} textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="700">
-                {formatCanonicalRef(anchorVerseId)}
-              </text>
-            </g>
-
-            {/* Connected Nodes */}
-            {nodes.map((n) => (
-              <g key={n.id} className="cursor-pointer" onClick={n.onClick}>
-                <rect
-                  x={n.x - 95}
-                  y={n.y - 24}
-                  width={190}
-                  height={48}
-                  rx={12}
-                  fill="var(--bg-card)"
+          <div
+            className="w-full h-full flex items-center justify-center"
+            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: 'center center' }}
+          >
+            <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full">
+              {placedNodes.map((n) => (
+                <path
+                  key={`e-${n.id}`}
+                  d={
+                    mode === 'Hierarchy'
+                      ? `M ${cx} ${centerY} C ${cx} ${(centerY + n.y) / 2}, ${n.x} ${(centerY + n.y) / 2}, ${n.x} ${n.y}`
+                      : `M ${cx} ${centerY} C ${(cx + n.x) / 2} ${centerY}, ${(cx + n.x) / 2} ${n.y}, ${n.x} ${n.y}`
+                  }
+                  fill="none"
                   stroke={n.color}
-                  strokeWidth={1.6}
+                  strokeOpacity={0.5}
+                  strokeWidth={2.2}
                 />
-                <text x={n.x} y={n.y - 3} textAnchor="middle" fill="var(--ink-primary)" fontSize="12" fontWeight="700">
-                  {n.label.length > 24 ? `${n.label.slice(0, 23)}…` : n.label}
-                </text>
-                <text x={n.x} y={n.y + 13} textAnchor="middle" fill="var(--ink-secondary)" fontSize="10">
-                  {n.sub}
+              ))}
+
+              {/* Center Anchor Medallion */}
+              <g className="cursor-pointer" onClick={() => onNavigateVerse(anchorVerseId)}>
+                <circle cx={cx} cy={centerY} r={60} fill="#8E622B" stroke="#E7C67A" strokeWidth={3} />
+                <text x={cx} y={centerY + 4} textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="700">
+                  {formatCanonicalRef(anchorVerseId)}
                 </text>
               </g>
-            ))}
-          </svg>
+
+              {/* Connected Multi-Entity Nodes */}
+              {placedNodes.map((n) => (
+                <g key={n.id} className="cursor-pointer" onClick={n.onClick}>
+                  <rect
+                    x={n.x - 102}
+                    y={n.y - 24}
+                    width={204}
+                    height={48}
+                    rx={12}
+                    fill="var(--bg-card)"
+                    stroke={n.color}
+                    strokeWidth={1.6}
+                  />
+                  <text x={n.x} y={n.y - 3} textAnchor="middle" fill="var(--ink-primary)" fontSize="11.5" fontWeight="700">
+                    {n.label.length > 26 ? `${n.label.slice(0, 25)}…` : n.label}
+                  </text>
+                  <text x={n.x} y={n.y + 13} textAnchor="middle" fill={n.color} fontSize="10" fontWeight="600">
+                    {n.sub.length > 28 ? `${n.sub.slice(0, 27)}…` : n.sub}
+                  </text>
+                </g>
+              ))}
+            </svg>
+          </div>
         </div>
       </div>
     </div>

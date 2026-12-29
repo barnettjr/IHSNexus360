@@ -30,6 +30,7 @@ let crossRefsCache: Record<string, string[]> | null = null;
 let curatedConnsCache: ScriptureConnection[] | null = null;
 let devotionalsCache: Record<string, DailyDevotional> | null = null;
 let sermonsCache: SermonItem[] | null = null;
+const sermonTranscriptBucketCache = new Map<number, Record<string, string>>();
 
 async function fetchJson<T>(relativePath: string): Promise<T> {
   const res = await fetch(`./data/${relativePath}`);
@@ -264,6 +265,20 @@ export async function loadSermons(): Promise<SermonItem[]> {
     }
   }
   return sermonsCache;
+}
+
+export async function loadSermonTranscript(sermonId: string, bucket?: number): Promise<string> {
+  if (bucket === undefined || bucket === null) return '';
+  let bMap = sermonTranscriptBucketCache.get(bucket);
+  if (!bMap) {
+    try {
+      bMap = await fetchJson<Record<string, string>>(`sermon_transcripts/${bucket}.json`);
+      sermonTranscriptBucketCache.set(bucket, bMap);
+    } catch {
+      return '';
+    }
+  }
+  return bMap[sermonId] || '';
 }
 
 export async function findVersesMentioningName(
