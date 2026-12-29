@@ -8,6 +8,7 @@ import type {
   InterlinearWord,
   LexiconWord,
   ScriptureConnection,
+  SermonItem,
 } from '../types/models';
 import { formatCanonicalRef } from '../data/books';
 import { userDb } from '../db/storage';
@@ -28,6 +29,7 @@ let timelineCache: BiblicalEvent[] | null = null;
 let crossRefsCache: Record<string, string[]> | null = null;
 let curatedConnsCache: ScriptureConnection[] | null = null;
 let devotionalsCache: Record<string, DailyDevotional> | null = null;
+let sermonsCache: SermonItem[] | null = null;
 
 async function fetchJson<T>(relativePath: string): Promise<T> {
   const res = await fetch(`./data/${relativePath}`);
@@ -251,4 +253,40 @@ export async function loadDevotionals(): Promise<Record<string, DailyDevotional>
     devotionalsCache = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, { key: k, ...v }]));
   }
   return devotionalsCache;
+}
+
+export async function loadSermons(): Promise<SermonItem[]> {
+  if (!sermonsCache) {
+    try {
+      sermonsCache = await fetchJson<SermonItem[]>('sermons.json');
+    } catch {
+      sermonsCache = [];
+    }
+  }
+  return sermonsCache;
+}
+
+export async function findVersesMentioningName(
+  translationCode: string,
+  name: string,
+  limit = 30
+): Promise<Array<{ cid: string; text: string }>> {
+  const clean = name.split('(')[0].trim();
+  if (clean.length < 2) return [];
+  const bible = await loadBibleTranslation(translationCode);
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rx = new RegExp(`\\b${escaped}\\b`, 'i');
+  const out: Array<{ cid: string; text: string }> = [];
+  for (const [bk, chaps] of Object.entries(bible)) {
+    for (let ci = 0; ci < chaps.length; ci++) {
+      const vsArr = chaps[ci];
+      for (let vi = 0; vi < vsArr.length; vi++) {
+        if (rx.test(vsArr[vi])) {
+          out.push({ cid: `${bk}.${ci + 1}.${vi + 1}`, text: vsArr[vi] });
+          if (out.length >= limit) return out;
+        }
+      }
+    }
+  }
+  return out;
 }

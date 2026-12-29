@@ -9,6 +9,7 @@ import {
   FolderOpen,
   Languages,
   Loader2,
+  Mic,
   Pencil,
   Search,
   Sparkles,
@@ -27,10 +28,12 @@ import type {
   LocalAIConfig,
   LocalAIResponse,
   PersonalNote,
+  SermonItem,
 } from '../types/models';
 import {
   getVerseTextSync,
   loadDevotionals,
+  loadSermons,
   loadStrongsLexicon,
   loadStrongsOccurrences,
 } from '../engines/dataLoader';
@@ -1417,6 +1420,238 @@ export const JobsView: React.FC<{
             </>
           )}
         </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 8. SERMONS LIBRARY (SermonIndex Classic Archive + Audio Player + Passage Links)
+// ============================================================================
+export const SermonsView: React.FC<{
+  selectedVerseId: string;
+  onNavigateVerse: (cid: string) => void;
+  onJournalSermon: (s: SermonItem) => void;
+  onAskLocalAI: (prompt: string) => void;
+}> = ({ selectedVerseId, onNavigateVerse, onJournalSermon, onAskLocalAI }) => {
+  const [sermons, setSermons] = useState<SermonItem[]>([]);
+  const [search, setSearch] = useState('');
+  const [mode, setMode] = useState<'all' | 'passage'>('all');
+  const [selectedId, setSelectedId] = useState<string>('');
+
+  useEffect(() => {
+    loadSermons().then((list) => {
+      setSermons(list);
+      if (list.length > 0 && !selectedId) setSelectedId(list[0].id);
+    });
+  }, []);
+
+  const currentBookPrefix = selectedVerseId.split('.')[0] + '.';
+  const currentChapPrefix = selectedVerseId.split('.').slice(0, 2).join('.') + '.';
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return sermons
+      .filter((s) => {
+        if (mode === 'passage') {
+          const matchesPassage = s.refs.some(
+            (r) => r === selectedVerseId || r.startsWith(currentChapPrefix) || r.startsWith(currentBookPrefix)
+          );
+          if (!matchesPassage) return false;
+        }
+        if (!q) return true;
+        return (
+          s.title.toLowerCase().includes(q) ||
+          s.speaker.toLowerCase().includes(q) ||
+          s.summary.toLowerCase().includes(q) ||
+          s.topics.some((t) => t.toLowerCase().includes(q)) ||
+          s.refs.some((r) => formatCanonicalRef(r).toLowerCase().includes(q))
+        );
+      })
+      .slice(0, 200);
+  }, [sermons, search, mode, selectedVerseId, currentChapPrefix, currentBookPrefix]);
+
+  const active = sermons.find((s) => s.id === selectedId) || filtered[0] || null;
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      <aside className="w-[320px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+        <div>
+          <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
+            <Mic className="w-4 h-4 text-[var(--bronze-btn)]" /> Sermons Library
+          </h2>
+          <p className="text-[11px] text-[var(--ink-secondary)]">
+            {sermons.length.toLocaleString()} classic SermonIndex messages · Audio + Outlines
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setMode('all')}
+            className={`py-1.5 rounded-lg cursor-pointer border ${
+              mode === 'all' ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+            }`}
+          >
+            All Sermons
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('passage')}
+            className={`py-1.5 rounded-lg cursor-pointer border truncate px-2 ${
+              mode === 'passage' ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+            }`}
+          >
+            {formatCanonicalRef(selectedVerseId).split(':')[0]}
+          </button>
+        </div>
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search Spurgeon, Tozer, Romans, faith..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-1.5">
+          {filtered.length === 0 ? (
+            <p className="text-xs text-[var(--ink-secondary)] p-3 text-center">No sermons match this filter.</p>
+          ) : (
+            filtered.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedId(s.id)}
+                className={`w-full text-left p-3 rounded-xl border cursor-pointer space-y-1 ${
+                  active?.id === s.id
+                    ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
+                    : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                }`}
+              >
+                <div className="text-xs font-bold text-[var(--ink-primary)] line-clamp-2">{s.title}</div>
+                <div className="flex items-center justify-between text-[10px] text-[var(--ink-secondary)]">
+                  <span className="font-semibold text-[var(--bronze-btn)] truncate">{s.speaker}</span>
+                  {s.duration && <span className="font-mono shrink-0 ml-2">{s.duration}</span>}
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+      </aside>
+
+      <div className="flex-1 overflow-y-auto p-6">
+        {active ? (
+          <div className="max-w-4xl mx-auto space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
+              <div className="space-y-1">
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold">
+                  {active.speaker} {active.duration ? `· ${active.duration}` : ''}
+                </span>
+                <h1 className="font-serif-editorial text-3xl font-bold">{active.title}</h1>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onJournalSermon(active)}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-bold cursor-pointer"
+                >
+                  Save to Notes
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskLocalAI(
+                      `Synthesize the biblical message of the sermon '${active.title}' by ${active.speaker}. Summary: ${active.summary}. Key verses: ${active.refs.map(formatCanonicalRef).join(', ')}.`
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                >
+                  Study with Local AI
+                </button>
+              </div>
+            </div>
+
+            {active.mp3Url && (
+              <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                <div className="text-xs font-bold text-[var(--bronze-btn)]">Audio Sermon Player (SermonIndex)</div>
+                <audio controls preload="none" src={active.mp3Url} className="w-full" />
+              </div>
+            )}
+
+            {(active.refs.length > 0 || active.topics.length > 0) && (
+              <div className="flex flex-wrap gap-1.5">
+                {active.refs.map((cid) => (
+                  <button
+                    key={cid}
+                    type="button"
+                    onClick={() => onNavigateVerse(cid)}
+                    className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                  >
+                    {formatCanonicalRef(cid)} →
+                  </button>
+                ))}
+                {active.topics.map((t) => (
+                  <span key={t} className="text-xs px-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-warm)] text-[var(--ink-secondary)]">
+                    #{t}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {active.summary && (
+              <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Summary</h3>
+                <p className="font-serif-editorial text-sm leading-relaxed">{active.summary}</p>
+              </div>
+            )}
+
+            {active.outline.length > 0 && (
+              <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
+                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Outline</h3>
+                {active.outline.map((sec, idx) => (
+                  <div key={idx} className="space-y-1">
+                    <div className="font-serif-editorial font-bold text-sm text-[var(--bronze-btn)]">{sec.heading}</div>
+                    <ul className="list-disc pl-5 space-y-1 text-xs text-[var(--ink-primary)]">
+                      {sec.points.map((pt, i) => (
+                        <li key={i}>{pt}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {active.quotes.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Key Quotes</h3>
+                {active.quotes.map((q, i) => (
+                  <blockquote key={i} className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-4 py-2.5 rounded-r-xl italic font-serif-editorial text-sm">
+                    &ldquo;{q}&rdquo;
+                  </blockquote>
+                ))}
+              </div>
+            )}
+
+            {active.applicationPoints.length > 0 && (
+              <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Application Points</h3>
+                <ul className="list-disc pl-5 space-y-1.5 text-sm font-serif-editorial">
+                  {active.applicationPoints.map((pt, i) => (
+                    <li key={i}>{pt}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="h-full flex items-center justify-center text-sm text-[var(--ink-secondary)]">
+            Select a sermon to listen and study.
+          </div>
+        )}
       </div>
     </div>
   );

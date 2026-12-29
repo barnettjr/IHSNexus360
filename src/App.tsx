@@ -8,6 +8,7 @@ import {
   Languages,
   Loader2,
   MapPin,
+  Mic,
   Network,
   Search,
   Settings,
@@ -51,6 +52,7 @@ import {
   JobsView,
   PersonalNotesView,
   ResearchLibraryView,
+  SermonsView,
   StudyAssistantView,
   WordStudiesView,
 } from './components/SecondaryWorkspaces';
@@ -476,6 +478,7 @@ export function App() {
     {
       title: 'RESEARCH LIBRARY',
       items: [
+        { id: 'sermons', label: 'Sermons', icon: Mic },
         { id: 'library', label: 'Research Library', icon: BookMarked },
         { id: 'wordStudies', label: 'Word Studies', icon: Languages },
         { id: 'topics', label: 'Topics', icon: Hash },
@@ -713,6 +716,24 @@ export function App() {
               onOpenTopic={(id) => {
                 setSelectedTopicId(id);
                 setSection('topics');
+              }}
+            />
+          )}
+
+          {section === 'sermons' && (
+            <SermonsView
+              selectedVerseId={selectedVerseId}
+              onNavigateVerse={navigateToVerse}
+              onJournalSermon={(s) =>
+                createNote(
+                  `Sermon: ${s.title}`,
+                  'Sermons',
+                  `# ${s.title}\n**Speaker:** ${s.speaker}\n\n${s.summary}\n\n${s.refs.length ? `**Scriptures:** ${s.refs.map(formatCanonicalRef).join(', ')}\n\n` : ''}## Notes\n\n`
+                )
+              }
+              onAskLocalAI={(p) => {
+                setSection('assistant');
+                handleAskAssistant(p, true);
               }}
             />
           )}

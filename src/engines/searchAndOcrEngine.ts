@@ -136,13 +136,14 @@ export async function runUnifiedLocalSearch(query: string, translationCode: stri
 
   for (const p of people) {
     const nl = p.name.toLowerCase();
-    if (nl === qLow || nl.includes(qLow) || p.alt.some((a) => a.toLowerCase().includes(qLow))) {
+    const alts = p.alt || [];
+    if (nl === qLow || nl.includes(qLow) || alts.some((a) => a.toLowerCase().includes(qLow))) {
       hits.push({
         id: `p:${p.id}`,
         type: 'person',
         title: p.name,
-        subtitle: `Biblical Person · ${p.verses.length} verses`,
-        snippet: p.bio.slice(0, 180),
+        subtitle: `Biblical Person · ${p.vc ?? p.verses?.length ?? 0} verses`,
+        snippet: (p.bio || '').slice(0, 180),
         score: nl === qLow ? 900 : nl.startsWith(qLow) ? 550 : 280,
         targetId: p.id,
       });
@@ -157,7 +158,7 @@ export async function runUnifiedLocalSearch(query: string, translationCode: stri
         type: 'place',
         title: pl.name,
         subtitle: `Biblical Place · ${pl.type || 'Location'}`,
-        snippet: pl.desc.slice(0, 180),
+        snippet: (pl.desc || '').slice(0, 180),
         score: nl === qLow ? 880 : nl.startsWith(qLow) ? 520 : 260,
         targetId: pl.id,
       });

@@ -30,6 +30,7 @@ import type {
   LocalAIProvider,
 } from '../types/models';
 import {
+  findVersesMentioningName,
   getConnectionsForVerse,
   getVerseTextSync,
   loadPeople,
@@ -341,6 +342,7 @@ export const PeopleView: React.FC<{
 }> = ({ selectedPersonId, primaryTranslation, onSelectPerson, onNavigateVerse }) => {
   const [people, setPeople] = useState<BiblicalPerson[]>([]);
   const [search, setSearch] = useState('');
+  const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
 
   useEffect(() => {
     loadPeople().then(setPeople);
@@ -350,12 +352,28 @@ export const PeopleView: React.FC<{
     const q = search.trim().toLowerCase();
     if (!q) return people.slice(0, 160);
     return people
-      .filter((p) => p.name.toLowerCase().includes(q) || p.alt.some((a) => a.toLowerCase().includes(q)) || p.bio.toLowerCase().includes(q))
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.alt || []).some((a) => a.toLowerCase().includes(q)) ||
+          (p.bio || '').toLowerCase().includes(q)
+      )
       .sort((a, b) => (a.name.toLowerCase() === q ? -1 : b.name.toLowerCase() === q ? 1 : a.name.localeCompare(b.name)))
       .slice(0, 160);
   }, [people, search]);
 
   const active = people.find((p) => p.id === selectedPersonId) || filtered[0];
+
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    findVersesMentioningName(primaryTranslation, active.name, 25).then((res) => {
+      if (!cancelled) setMatchedVerses(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [active?.id, primaryTranslation]);
 
   return (
     <div className="flex h-full overflow-hidden">
@@ -385,7 +403,7 @@ export const PeopleView: React.FC<{
             >
               <div className="text-xs font-bold truncate">{p.name}</div>
               <div className="text-[10px] text-[var(--ink-secondary)]">
-                {p.verses.length} verses · {p.rels.length} relationships
+                {(p.vc ?? p.verses?.length ?? 0).toLocaleString()} verses · {(p.rels || []).length} relationships
               </div>
             </button>
           ))}
@@ -397,8 +415,8 @@ export const PeopleView: React.FC<{
           <div className="max-w-4xl mx-auto space-y-5">
             <div className="pb-4 border-b border-[var(--border-warm)]">
               <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
-              {active.alt.length > 0 && (
-                <p className="text-xs text-[var(--ink-secondary)] mt-1">Also known as: {active.alt.join(', ')}</p>
+              {(active.alt || []).length > 0 && (
+                <p className="text-xs text-[var(--ink-secondary)] mt-1">Also known as: {(active.alt || []).join(', ')}</p>
               )}
             </div>
 
@@ -408,13 +426,13 @@ export const PeopleView: React.FC<{
               </div>
             )}
 
-            {active.rels.length > 0 && (
+            {(active.rels || []).length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                  Biblical Relationships ({active.rels.length})
+                  Biblical Relationships ({(active.rels || []).length})
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                  {active.rels.map((r, i) => {
+                  {(active.rels || []).map((r, i) => {
                     const target = people.find((p) => p.name.toLowerCase() === r.name.toLowerCase());
                     return (
                       <button
@@ -434,9 +452,9 @@ export const PeopleView: React.FC<{
 
             <div className="space-y-2">
               <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                Scripture References ({active.verses.length})
+                Scripture References ({(active.vc ?? matchedVerses.length).toLocaleString()} mentions · showing {matchedVerses.length})
               </h3>
-              {active.verses.slice(0, 30).map((cid) => (
+              {matchedVerses.map(({ cid, text }) => (
                 <button
                   key={cid}
                   type="button"
@@ -444,7 +462,7 @@ export const PeopleView: React.FC<{
                   className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
                 >
                   <div className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</div>
-                  <p className="font-serif-editorial text-sm">{getVerseTextSync(primaryTranslation, cid)}</p>
+                  <p className="font-serif-editorial text-sm">{text}</p>
                 </button>
               ))}
             </div>
@@ -466,6 +484,7 @@ export const PlacesView: React.FC<{
 }> = ({ selectedPlaceId, primaryTranslation, onSelectPlace, onNavigateVerse }) => {
   const [places, setPlaces] = useState<BiblicalPlace[]>([]);
   const [search, setSearch] = useState('');
+  const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
   const mapElRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.CircleMarker | null>(null);
@@ -478,11 +497,22 @@ export const PlacesView: React.FC<{
     const q = search.trim().toLowerCase();
     if (!q) return places.slice(0, 180);
     return places
-      .filter((p) => p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q))
+      .filter((p) => p.name.toLowerCase().includes(q) || (p.desc || '').toLowerCase().includes(q))
       .slice(0, 180);
   }, [places, search]);
 
   const active = places.find((p) => p.id === selectedPlaceId) || filtered[0];
+
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    findVersesMentioningName(primaryTranslation, active.name, 25).then((res) => {
+      if (!cancelled) setMatchedVerses(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [active?.id, primaryTranslation]);
 
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
@@ -541,7 +571,7 @@ export const PlacesView: React.FC<{
             >
               <div className="text-xs font-bold truncate">{pl.name}</div>
               <div className="text-[10px] text-[var(--ink-secondary)]">
-                {pl.type || 'Place'} · {pl.verses.length} verses
+                {pl.type || 'Place'} · {(pl.vc ?? pl.verses?.length ?? 0).toLocaleString()} verses
               </div>
             </button>
           ))}
@@ -575,9 +605,9 @@ export const PlacesView: React.FC<{
               )}
               <div className="space-y-2">
                 <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                  Scripture Passages ({active.verses.length})
+                  Scripture Passages ({(active.vc ?? matchedVerses.length).toLocaleString()} mentions · showing {matchedVerses.length})
                 </h3>
-                {active.verses.slice(0, 25).map((cid) => (
+                {matchedVerses.map(({ cid, text }) => (
                   <button
                     key={cid}
                     type="button"
@@ -585,7 +615,7 @@ export const PlacesView: React.FC<{
                     className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
                   >
                     <div className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</div>
-                    <p className="font-serif-editorial text-sm">{getVerseTextSync(primaryTranslation, cid)}</p>
+                    <p className="font-serif-editorial text-sm">{text}</p>
                   </button>
                 ))}
               </div>

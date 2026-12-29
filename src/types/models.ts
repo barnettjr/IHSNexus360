@@ -5,6 +5,7 @@ export type SidebarSection =
   | 'assistant'
   | 'notes'
   | 'graph'
+  | 'sermons'
   | 'library'
   | 'wordStudies'
   | 'topics'
@@ -100,24 +101,40 @@ export interface PersonRelItem {
 export interface BiblicalPerson {
   id: string;
   name: string;
-  alt: string[];
-  gender: string;
-  era: string;
-  bio: string;
-  verses: string[];
-  rels: PersonRelItem[];
-  places: { name: string; rel?: string }[];
+  alt?: string[];
+  gender?: string;
+  era?: string;
+  bio?: string;
+  vc?: number;
+  verses?: string[];
+  rels?: PersonRelItem[];
+  places?: { name: string; rel?: string }[];
 }
 
 export interface BiblicalPlace {
   id: string;
   name: string;
-  alt: string[];
-  type: string;
+  alt?: string[];
+  type?: string;
   lat: number | null;
   lon: number | null;
-  desc: string;
-  verses: string[];
+  desc?: string;
+  vc?: number;
+  verses?: string[];
+}
+
+export interface SermonItem {
+  id: string;
+  title: string;
+  speaker: string;
+  duration: string;
+  summary: string;
+  mp3Url: string;
+  refs: string[];
+  topics: string[];
+  outline: Array<{ heading: string; points: string[] }>;
+  quotes: string[];
+  applicationPoints: string[];
 }
 
 export interface BiblicalEvent {
