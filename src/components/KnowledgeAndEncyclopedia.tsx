@@ -1,0 +1,1462 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Cloud,
+  Cpu,
+  Download,
+  Lock,
+  MapPin,
+  Minus,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Upload,
+  Users,
+  X,
+} from 'lucide-react';
+import { formatCanonicalRef } from '../data/books';
+import type {
+  BiblicalEvent,
+  BiblicalPerson,
+  BiblicalPlace,
+  BiblicalTopic,
+  ColorSchemePreference,
+  GoogleDriveSyncState,
+  LocalAIConfig,
+  LocalAIProvider,
+} from '../types/models';
+import {
+  getConnectionsForVerse,
+  getVerseTextSync,
+  loadPeople,
+  loadPlaces,
+  loadTimelineEvents,
+} from '../engines/dataLoader';
+import { testLocalLLMConnection } from '../engines/localAIEngine';
+import { exportUserSnapshot, mergeUserSnapshot, type UserBackupPayload } from '../db/storage';
+import { decryptPayload, encryptPayload, type EncryptedEnvelope } from '../engines/cryptoAndDriveSync';
+
+// ============================================================================
+// 1. THOMPSON CHAIN TOPICS (Authentic Numbers, Relevance Search, <dialog> Add, No Delete)
+// ============================================================================
+export const TopicsView: React.FC<{
+  topics: BiblicalTopic[];
+  selectedTopicId: string;
+  primaryTranslation: string;
+  onSelectTopic: (id: string) => void;
+  onCreateTopic: (name: string, category: string, description: string) => void;
+  onNavigateVerse: (cid: string) => void;
+}> = ({ topics, selectedTopicId, primaryTranslation, onSelectTopic, onCreateTopic, onNavigateVerse }) => {
+  const [search, setSearch] = useState('');
+  const [newName, setNewName] = useState('');
+  const [newCategory, setNewCategory] = useState('Theology');
+  const [newDesc, setNewDesc] = useState('');
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return topics.slice(0, 200);
+    const qNum = q.startsWith('#') ? q.slice(1) : q;
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordRx = new RegExp(`\\b${escaped}\\b`, 'i');
+
+    const scored: Array<{ score: number; t: BiblicalTopic }> = [];
+    for (const t of topics) {
+      const nl = t.name.toLowerCase();
+      const numStr = String(t.chainNumber);
+      let score = 0;
+      if (nl === q || numStr === qNum || `#${numStr}` === q) score = 1000;
+      else if (nl.startsWith(q)) score = 750;
+      else if (wordRx.test(t.name)) score = 550;
+      else if (nl.includes(q)) score = 350;
+      else if (`#${numStr}`.includes(q)) score = 300;
+      else if (t.category.toLowerCase().includes(q)) score = 150;
+      else if (t.description.toLowerCase().includes(q)) score = 50;
+      if (score > 0) scored.push({ score, t });
+    }
+    scored.sort((a, b) => {
+      if (a.score !== b.score) return b.score - a.score;
+      if (a.t.keyVerses.length !== b.t.keyVerses.length) return b.t.keyVerses.length - a.t.keyVerses.length;
+      if (a.t.name.length !== b.t.name.length) return a.t.name.length - b.t.name.length;
+      return a.t.chainNumber - b.t.chainNumber;
+    });
+    return scored.slice(0, 200).map((x) => x.t);
+  }, [topics, search]);
+
+  const active = topics.find((t) => t.id === selectedTopicId) || filtered[0];
+  const duplicateTopic = useMemo(() => {
+    const norm = newName.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!norm) return null;
+    return topics.find((t) => t.name.trim().toLowerCase().replace(/\s+/g, ' ') === norm) || null;
+  }, [topics, newName]);
+
+  const relatedObjs = useMemo(() => {
+    if (!active) return [];
+    const set = new Set(active.relatedTopics);
+    return topics.filter((t) => set.has(t.id));
+  }, [topics, active]);
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      <aside className="w-[300px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-serif-editorial text-lg font-bold">Thompson Topics</h2>
+            <p className="text-[11px] text-[var(--ink-secondary)]">{topics.length.toLocaleString()} topic chains</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setNewName('');
+              setNewDesc('');
+              dialogRef.current?.showModal();
+            }}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Topic
+          </button>
+        </div>
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search topics or #chain..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-1.5">
+          {filtered.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onSelectTopic(t.id)}
+              className={`w-full text-left p-2.5 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
+                active?.id === t.id
+                  ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
+                  : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+              }`}
+            >
+              <span
+                className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                  active?.id === t.id ? 'bg-[var(--bronze-btn)] text-white' : 'bg-[var(--bg-insight)] text-[var(--bronze-btn)]'
+                }`}
+              >
+                #{t.chainNumber}
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-bold truncate">{t.name}</div>
+                <div className="text-[10px] text-[var(--ink-secondary)]">
+                  {t.category} · {t.keyVerses.length} verses
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <div className="flex-1 overflow-y-auto p-6">
+        {active && (
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="space-y-2 pb-4 border-b border-[var(--border-warm)]">
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white text-xs font-mono font-bold">
+                  CHAIN #{active.chainNumber}
+                </span>
+                <span className="text-xs font-semibold text-[var(--ink-secondary)]">{active.category}</span>
+              </div>
+              <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
+              <p className="text-sm text-[var(--ink-secondary)]">{active.description}</p>
+            </div>
+
+            {relatedObjs.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                  Related Thompson Chains ({relatedObjs.length})
+                </h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {relatedObjs.map((rel) => (
+                    <button
+                      key={rel.id}
+                      type="button"
+                      onClick={() => onSelectTopic(rel.id)}
+                      className="px-3 py-1 rounded-full bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                    >
+                      <span className="font-mono text-[var(--bronze-btn)] mr-1">#{rel.chainNumber}</span>
+                      {rel.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                Canonical Scripture Chain ({active.keyVerses.length} verses)
+              </h3>
+              {active.keyVerses.map((cid, idx) => (
+                <button
+                  key={`${cid}-${idx}`}
+                  type="button"
+                  onClick={() => onNavigateVerse(cid)}
+                  className="w-full text-left p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer flex items-start gap-3"
+                >
+                  <span className="w-6 h-6 rounded-full bg-[var(--gold-accent)] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    {idx + 1}
+                  </span>
+                  <div className="flex-1 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-sky-800 dark:text-sky-300">{formatCanonicalRef(cid)}</span>
+                      {idx + 1 < active.keyVerses.length && (
+                        <span className="text-[11px] text-[var(--ink-secondary)]">
+                          Next → {formatCanonicalRef(active.keyVerses[idx + 1])}
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-serif-editorial text-sm text-[var(--ink-primary)]">
+                      &ldquo;{getVerseTextSync(primaryTranslation, cid) || 'Open verse in Bible Reader'}&rdquo;
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Native <dialog> Modal for Adding a Topic (with live duplicate guard!) */}
+      <dialog ref={dialogRef} aria-labelledby="add-topic-title">
+        <div className="p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h1 id="add-topic-title" className="font-serif-editorial text-xl font-bold">
+              Add New Thompson Chain Topic
+            </h1>
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              aria-label="Close"
+              className="p-1 rounded-lg hover:bg-[var(--bg-toolbar)] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">Topic Name</label>
+              <input
+                type="text"
+                autoFocus
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g. Perseverance, Humility..."
+                className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+              />
+            </div>
+
+            {duplicateTopic && (
+              <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-600/40 flex items-center justify-between gap-2">
+                <div className="text-xs">
+                  <div className="font-bold">Topic Already Exists</div>
+                  <div className="text-[var(--ink-secondary)]">
+                    &lsquo;{duplicateTopic.name}&rsquo; (Chain #{duplicateTopic.chainNumber}) is already in your library.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectTopic(duplicateTopic.id);
+                    dialogRef.current?.close();
+                  }}
+                  className="px-3 py-1 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  Open Topic →
+                </button>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">Category</label>
+              <input
+                type="text"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">Description (Optional)</label>
+              <input
+                type="text"
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                placeholder="Brief summary of this study chain..."
+                className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              className="px-4 py-2 rounded-lg border border-[var(--border-warm)] text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!newName.trim() || Boolean(duplicateTopic)}
+              onClick={() => {
+                onCreateTopic(newName.trim(), newCategory.trim() || 'Theology', newDesc.trim());
+                dialogRef.current?.close();
+              }}
+              className="px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer disabled:opacity-45"
+            >
+              Create Topic
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </div>
+  );
+};
+
+// ============================================================================
+// 2. BIBLICAL PEOPLE (2,621 Deduplicated People + Verified Relationships)
+// ============================================================================
+export const PeopleView: React.FC<{
+  selectedPersonId: string;
+  primaryTranslation: string;
+  onSelectPerson: (id: string) => void;
+  onNavigateVerse: (cid: string) => void;
+}> = ({ selectedPersonId, primaryTranslation, onSelectPerson, onNavigateVerse }) => {
+  const [people, setPeople] = useState<BiblicalPerson[]>([]);
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    loadPeople().then(setPeople);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return people.slice(0, 160);
+    return people
+      .filter((p) => p.name.toLowerCase().includes(q) || p.alt.some((a) => a.toLowerCase().includes(q)) || p.bio.toLowerCase().includes(q))
+      .sort((a, b) => (a.name.toLowerCase() === q ? -1 : b.name.toLowerCase() === q ? 1 : a.name.localeCompare(b.name)))
+      .slice(0, 160);
+  }, [people, search]);
+
+  const active = people.find((p) => p.id === selectedPersonId) || filtered[0];
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      <aside className="w-[290px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+        <div>
+          <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
+            <Users className="w-4 h-4 text-[var(--bronze-btn)]" /> Biblical People
+          </h2>
+          <p className="text-[11px] text-[var(--ink-secondary)]">{people.length.toLocaleString()} deduplicated people</p>
+        </div>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search Job, Eliphaz, David, Paul..."
+          className="w-full px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+        />
+        <div className="flex-1 overflow-y-auto space-y-1.5">
+          {filtered.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onSelectPerson(p.id)}
+              className={`w-full text-left p-2.5 rounded-xl border cursor-pointer ${
+                active?.id === p.id ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+              }`}
+            >
+              <div className="text-xs font-bold truncate">{p.name}</div>
+              <div className="text-[10px] text-[var(--ink-secondary)]">
+                {p.verses.length} verses · {p.rels.length} relationships
+              </div>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <div className="flex-1 overflow-y-auto p-6">
+        {active && (
+          <div className="max-w-4xl mx-auto space-y-5">
+            <div className="pb-4 border-b border-[var(--border-warm)]">
+              <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
+              {active.alt.length > 0 && (
+                <p className="text-xs text-[var(--ink-secondary)] mt-1">Also known as: {active.alt.join(', ')}</p>
+              )}
+            </div>
+
+            {active.bio && (
+              <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] font-serif-editorial text-sm leading-relaxed">
+                {active.bio}
+              </div>
+            )}
+
+            {active.rels.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                  Biblical Relationships ({active.rels.length})
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {active.rels.map((r, i) => {
+                    const target = people.find((p) => p.name.toLowerCase() === r.name.toLowerCase());
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => target && onSelectPerson(target.id)}
+                        className="px-3 py-1.5 rounded-xl bg-[var(--bg-insight)] border border-[var(--border-warm)] text-xs cursor-pointer hover:border-[var(--bronze-btn)]"
+                      >
+                        <span className="font-bold text-[var(--ink-primary)]">{r.name}</span>
+                        <span className="text-[var(--bronze-btn)] ml-1.5">({r.rel})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                Scripture References ({active.verses.length})
+              </h3>
+              {active.verses.slice(0, 30).map((cid) => (
+                <button
+                  key={cid}
+                  type="button"
+                  onClick={() => onNavigateVerse(cid)}
+                  className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
+                >
+                  <div className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</div>
+                  <p className="font-serif-editorial text-sm">{getVerseTextSync(primaryTranslation, cid)}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 3. BIBLICAL PLACES (Interactive Leaflet Map Flying to GPS Coordinates!)
+// ============================================================================
+export const PlacesView: React.FC<{
+  selectedPlaceId: string;
+  primaryTranslation: string;
+  onSelectPlace: (id: string) => void;
+  onNavigateVerse: (cid: string) => void;
+}> = ({ selectedPlaceId, primaryTranslation, onSelectPlace, onNavigateVerse }) => {
+  const [places, setPlaces] = useState<BiblicalPlace[]>([]);
+  const [search, setSearch] = useState('');
+  const mapElRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const markerRef = useRef<L.CircleMarker | null>(null);
+
+  useEffect(() => {
+    loadPlaces().then(setPlaces);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return places.slice(0, 180);
+    return places
+      .filter((p) => p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q))
+      .slice(0, 180);
+  }, [places, search]);
+
+  const active = places.find((p) => p.id === selectedPlaceId) || filtered[0];
+
+  useEffect(() => {
+    if (!mapElRef.current || mapRef.current) return;
+    const map = L.map(mapElRef.current).setView([31.777, 35.235], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+    mapRef.current = map;
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mapRef.current || !active || active.lat == null || active.lon == null) return;
+    mapRef.current.flyTo([active.lat, active.lon], 9, { duration: 0.75 });
+    if (markerRef.current) markerRef.current.remove();
+    markerRef.current = L.circleMarker([active.lat, active.lon], {
+      radius: 9,
+      color: '#8E622B',
+      fillColor: '#E0B262',
+      fillOpacity: 0.9,
+      weight: 3,
+    })
+      .bindPopup(`<b>${active.name}</b><br/>${active.type || 'Biblical Place'}`)
+      .addTo(mapRef.current)
+      .openPopup();
+  }, [active]);
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      <aside className="w-[290px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+        <div>
+          <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-[var(--bronze-btn)]" /> Biblical Places
+          </h2>
+          <p className="text-[11px] text-[var(--ink-secondary)]">{places.length.toLocaleString()} mapped locations</p>
+        </div>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search Jerusalem, Galilee, Babylon..."
+          className="w-full px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+        />
+        <div className="flex-1 overflow-y-auto space-y-1.5">
+          {filtered.map((pl) => (
+            <button
+              key={pl.id}
+              type="button"
+              onClick={() => onSelectPlace(pl.id)}
+              className={`w-full text-left p-2.5 rounded-xl border cursor-pointer ${
+                active?.id === pl.id ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+              }`}
+            >
+              <div className="text-xs font-bold truncate">{pl.name}</div>
+              <div className="text-[10px] text-[var(--ink-secondary)]">
+                {pl.type || 'Place'} · {pl.verses.length} verses
+              </div>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="max-w-4xl mx-auto space-y-5">
+          {active && (
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h1 className="font-serif-editorial text-3xl font-bold">{active.name}</h1>
+              {active.lat != null && active.lon != null && (
+                <span className="text-xs font-mono text-[var(--bronze-btn)]">
+                  {active.lat.toFixed(4)}° N, {active.lon.toFixed(4)}° E
+                </span>
+              )}
+            </div>
+          )}
+
+          <div
+            ref={mapElRef}
+            className="w-full h-[320px] rounded-2xl border border-[var(--border-warm)] overflow-hidden z-0"
+          />
+
+          {active && (
+            <>
+              {active.desc && (
+                <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] font-serif-editorial text-sm leading-relaxed">
+                  {active.desc}
+                </div>
+              )}
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                  Scripture Passages ({active.verses.length})
+                </h3>
+                {active.verses.slice(0, 25).map((cid) => (
+                  <button
+                    key={cid}
+                    type="button"
+                    onClick={() => onNavigateVerse(cid)}
+                    className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
+                  >
+                    <div className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</div>
+                    <p className="font-serif-editorial text-sm">{getVerseTextSync(primaryTranslation, cid)}</p>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 4. INTERACTIVE KNOWLEDGE GRAPH (Mind Map / Radial / Hierarchy + Zoom 35%-300% + Pan + Fit!)
+// ============================================================================
+export const KnowledgeGraphView: React.FC<{
+  anchorVerseId: string;
+  topics: BiblicalTopic[];
+  onNavigateVerse: (cid: string) => void;
+  onOpenTopic: (id: string) => void;
+}> = ({ anchorVerseId, topics, onNavigateVerse, onOpenTopic }) => {
+  const [mode, setMode] = useState<'Mind Map' | 'Radial' | 'Hierarchy'>('Mind Map');
+  const [zoom, setZoom] = useState(1.0);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const dragStart = useRef({ x: 0, y: 0, px: 0, py: 0 });
+  const [conns, setConns] = useState<Array<{ ref: string; label: string; type: string }>>([]);
+
+  useEffect(() => {
+    getConnectionsForVerse(anchorVerseId).then((list) =>
+      setConns(list.slice(0, 10).map((c) => ({ ref: c.otherRef, label: c.otherLabel, type: c.relationshipType })))
+    );
+  }, [anchorVerseId]);
+
+  const linkedTopics = useMemo(
+    () => topics.filter((t) => t.keyVerses.includes(anchorVerseId)).slice(0, 8),
+    [topics, anchorVerseId]
+  );
+
+  // Compute clean non-overlapping SVG coordinates for Mind Map, Radial, and Hierarchy
+  const W = 1200;
+  const H = 720;
+  const cx = W / 2;
+  const cy = H / 2;
+
+  const nodes = useMemo(() => {
+    const out: Array<{ id: string; label: string; sub: string; x: number; y: number; color: string; onClick: () => void }> = [];
+    if (mode === 'Mind Map') {
+      conns.forEach((c, i) => {
+        const y = 90 + (i * (H - 180)) / Math.max(1, conns.length - 1);
+        out.push({
+          id: `v:${c.ref}`,
+          label: c.label,
+          sub: c.type.replace(/_/g, ' '),
+          x: 210,
+          y: conns.length === 1 ? cy : y,
+          color: '#2563EB',
+          onClick: () => onNavigateVerse(c.ref),
+        });
+      });
+      linkedTopics.forEach((t, i) => {
+        const y = 110 + (i * (H - 220)) / Math.max(1, linkedTopics.length - 1);
+        out.push({
+          id: `t:${t.id}`,
+          label: `#${t.chainNumber} ${t.name}`,
+          sub: `${t.keyVerses.length} verses`,
+          x: W - 210,
+          y: linkedTopics.length === 1 ? cy : y,
+          color: '#7C3AED',
+          onClick: () => onOpenTopic(t.id),
+        });
+      });
+    } else if (mode === 'Radial') {
+      const combined = [
+        ...conns.map((c) => ({ id: `v:${c.ref}`, label: c.label, sub: c.type.replace(/_/g, ' '), color: '#2563EB', onClick: () => onNavigateVerse(c.ref) })),
+        ...linkedTopics.map((t) => ({ id: `t:${t.id}`, label: `#${t.chainNumber} ${t.name}`, sub: `${t.keyVerses.length}v`, color: '#7C3AED', onClick: () => onOpenTopic(t.id) })),
+      ];
+      combined.forEach((item, i) => {
+        const angle = (i / Math.max(1, combined.length)) * Math.PI * 2 - Math.PI / 2;
+        out.push({ ...item, x: cx + Math.cos(angle) * 320, y: cy + Math.sin(angle) * 240 });
+      });
+    } else {
+      // Hierarchy: Center top, Scriptures row 2, Topics row 3
+      conns.slice(0, 7).forEach((c, i, arr) => {
+        const x = 140 + (i * (W - 280)) / Math.max(1, arr.length - 1);
+        out.push({ id: `v:${c.ref}`, label: c.label, sub: c.type.replace(/_/g, ' '), x: arr.length === 1 ? cx : x, y: 360, color: '#2563EB', onClick: () => onNavigateVerse(c.ref) });
+      });
+      linkedTopics.slice(0, 6).forEach((t, i, arr) => {
+        const x = 160 + (i * (W - 320)) / Math.max(1, arr.length - 1);
+        out.push({ id: `t:${t.id}`, label: `#${t.chainNumber} ${t.name}`, sub: `${t.keyVerses.length}v`, x: arr.length === 1 ? cx : x, y: 560, color: '#7C3AED', onClick: () => onOpenTopic(t.id) });
+      });
+    }
+    return out;
+  }, [mode, conns, linkedTopics, cx, cy, onNavigateVerse, onOpenTopic]);
+
+  const centerY = mode === 'Hierarchy' ? 120 : cy;
+
+  return (
+    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
+      {/* Top Toolbar with Always-Visible Zoom In/Out/Fit Controls */}
+      <div className="px-5 py-3 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-serif-editorial text-xl font-bold">Knowledge Graph</h1>
+          <p className="text-xs text-[var(--ink-secondary)]">
+            Focused on {formatCanonicalRef(anchorVerseId)} · {conns.length} Scriptures · {linkedTopics.length} Thompson Chains
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold overflow-hidden">
+            {(['Mind Map', 'Radial', 'Hierarchy'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setMode(m);
+                  setZoom(1);
+                  setPan({ x: 0, y: 0 });
+                }}
+                className={`px-3 py-1.5 cursor-pointer ${mode === m ? 'bg-[var(--bronze-btn)] text-white' : ''}`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs">
+            <button type="button" onClick={() => setZoom((z) => Math.max(0.35, +(z - 0.2).toFixed(2)))} className="p-1 cursor-pointer" title="Zoom Out">
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <input
+              type="range"
+              min={0.35}
+              max={3.0}
+              step={0.05}
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+              className="w-24 accent-[var(--bronze-btn)]"
+            />
+            <span className="font-mono font-bold w-10 text-center">{Math.round(zoom * 100)}%</span>
+            <button type="button" onClick={() => setZoom((z) => Math.min(3.0, +(z + 0.2).toFixed(2)))} className="p-1 cursor-pointer" title="Zoom In">
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
+              className="pl-2 border-l border-[var(--border-warm)] font-bold text-[var(--bronze-btn)] cursor-pointer"
+            >
+              Fit
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive SVG Pan/Zoom Viewport */}
+      <div
+        className="flex-1 overflow-hidden relative select-none cursor-grab active:cursor-grabbing"
+        onMouseDown={(e) => {
+          setDragging(true);
+          dragStart.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+        }}
+        onMouseMove={(e) => {
+          if (!dragging) return;
+          setPan({ x: dragStart.current.px + (e.clientX - dragStart.current.x), y: dragStart.current.py + (e.clientY - dragStart.current.y) });
+        }}
+        onMouseUp={() => setDragging(false)}
+        onMouseLeave={() => setDragging(false)}
+        onWheel={(e) => {
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            setZoom((z) => Math.min(3.0, Math.max(0.35, +(z - e.deltaY * 0.002).toFixed(2))));
+          }
+        }}
+      >
+        <div
+          className="w-full h-full flex items-center justify-center"
+          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: 'center center' }}
+        >
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full max-w-[1200px] max-h-[720px]">
+            {nodes.map((n) => (
+              <path
+                key={`e-${n.id}`}
+                d={`M ${cx} ${centerY} C ${(cx + n.x) / 2} ${centerY}, ${(cx + n.x) / 2} ${n.y}, ${n.x} ${n.y}`}
+                fill="none"
+                stroke={n.color}
+                strokeOpacity={0.5}
+                strokeWidth={2.4}
+              />
+            ))}
+
+            {/* Center Anchor Medallion */}
+            <g className="cursor-pointer" onClick={() => onNavigateVerse(anchorVerseId)}>
+              <circle cx={cx} cy={centerY} r={58} fill="#8E622B" stroke="#E7C67A" strokeWidth={3} />
+              <text x={cx} y={centerY + 4} textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="700">
+                {formatCanonicalRef(anchorVerseId)}
+              </text>
+            </g>
+
+            {/* Connected Nodes */}
+            {nodes.map((n) => (
+              <g key={n.id} className="cursor-pointer" onClick={n.onClick}>
+                <rect
+                  x={n.x - 95}
+                  y={n.y - 24}
+                  width={190}
+                  height={48}
+                  rx={12}
+                  fill="var(--bg-card)"
+                  stroke={n.color}
+                  strokeWidth={1.6}
+                />
+                <text x={n.x} y={n.y - 3} textAnchor="middle" fill="var(--ink-primary)" fontSize="12" fontWeight="700">
+                  {n.label.length > 24 ? `${n.label.slice(0, 23)}…` : n.label}
+                </text>
+                <text x={n.x} y={n.y + 13} textAnchor="middle" fill="var(--ink-secondary)" fontSize="10">
+                  {n.sub}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 5. INTERACTIVE ZOOMABLE TIMELINE (Preserves Zoom When Clicking Any Event!)
+// ============================================================================
+export const TimelineView: React.FC<{
+  selectedEventId: string;
+  onSelectEvent: (id: string) => void;
+  onNavigateVerse: (cid: string) => void;
+  onCreateEvent: (ev: Omit<BiblicalEvent, 'id' | 'isUserCreated'>) => Promise<void>;
+  onAskLocalAI: (prompt: string) => void;
+}> = ({ selectedEventId, onSelectEvent, onNavigateVerse, onCreateEvent, onAskLocalAI }) => {
+  const [events, setEvents] = useState<BiblicalEvent[]>([]);
+  const [zoom, setZoom] = useState(1.8);
+  const [category, setCategory] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  const [newTitle, setNewTitle] = useState('');
+  const [newYear, setNewYear] = useState(-586);
+  const [newCat, setNewCat] = useState('Personal');
+  const [newDesc, setNewDesc] = useState('');
+
+  const reload = () => loadTimelineEvents().then(setEvents);
+  useEffect(() => {
+    reload();
+  }, []);
+
+  const categories = ['ALL', 'Creation', 'Patriarchs', 'Exodus', 'Judges', 'Kingdom', 'Prophecy', 'Exile', 'Intertestamental', 'Gospels', 'Early Church', 'Personal'];
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return events.filter((ev) => {
+      if (category !== 'ALL' && ev.category.toLowerCase() !== category.toLowerCase()) return false;
+      if (!q) return true;
+      return ev.title.toLowerCase().includes(q) || ev.description.toLowerCase().includes(q) || ev.dateDisplay.toLowerCase().includes(q);
+    });
+  }, [events, category, search]);
+
+  const active = filtered.find((e) => e.id === selectedEventId) || filtered[0];
+  const minYear = -4100;
+  const maxYear = 150;
+  const trackWidth = Math.max(1200, 1500 * zoom);
+  const xPos = (yr: number) => 80 + ((Math.min(maxYear, Math.max(minYear, yr)) - minYear) / (maxYear - minYear)) * (trackWidth - 160);
+
+  // Smoothly center the selected event WITHOUT changing zoom!
+  useEffect(() => {
+    if (!active || !scrollRef.current) return;
+    const x = xPos(active.yearNumeric);
+    const targetLeft = Math.max(0, x - scrollRef.current.clientWidth / 2);
+    scrollRef.current.scrollTo({ left: targetLeft, behavior: 'smooth' });
+  }, [active?.id, zoom]);
+
+  const activeIdx = active ? filtered.findIndex((e) => e.id === active.id) : -1;
+
+  return (
+    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
+      <div className="px-5 py-3 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center gap-3">
+        <div>
+          <h1 className="font-serif-editorial text-xl font-bold">Interactive Biblical Timeline</h1>
+          <p className="text-xs text-[var(--ink-secondary)]">{filtered.length} chronological events · Click any event to center at current zoom</p>
+        </div>
+        <div className="flex-1" />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search events, years..."
+          className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs w-44"
+        />
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs">
+          <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.5).toFixed(1)))} className="p-1 cursor-pointer">
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <input type="range" min={0.6} max={10} step={0.2} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-24 accent-[var(--bronze-btn)]" />
+          <span className="font-mono font-bold w-11 text-center">{Math.round(zoom * 100)}%</span>
+          <button type="button" onClick={() => setZoom((z) => Math.min(10, +(z + 0.5).toFixed(1)))} className="p-1 cursor-pointer">
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+          <button type="button" onClick={() => setZoom(1.2)} className="pl-2 border-l border-[var(--border-warm)] font-bold text-[var(--bronze-btn)] cursor-pointer">
+            Fit
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => dialogRef.current?.showModal()}
+          className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+        >
+          + Post Event
+        </button>
+      </div>
+
+      {/* Era Filter Pills */}
+      <div className="flex gap-1.5 px-5 py-2 overflow-x-auto bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)]">
+        {categories.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setCategory(c)}
+            className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer border ${
+              category === c ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+            }`}
+          >
+            {c === 'ALL' ? 'All Eras' : c}
+          </button>
+        ))}
+      </div>
+
+      {/* Horizontal Zoomable Track */}
+      <div ref={scrollRef} className="overflow-x-auto border-b border-[var(--border-warm)] bg-[var(--bg-paper)] shrink-0">
+        <div className="relative h-[270px]" style={{ width: trackWidth }}>
+          <div className="absolute left-10 right-10 top-[135px] h-1 rounded-full bg-[var(--bronze-btn)]/70" />
+          {filtered.map((ev, idx) => {
+            const x = xPos(ev.yearNumeric);
+            const isSel = ev.id === active?.id;
+            const tier = idx % 4;
+            const topPx = tier === 0 ? 22 : tier === 1 ? 196 : tier === 2 ? 72 : 154;
+            return (
+              <React.Fragment key={ev.id}>
+                <div
+                  className="absolute w-0.5 bg-[var(--bronze-btn)]/45"
+                  style={{ left: x, top: Math.min(135, topPx + 18), height: Math.abs(135 - (topPx + 18)) }}
+                />
+                <div
+                  className={`absolute w-3 h-3 rounded-full -translate-x-1/2 -translate-y-1/2 border-2 border-white ${
+                    isSel ? 'bg-[var(--bronze-btn)] scale-125' : 'bg-[var(--gold-accent)]'
+                  }`}
+                  style={{ left: x, top: 136 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => onSelectEvent(ev.id)}
+                  style={{ left: x, top: topPx }}
+                  className={`absolute -translate-x-1/2 max-w-[190px] px-2.5 py-1 rounded-lg border text-left cursor-pointer shadow-xs ${
+                    isSel ? 'bg-[var(--bg-selected)] border-[var(--bronze-btn)] z-10' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold truncate">{ev.title}</div>
+                  <div className="text-[9px] font-mono text-[var(--bronze-btn)]">
+                    {ev.yearNumeric < 0 ? `${Math.abs(ev.yearNumeric)} BC` : `AD ${ev.yearNumeric}`}
+                  </div>
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Selected Event Inspector + Chronological Grid */}
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {active && (
+          <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white font-bold">{active.category}</span>
+                  <span className="font-bold text-[var(--bronze-btn)]">{active.dateDisplay}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                    {active.dateBasis === 'explicit_scripture' ? 'Explicit Biblical Anchor' : 'Estimated Historical'}
+                  </span>
+                </div>
+                <h2 className="font-serif-editorial text-2xl font-bold mt-1">{active.title}</h2>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={activeIdx <= 0}
+                  onClick={() => activeIdx > 0 && onSelectEvent(filtered[activeIdx - 1].id)}
+                  className="p-1.5 rounded-lg border border-[var(--border-warm)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-mono px-1">
+                  {activeIdx + 1} / {filtered.length}
+                </span>
+                <button
+                  type="button"
+                  disabled={activeIdx + 1 >= filtered.length}
+                  onClick={() => activeIdx + 1 < filtered.length && onSelectEvent(filtered[activeIdx + 1].id)}
+                  className="p-1.5 rounded-lg border border-[var(--border-warm)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskLocalAI(
+                      `Explain the biblical and historical significance of '${active.title}' (${active.dateDisplay}). Key verses: ${active.keyVerses.map(formatCanonicalRef).join(', ')}.`
+                    )
+                  }
+                  className="ml-2 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Ask Local AI
+                </button>
+              </div>
+            </div>
+            <p className="font-serif-editorial text-sm leading-relaxed">{active.description}</p>
+            <p className="text-xs text-[var(--ink-secondary)]">Chronological Basis: {active.dateExplanation}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {active.keyVerses.map((cid) => (
+                <button
+                  key={cid}
+                  type="button"
+                  onClick={() => onNavigateVerse(cid)}
+                  className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                >
+                  {formatCanonicalRef(cid)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {filtered.map((ev) => (
+            <button
+              key={ev.id}
+              type="button"
+              onClick={() => onSelectEvent(ev.id)}
+              className={`text-left p-3 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
+                ev.id === active?.id ? 'bg-[var(--bg-selected)] border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+              }`}
+            >
+              <span className="px-2 py-0.5 rounded bg-[var(--bronze-btn)] text-white text-[10px] font-mono font-bold shrink-0">
+                {ev.yearNumeric < 0 ? `${Math.abs(ev.yearNumeric)} BC` : `AD ${ev.yearNumeric}`}
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-bold truncate">{ev.title}</div>
+                <div className="text-[10px] text-[var(--ink-secondary)]">{ev.category}</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Native <dialog> Post Custom Event */}
+      <dialog ref={dialogRef} aria-labelledby="post-event-title">
+        <div className="p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h1 id="post-event-title" className="font-serif-editorial text-xl font-bold">
+              Post Event to Timeline
+            </h1>
+            <button type="button" onClick={() => dialogRef.current?.close()} className="p-1 cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="space-y-3">
+            <input
+              type="text"
+              autoFocus
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Event Title..."
+              className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                value={newYear}
+                onChange={(e) => setNewYear(Number(e.target.value))}
+                placeholder="Year (-586 = 586 BC)"
+                className="px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+              />
+              <select
+                value={newCat}
+                onChange={(e) => setNewCat(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+              >
+                {categories.filter((c) => c !== 'ALL').map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <textarea
+              value={newDesc}
+              onChange={(e) => setNewDesc(e.target.value)}
+              placeholder="Description & historical notes..."
+              rows={3}
+              className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => dialogRef.current?.close()} className="px-4 py-2 rounded-lg border border-[var(--border-warm)] text-xs font-semibold cursor-pointer">
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!newTitle.trim()}
+              onClick={async () => {
+                await onCreateEvent({
+                  title: newTitle.trim(),
+                  category: newCat,
+                  description: newDesc.trim() || 'Personal timeline note.',
+                  dateDisplay: newYear < 0 ? `c. ${Math.abs(newYear)} BC` : `c. AD ${newYear}`,
+                  yearNumeric: newYear,
+                  dateBasis: 'estimated_historical',
+                  dateExplanation: 'User-posted chronological study event.',
+                  keyVerses: [],
+                });
+                setNewTitle('');
+                setNewDesc('');
+                await reload();
+                dialogRef.current?.close();
+              }}
+              className="px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer disabled:opacity-45"
+            >
+              Save Event
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </div>
+  );
+};
+
+// ============================================================================
+// 6. SETTINGS VIEW (Per-User Google Drive E2EE Sync + Local AI Manager + Dark/Light/System Theme)
+// ============================================================================
+export const SettingsView: React.FC<{
+  colorScheme: ColorSchemePreference;
+  aiConfig: LocalAIConfig;
+  driveState: GoogleDriveSyncState;
+  passphrase: string;
+  onSetColorScheme: (pref: ColorSchemePreference) => void;
+  onUpdateAIConfig: (next: LocalAIConfig) => void;
+  onUpdateDriveClientId: (clientId: string) => void;
+  onUpdatePassphrase: (pass: string) => void;
+  onConnectGoogleDrive: () => void;
+  onSyncGoogleDriveNow: () => void;
+  onDisconnectGoogleDrive: () => void;
+  onReloadUserData: () => void;
+}> = ({
+  colorScheme,
+  aiConfig,
+  driveState,
+  passphrase,
+  onSetColorScheme,
+  onUpdateAIConfig,
+  onUpdateDriveClientId,
+  onUpdatePassphrase,
+  onConnectGoogleDrive,
+  onSyncGoogleDriveNow,
+  onDisconnectGoogleDrive,
+  onReloadUserData,
+}) => {
+  const [aiStatus, setAiStatus] = useState('');
+  const [backupStatus, setBackupStatus] = useState('');
+
+  const handleEncryptedExport = async () => {
+    if (passphrase.length < 6) {
+      setBackupStatus('Enter an encryption passphrase (6+ chars) above first.');
+      return;
+    }
+    const snap = await exportUserSnapshot();
+    const env = await encryptPayload(snap, passphrase);
+    const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scriptura-encrypted-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupStatus(`Exported encrypted backup (${snap.notes.length} notes, ${snap.customTopics.length} custom topics).`);
+  };
+
+  const handleEncryptedImport = async (file: File) => {
+    if (passphrase.length < 6) {
+      setBackupStatus('Enter the backup decryption passphrase above first.');
+      return;
+    }
+    try {
+      const parsed = JSON.parse(await file.text()) as EncryptedEnvelope | UserBackupPayload;
+      const payload =
+        'format' in parsed && parsed.format === 'scriptura-e2ee-v1'
+          ? await decryptPayload(parsed, passphrase)
+          : (parsed as UserBackupPayload);
+      const res = await mergeUserSnapshot(payload);
+      onReloadUserData();
+      setBackupStatus(`Restored & merged ${res.mergedNotes} note(s) and ${res.mergedTopics} custom topic(s).`);
+    } catch (err) {
+      setBackupStatus(`Import failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  return (
+    <div className="h-full overflow-y-auto p-6 md:p-8 bg-[var(--bg-paper)]">
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div>
+          <h1 className="font-serif-editorial text-3xl font-bold">Settings, Local AI &amp; Personal Google Drive Sync</h1>
+          <p className="text-xs text-[var(--ink-secondary)]">
+            100% Local-First Web App · Zero Cloud AI · End-to-End Encrypted Per-User Google Drive Storage
+          </p>
+        </div>
+
+        {/* 1. PER-USER PERSONAL GOOGLE DRIVE ENCRYPTED SYNC */}
+        <section className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-base flex items-center gap-2">
+                <Cloud className="w-5 h-5 text-[var(--bronze-btn)]" /> Personal Google Drive Sync (Unique Per User)
+              </h2>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                Each user signs into their own Google account. Notes, highlights, bookmarks, custom topics, and timeline events are encrypted locally with <strong>AES-256-GCM</strong> before upload to your private Google Drive <code>appDataFolder</code>. Never used for AI inference.
+              </p>
+            </div>
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 ${
+                driveState.connectedEmail
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-[var(--bg-insight)] text-[var(--ink-secondary)]'
+              }`}
+            >
+              {driveState.connectedEmail ? `Connected: ${driveState.connectedEmail}` : 'Not Connected'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">
+                Google OAuth Web Client ID (Authorized for your GitHub Pages URL)
+              </label>
+              <input
+                type="text"
+                value={driveState.clientId}
+                onChange={(e) => onUpdateDriveClientId(e.target.value)}
+                placeholder="1234567890-xxxxx.apps.googleusercontent.com"
+                className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">
+                <Lock className="w-3 h-3 inline mr-1" />
+                Personal End-to-End Encryption Passphrase (Never leaves your device)
+              </label>
+              <input
+                type="password"
+                value={passphrase}
+                onChange={(e) => onUpdatePassphrase(e.target.value)}
+                placeholder="Enter a strong recovery passphrase (6+ chars)..."
+                className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!driveState.connectedEmail ? (
+              <button
+                type="button"
+                onClick={onConnectGoogleDrive}
+                className="px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+              >
+                Sign In to Personal Google Drive
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onSyncGoogleDriveNow}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Sync Encrypted Notes Now
+                </button>
+                <button
+                  type="button"
+                  onClick={onDisconnectGoogleDrive}
+                  className="px-4 py-2 rounded-lg border border-[var(--border-warm)] text-xs font-semibold cursor-pointer"
+                >
+                  Disconnect
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={handleEncryptedExport}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Export Encrypted File
+            </button>
+
+            <label className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-semibold cursor-pointer">
+              <Upload className="w-3.5 h-3.5" /> Restore Encrypted File
+              <input
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleEncryptedImport(f);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+
+          {driveState.lastSyncedAt && (
+            <p className="text-xs text-emerald-700 dark:text-emerald-400">
+              Last encrypted Drive sync: {new Date(driveState.lastSyncedAt).toLocaleString()}
+            </p>
+          )}
+          {backupStatus && <p className="text-xs text-[var(--bronze-btn)]">{backupStatus}</p>}
+        </section>
+
+        {/* 2. LOCAL AI MODEL MANAGER (ZERO CLOUD AI) */}
+        <section className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
+          <div>
+            <h2 className="font-bold text-base flex items-center gap-2">
+              <Cpu className="w-5 h-5 text-[var(--bronze-btn)]" /> Local AI Model Manager (100% Free &amp; Local — Zero Cloud AI)
+            </h2>
+            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+              Choose an in-browser <strong>WebGPU</strong> model (runs directly on your GPU with zero server) OR connect to your local <strong>Ollama / LM Studio / llama.cpp</strong> loopback server for 12B–30B models. All deterministic features work 100% offline even with AI disabled.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={aiConfig.enabled}
+                onChange={(e) => onUpdateAIConfig({ ...aiConfig, enabled: e.target.checked })}
+                className="accent-[var(--bronze-btn)]"
+              />
+              Enable Local AI
+            </label>
+
+            <select
+              aria-label="Local AI Provider"
+              value={aiConfig.provider}
+              onChange={(e) => {
+                const p = e.target.value as LocalAIProvider;
+                const defaultEndpoints: Record<LocalAIProvider, string> = {
+                  deterministic: '',
+                  webgpu: '',
+                  ollama: 'http://127.0.0.1:11434',
+                  lmstudio: 'http://127.0.0.1:1234',
+                  llamacpp: 'http://127.0.0.1:8080',
+                };
+                onUpdateAIConfig({ ...aiConfig, provider: p, endpoint: defaultEndpoints[p] });
+              }}
+              className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-semibold"
+            >
+              <option value="deterministic">Deterministic Local Engine Only (No LLM)</option>
+              <option value="webgpu">In-Browser WebGPU Local Model (Zero Server)</option>
+              <option value="ollama">Local Ollama (127.0.0.1:11434)</option>
+              <option value="lmstudio">Local LM Studio (127.0.0.1:1234)</option>
+              <option value="llamacpp">Local llama.cpp Server (127.0.0.1:8080)</option>
+            </select>
+          </div>
+
+          {aiConfig.provider === 'webgpu' && (
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-[var(--ink-secondary)]">In-Browser WebGPU Model (Cached locally in Browser Storage)</label>
+              <select
+                value={aiConfig.webgpuModel}
+                onChange={(e) => onUpdateAIConfig({ ...aiConfig, webgpuModel: e.target.value })}
+                className="w-full md:w-96 px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-mono"
+              >
+                <option value="gemma-2-2b-it-q4f16_1-MLC">Gemma 2 2B Instruct (4-bit WebGPU — Fast)</option>
+                <option value="Llama-3.2-3B-Instruct-q4f16_1-MLC">Llama 3.2 3B Instruct (4-bit WebGPU)</option>
+                <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Qwen 2.5 3B Instruct (4-bit WebGPU)</option>
+              </select>
+            </div>
+          )}
+
+          {(aiConfig.provider === 'ollama' || aiConfig.provider === 'lmstudio' || aiConfig.provider === 'llamacpp') && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">Loopback Endpoint</label>
+                <input
+                  type="text"
+                  value={aiConfig.endpoint}
+                  onChange={(e) => onUpdateAIConfig({ ...aiConfig, endpoint: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">Local Model Name</label>
+                <input
+                  type="text"
+                  value={aiConfig.model}
+                  onChange={(e) => onUpdateAIConfig({ ...aiConfig, model: e.target.value })}
+                  placeholder="gemma3:4b or gemma-4-12b-it-mlx-4bit"
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-mono"
+                />
+              </div>
+              <p className="md:col-span-2 text-[11px] text-[var(--ink-secondary)]">
+                Tip for GitHub Pages → Localhost: In Ollama set <code>OLLAMA_ORIGINS=&quot;*&quot;</code>; in LM Studio enable <strong>CORS</strong> in Local Server settings.
+              </p>
+            </div>
+          )}
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={async () => {
+                setAiStatus('Checking local runtime...');
+                const res = await testLocalLLMConnection(aiConfig);
+                setAiStatus(res.message);
+              }}
+              className="px-4 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-bold cursor-pointer"
+            >
+              Verify Local AI
+            </button>
+            {aiStatus && <span className="text-xs text-[var(--bronze-btn)]">{aiStatus}</span>}
+          </div>
+        </section>
+
+        {/* 3. APPEARANCE & PRIVACY */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <section className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
+            <h2 className="font-bold text-sm">Appearance (Color Scheme)</h2>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Follows your OS preference by default, or pin Light / Dark mode explicitly.
+            </p>
+            <div className="flex gap-2">
+              {(['system', 'light', 'dark'] as const).map((pref) => (
+                <button
+                  key={pref}
+                  type="button"
+                  onClick={() => onSetColorScheme(pref)}
+                  className={`px-4 py-2 rounded-lg text-xs font-bold capitalize cursor-pointer border ${
+                    colorScheme === pref
+                      ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+                      : 'bg-[var(--bg-paper)] border-[var(--border-warm)]'
+                  }`}
+                >
+                  {pref}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+            <h2 className="font-bold text-sm flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+              <ShieldCheck className="w-4 h-4" /> Strict Privacy &amp; Zero Cloud AI Guarantee
+            </h2>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              <code>PrivacyGuard</code> blocks OpenAI, Anthropic, Gemini API, and all hosted AI endpoints. All Bible text, STEPBible interlinear, Thompson Topics, and Personal Notes live locally in IndexedDB and work offline as an installable PWA.
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};

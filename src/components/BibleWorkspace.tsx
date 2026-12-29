@@ -1,0 +1,868 @@
+import React, { useEffect, useState } from 'react';
+import {
+  BookOpen,
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Copy,
+  FileText,
+  Languages,
+  Link2,
+  PlusCircle,
+  Sparkles,
+  StickyNote,
+  Upload,
+} from 'lucide-react';
+import { BOOK_BY_ID, BOOK_CHRONOLOGY, BOOKS, formatCanonicalRef } from '../data/books';
+import type {
+  BiblicalEvent,
+  BiblicalTopic,
+  CommentaryEntry,
+  InterlinearWord,
+  LibraryDocument,
+  PersonalNote,
+  ScriptureConnection,
+} from '../types/models';
+import {
+  getConnectionsForVerse,
+  loadBibleTranslation,
+  loadCommentariesForVerse,
+  loadStepBibleInterlinear,
+  loadTimelineEvents,
+} from '../engines/dataLoader';
+import { userDb, type HighlightRecord } from '../db/storage';
+
+interface Props {
+  activeBookId: string;
+  activeChapter: number;
+  selectedVerseId: string;
+  primaryTranslation: string;
+  parallelTranslation: string | null;
+  availableTranslations: string[];
+  fontSize: number;
+  useSerif: boolean;
+  inspectorTab: 'context' | 'commentary' | 'notes' | 'lexicon' | 'study';
+  topics: BiblicalTopic[];
+  onSetInspectorTab: (tab: 'context' | 'commentary' | 'notes' | 'lexicon' | 'study') => void;
+  onNavigateChapter: (bookId: string, chapter: number) => void;
+  onSelectVerse: (canonicalId: string) => void;
+  onNavigateVerse: (canonicalId: string) => void;
+  onSetPrimaryTranslation: (code: string) => void;
+  onSetParallelTranslation: (code: string | null) => void;
+  onChangeFontSize: (delta: number) => void;
+  onToggleSerif: () => void;
+  onOpenWordStudy: (strongs: string) => void;
+  onOpenNote: (noteId: string) => void;
+  onCreateNoteForVerse: (canonicalId: string, verseText: string) => void;
+  onSaveCommentaryToNote: (entry: CommentaryEntry, refLabel: string) => void;
+  onOpenTimelineEvent: (eventId: string) => void;
+  onPinVerseToTimeline: (canonicalId: string, verseText: string) => void;
+  onGenerateFullStudySynthesis: (canonicalId: string) => void;
+  onImportCustomBibleJson: (file: File) => void;
+}
+
+const HIGHLIGHT_COLORS: Record<string, string> = {
+  gold: 'rgba(229, 184, 75, 0.28)',
+  green: 'rgba(92, 184, 124, 0.25)',
+  blue: 'rgba(96, 165, 250, 0.24)',
+  purple: 'rgba(167, 139, 250, 0.25)',
+  rose: 'rgba(244, 114, 182, 0.24)',
+};
+
+export const BibleWorkspace: React.FC<Props> = ({
+  activeBookId,
+  activeChapter,
+  selectedVerseId,
+  primaryTranslation,
+  parallelTranslation,
+  availableTranslations,
+  fontSize,
+  useSerif,
+  inspectorTab,
+  topics,
+  onSetInspectorTab,
+  onNavigateChapter,
+  onSelectVerse,
+  onNavigateVerse,
+  onSetPrimaryTranslation,
+  onSetParallelTranslation,
+  onChangeFontSize,
+  onToggleSerif,
+  onOpenWordStudy,
+  onOpenNote,
+  onCreateNoteForVerse,
+  onSaveCommentaryToNote,
+  onOpenTimelineEvent,
+  onPinVerseToTimeline,
+  onGenerateFullStudySynthesis,
+  onImportCustomBibleJson,
+}) => {
+  const [verses, setVerses] = useState<string[]>([]);
+  const [parallelVerses, setParallelVerses] = useState<string[] | null>(null);
+  const [highlights, setHighlights] = useState<Record<string, HighlightRecord>>({});
+  const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
+  const [connections, setConnections] = useState<ScriptureConnection[]>([]);
+  const [commentaries, setCommentaries] = useState<CommentaryEntry[]>([]);
+  const [interlinear, setInterlinear] = useState<InterlinearWord[]>([]);
+  const [hoveredStrongs, setHoveredStrongs] = useState<string | null>(null);
+  const [verseNotes, setVerseNotes] = useState<PersonalNote[]>([]);
+  const [verseDocs, setVerseDocs] = useState<LibraryDocument[]>([]);
+  const [timelineMatches, setTimelineMatches] = useState<BiblicalEvent[]>([]);
+  const [testamentFilter, setTestamentFilter] = useState<'ALL' | 'OT' | 'NT'>('ALL');
+  const [copiedToast, setCopiedToast] = useState(false);
+
+  const book = BOOK_BY_ID[activeBookId] || BOOKS[0];
+  const eraCtx = BOOK_CHRONOLOGY[activeBookId];
+
+  // Load chapter text
+  useEffect(() => {
+    let cancelled = false;
+    loadBibleTranslation(primaryTranslation).then((data) => {
+      if (!cancelled) setVerses(data[activeBookId]?.[activeChapter - 1] || []);
+    });
+    if (parallelTranslation) {
+      loadBibleTranslation(parallelTranslation).then((data) => {
+        if (!cancelled) setParallelVerses(data[activeBookId]?.[activeChapter - 1] || []);
+      });
+    } else {
+      setParallelVerses(null);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBookId, activeChapter, primaryTranslation, parallelTranslation]);
+
+  // Load user highlights & bookmarks
+  const reloadUserMarks = async () => {
+    const [hlArr, bmArr] = await Promise.all([userDb.highlights.toArray(), userDb.bookmarks.toArray()]);
+    setHighlights(Object.fromEntries(hlArr.map((h) => [h.canonicalId, h])));
+    setBookmarks(new Set(bmArr.map((b) => b.canonicalId)));
+  };
+  useEffect(() => {
+    reloadUserMarks();
+  }, [activeBookId, activeChapter]);
+
+  // Load verse context (connections, commentaries, STEPBible interlinear, notes, docs, timeline)
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      getConnectionsForVerse(selectedVerseId),
+      loadCommentariesForVerse(selectedVerseId),
+      loadStepBibleInterlinear(selectedVerseId),
+      userDb.notes.where('linkedRefs').equals(selectedVerseId).toArray(),
+      userDb.libraryDocuments.where('linkedRefs').equals(selectedVerseId).toArray(),
+      loadTimelineEvents(),
+    ]).then(([conns, comms, inter, notes, docs, allEvents]) => {
+      if (cancelled) return;
+      setConnections(conns);
+      setCommentaries(comms);
+      setInterlinear(inter);
+      setVerseNotes(notes);
+      setVerseDocs(docs);
+      const bk = selectedVerseId.split('.')[0];
+      const chPref = selectedVerseId.split('.').slice(0, 2).join('.') + '.';
+      const scored = allEvents
+        .map((ev) => {
+          let score = 0;
+          if (ev.keyVerses.includes(selectedVerseId)) score = 100;
+          else if (ev.keyVerses.some((k) => k.startsWith(chPref))) score = 80;
+          else if (ev.keyVerses.some((k) => k.startsWith(`${bk}.`))) score = 60;
+          else if (eraCtx && ev.category.toLowerCase() === eraCtx.category.toLowerCase()) {
+            score = Math.max(10, 45 - Math.abs(ev.yearNumeric - eraCtx.anchorYear) / 40);
+          }
+          return { score, ev };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3)
+        .map((x) => x.ev);
+      setTimelineMatches(scored);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedVerseId, eraCtx]);
+
+  const selectedVerseNum = Number(selectedVerseId.split('.')[2]) || 1;
+  const selectedVerseText = verses[selectedVerseNum - 1] || '';
+  const linkedTopics = topics.filter((t) => t.keyVerses.includes(selectedVerseId));
+
+  // Deduplicated lexicon entries for right-hand Lexicon panel
+  const uniqueLexicon = React.useMemo(() => {
+    const out: InterlinearWord[] = [];
+    const seen = new Set<string>();
+    for (const tok of interlinear) {
+      if (tok.strongsNumber && tok.lexicon && !seen.has(tok.strongsNumber)) {
+        seen.add(tok.strongsNumber);
+        out.push(tok);
+      }
+    }
+    return out;
+  }, [interlinear]);
+
+  const toggleHighlight = async (color: string) => {
+    if (highlights[selectedVerseId]?.color === color) {
+      await userDb.highlights.delete(selectedVerseId);
+    } else {
+      await userDb.highlights.put({ canonicalId: selectedVerseId, color, updatedAt: new Date().toISOString() });
+    }
+    reloadUserMarks();
+  };
+
+  const toggleBookmark = async () => {
+    if (bookmarks.has(selectedVerseId)) {
+      await userDb.bookmarks.delete(selectedVerseId);
+    } else {
+      await userDb.bookmarks.put({
+        canonicalId: selectedVerseId,
+        label: formatCanonicalRef(selectedVerseId),
+        createdAt: new Date().toISOString(),
+      });
+    }
+    reloadUserMarks();
+  };
+
+  const copySelectedVerse = () => {
+    navigator.clipboard.writeText(`${formatCanonicalRef(selectedVerseId)} (${primaryTranslation}) — "${selectedVerseText}"`);
+    setCopiedToast(true);
+    setTimeout(() => setCopiedToast(false), 1800);
+  };
+
+  const stepChapter = (delta: number) => {
+    const idx = BOOKS.findIndex((b) => b.id === activeBookId);
+    if (delta > 0) {
+      if (activeChapter < book.chapters) onNavigateChapter(activeBookId, activeChapter + 1);
+      else if (idx + 1 < BOOKS.length) onNavigateChapter(BOOKS[idx + 1].id, 1);
+    } else {
+      if (activeChapter > 1) onNavigateChapter(activeBookId, activeChapter - 1);
+      else if (idx > 0) onNavigateChapter(BOOKS[idx - 1].id, BOOKS[idx - 1].chapters);
+    }
+  };
+
+  const filteredBooks = BOOKS.filter((b) => testamentFilter === 'ALL' || b.testament === testamentFilter);
+
+  return (
+    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
+      {/* Top Toolbar */}
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)]">
+        {/* Testament Filter */}
+        <div className="flex items-center rounded-lg overflow-hidden border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold">
+          {(['ALL', 'OT', 'NT'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTestamentFilter(t)}
+              className={`px-2.5 py-1.5 cursor-pointer ${
+                testamentFilter === t ? 'bg-[var(--bronze-btn)] text-white' : 'text-[var(--ink-secondary)]'
+              }`}
+            >
+              {t === 'ALL' ? 'All (66)' : t}
+            </button>
+          ))}
+        </div>
+
+        {/* Book & Chapter Selectors */}
+        <select
+          aria-label="Select Bible Book"
+          value={activeBookId}
+          onChange={(e) => onNavigateChapter(e.target.value, 1)}
+          className="px-2.5 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm font-semibold text-[var(--ink-primary)]"
+        >
+          {filteredBooks.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Select Chapter"
+          value={activeChapter}
+          onChange={(e) => onNavigateChapter(activeBookId, Number(e.target.value))}
+          className="px-2.5 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm font-semibold text-[var(--ink-primary)]"
+        >
+          {Array.from({ length: book.chapters }, (_, i) => i + 1).map((c) => (
+            <option key={c} value={c}>
+              Ch. {c}
+            </option>
+          ))}
+        </select>
+
+        {/* Highlights */}
+        <div className="flex items-center gap-1.5 px-2">
+          {Object.keys(HIGHLIGHT_COLORS).map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => toggleHighlight(c)}
+              title={`Highlight ${c}`}
+              className={`w-4 h-4 rounded-full cursor-pointer border ${
+                highlights[selectedVerseId]?.color === c ? 'ring-2 ring-[var(--bronze-btn)] scale-110' : 'border-black/15'
+              }`}
+              style={{ background: HIGHLIGHT_COLORS[c].replace('0.28', '0.85').replace('0.25', '0.85').replace('0.24', '0.85') }}
+            />
+          ))}
+        </div>
+
+        <div className="flex-1" />
+
+        {/* Translation & Parallel */}
+        <select
+          aria-label="Primary Translation"
+          value={primaryTranslation}
+          onChange={(e) => onSetPrimaryTranslation(e.target.value)}
+          className="px-2.5 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-bold text-[var(--ink-primary)]"
+        >
+          {availableTranslations.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Parallel Translation"
+          value={parallelTranslation || ''}
+          onChange={(e) => onSetParallelTranslation(e.target.value || null)}
+          className="px-2.5 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold text-[var(--ink-secondary)]"
+        >
+          <option value="">Single</option>
+          {availableTranslations
+            .filter((t) => t !== primaryTranslation)
+            .map((t) => (
+              <option key={t} value={t}>
+                Parallel: {t}
+              </option>
+            ))}
+        </select>
+
+        <label className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer hover:border-[var(--bronze-btn)]">
+          <Upload className="w-3.5 h-3.5" />
+          Import JSON
+          <input
+            type="file"
+            accept=".json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onImportCustomBibleJson(f);
+              e.target.value = '';
+            }}
+          />
+        </label>
+
+        {/* Typography */}
+        <div className="flex items-center rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs">
+          <button type="button" onClick={() => onChangeFontSize(-1)} className="px-2 py-1.5 cursor-pointer">
+            A-
+          </button>
+          <button type="button" onClick={onToggleSerif} className="px-2 py-1.5 border-x border-[var(--border-warm)] cursor-pointer font-serif-editorial">
+            {useSerif ? 'Serif' : 'Sans'}
+          </button>
+          <button type="button" onClick={() => onChangeFontSize(1)} className="px-2 py-1.5 cursor-pointer font-bold">
+            A+
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={copySelectedVerse}
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
+        >
+          <Copy className="w-3.5 h-3.5" />
+          {copiedToast ? 'Copied!' : 'Copy'}
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleBookmark}
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+            bookmarks.has(selectedVerseId)
+              ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+              : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+          }`}
+        >
+          <Bookmark className="w-3.5 h-3.5" />
+          Bookmark
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onCreateNoteForVerse(selectedVerseId, selectedVerseText)}
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-semibold cursor-pointer"
+        >
+          <StickyNote className="w-3.5 h-3.5" />
+          Add Note
+        </button>
+      </div>
+
+      {/* Main Split: Scripture Reader + Contextual Inspector */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* Center Scripture Column */}
+        <div className="flex-1 overflow-y-auto px-6 md:px-10 py-6">
+          <div className="max-w-4xl mx-auto">
+            <div className="flex items-end justify-between pb-4 mb-5 border-b border-[var(--border-warm)]">
+              <div>
+                <h1 className="font-serif-editorial text-3xl font-bold text-[var(--ink-primary)]">
+                  {book.name} {activeChapter}
+                </h1>
+                <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                  {book.testament === 'OT' ? 'Old Testament' : 'New Testament'} · {book.category} · {primaryTranslation}
+                  {parallelTranslation ? ` / ${parallelTranslation}` : ''}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => stepChapter(-1)}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" /> Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepChapter(1)}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
+                >
+                  Next <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {verses.map((text, idx) => {
+                const vNum = idx + 1;
+                const cid = `${activeBookId}.${activeChapter}.${vNum}`;
+                const isSelected = cid === selectedVerseId;
+                const hl = highlights[cid];
+                const isBm = bookmarks.has(cid);
+                const parText = parallelVerses?.[idx];
+
+                return (
+                  <div
+                    key={cid}
+                    onClick={() => onSelectVerse(cid)}
+                    className={`rounded-xl px-3.5 py-2.5 transition-colors cursor-pointer border ${
+                      isSelected
+                        ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
+                        : 'border-transparent hover:bg-[var(--bg-toolbar)]/50'
+                    }`}
+                    style={!isSelected && hl ? { backgroundColor: HIGHLIGHT_COLORS[hl.color] } : undefined}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`mt-1 w-6 h-5.5 rounded text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                          isSelected
+                            ? 'bg-[var(--gold-accent)] text-white'
+                            : isBm
+                              ? 'bg-[var(--bronze-btn)]/20 text-[var(--bronze-btn)]'
+                              : 'bg-[var(--bg-toolbar)] text-[var(--ink-secondary)]'
+                        }`}
+                      >
+                        {vNum}
+                      </span>
+
+                      <div className={`flex-1 grid ${parText ? 'grid-cols-1 md:grid-cols-2 gap-4' : 'grid-cols-1'}`}>
+                        <div>
+                          <p
+                            className={`${useSerif ? 'font-serif-editorial' : ''} leading-[1.7] text-[var(--ink-primary)]`}
+                            style={{ fontSize }}
+                          >
+                            {text}
+                          </p>
+
+                          {/* STEPBible-Grade Word-by-Word Interlinear Ribbon when Lexicon Tab is Active */}
+                          {isSelected && inspectorTab === 'lexicon' && interlinear.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mt-3 pt-2.5 border-t border-[var(--border-selected)]/40">
+                              {interlinear.map((tok) => {
+                                const isHov = Boolean(tok.strongsNumber && hoveredStrongs === tok.strongsNumber);
+                                return (
+                                  <button
+                                    key={tok.id}
+                                    type="button"
+                                    onMouseEnter={() => tok.strongsNumber && setHoveredStrongs(tok.strongsNumber)}
+                                    onMouseLeave={() => setHoveredStrongs(null)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (tok.strongsNumber) onOpenWordStudy(tok.strongsNumber);
+                                    }}
+                                    title={`${tok.originalWord} (${tok.transliteration}) · ${tok.strongsNumber} · ${tok.morphology} — Click for Word Study`}
+                                    className={`flex flex-col items-center px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer ${
+                                      isHov
+                                        ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)] shadow-sm'
+                                        : 'bg-[var(--bg-card)] border-[var(--border-selected)]/60 hover:border-[var(--bronze-btn)]'
+                                    }`}
+                                  >
+                                    <span className="text-sm font-bold leading-tight">{tok.originalWord}</span>
+                                    {tok.englishGloss && (
+                                      <span
+                                        className={`text-[11px] font-medium ${
+                                          isHov ? 'text-white/95' : 'text-[var(--bronze-btn)]'
+                                        }`}
+                                      >
+                                        {tok.englishGloss}
+                                      </span>
+                                    )}
+                                    <span
+                                      className={`text-[9px] font-mono ${
+                                        isHov ? 'text-white/85' : 'text-[var(--ink-secondary)]'
+                                      }`}
+                                    >
+                                      {tok.strongsNumber}
+                                      {tok.morphology ? ` · ${tok.morphology}` : ''}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {parText && (
+                          <div className="border-l border-[var(--border-warm)] pl-4">
+                            <span className="text-[10px] font-bold uppercase text-[var(--ink-secondary)]">
+                              {parallelTranslation}
+                            </span>
+                            <p
+                              className={`${useSerif ? 'font-serif-editorial' : ''} leading-[1.7] text-[var(--ink-primary)]`}
+                              style={{ fontSize }}
+                            >
+                              {parText}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Contextual Inspector */}
+        <aside className="w-[370px] xl:w-[410px] shrink-0 border-l border-[var(--border-warm)] bg-[var(--bg-inspector)] flex flex-col">
+          {/* Inspector Tabs */}
+          <div className="grid grid-cols-5 gap-1 p-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)]">
+            {(
+              [
+                ['context', 'Context', BookOpen],
+                ['commentary', 'Comment.', FileText],
+                ['notes', 'Notes', StickyNote],
+                ['lexicon', 'Lexicon', Languages],
+                ['study', 'Study', Sparkles],
+              ] as const
+            ).map(([id, label, Icon]) => {
+              const active = inspectorTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onSetInspectorTab(id)}
+                  className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                    active ? 'bg-[var(--bronze-btn)] text-white' : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-card)]'
+                  }`}
+                >
+                  <Icon className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="px-4 py-3 border-b border-[var(--border-warm)]">
+            <h2 className="font-serif-editorial text-xl font-bold text-[var(--ink-primary)]">
+              {formatCanonicalRef(selectedVerseId)}
+            </h2>
+            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+              ● 100% Local &amp; Deterministic · STEPBible + TSK + Strong&apos;s
+            </p>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {/* CONTEXT TAB */}
+            {inspectorTab === 'context' && (
+              <>
+                {/* Historical Timeline & Era Card */}
+                {eraCtx && (
+                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
+                        <Clock className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Timeline &amp; Historical Era
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onPinVerseToTimeline(selectedVerseId, selectedVerseText)}
+                        className="flex items-center gap-1 text-[11px] font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+                      >
+                        <PlusCircle className="w-3 h-3" /> Pin
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bronze-btn)] text-white">
+                        {eraCtx.era}
+                      </span>
+                      <span className="text-[11px] font-mono font-semibold text-[var(--bronze-btn)]">
+                        {eraCtx.dateRange}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{eraCtx.historicalSetting}</p>
+                    {timelineMatches.length > 0 && (
+                      <div className="pt-2 border-t border-[var(--border-warm)] space-y-1.5">
+                        {timelineMatches.map((ev) => (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() => onOpenTimelineEvent(ev.id)}
+                            className="w-full text-left p-1.5 rounded-lg hover:bg-[var(--bg-insight)] cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-primary)]">
+                              <span className="truncate">{ev.title}</span>
+                              <span className="font-mono text-[10px] text-[var(--bronze-btn)] shrink-0 ml-2">
+                                {ev.yearNumeric < 0 ? `${Math.abs(ev.yearNumeric)} BC` : `AD ${ev.yearNumeric}`}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2">{ev.description}</p>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Commentary Preview */}
+                {commentaries.length > 0 && (
+                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[var(--ink-primary)]">
+                        Bible Commentary ({commentaries.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onSetInspectorTab('commentary')}
+                        className="text-[11px] font-bold text-[var(--bronze-btn)] cursor-pointer"
+                      >
+                        Read Full →
+                      </button>
+                    </div>
+                    <div className="text-[11px] font-bold text-[var(--bronze-btn)]">{commentaries[0].source}</div>
+                    <p className="font-serif-editorial text-xs text-[var(--ink-primary)] line-clamp-5 leading-relaxed">
+                      {commentaries[0].text}
+                    </p>
+                  </div>
+                )}
+
+                {/* Cross References */}
+                <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
+                      <Link2 className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Cross References
+                    </span>
+                    <span className="text-[11px] font-bold text-[var(--ink-secondary)]">{connections.length}</span>
+                  </div>
+                  {connections.length === 0 ? (
+                    <p className="text-xs text-[var(--ink-secondary)]">No direct cross-references recorded for this verse.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {connections.slice(0, 8).map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => onNavigateVerse(c.otherRef)}
+                          className="w-full text-left p-2 rounded-lg bg-[var(--bg-paper)] hover:bg-[var(--bg-insight)] border border-[var(--border-warm)]/60 cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-sky-800 dark:text-sky-300">▸ {c.otherLabel}</span>
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-insight)] text-[var(--bronze-btn)]">
+                              {c.relationshipType.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-2 mt-0.5">{c.explanation}</p>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Linked Notes & Library Docs */}
+                {(verseNotes.length > 0 || verseDocs.length > 0) && (
+                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                    <div className="text-xs font-bold text-[var(--ink-primary)]">
+                      Personal Notes ({verseNotes.length}) &amp; Docs ({verseDocs.length})
+                    </div>
+                    {verseNotes.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => onOpenNote(n.id)}
+                        className="w-full text-left p-2 rounded-lg bg-[var(--bg-insight)] text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
+                      >
+                        {n.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* COMMENTARY TAB */}
+            {inspectorTab === 'commentary' && (
+              <div className="space-y-3">
+                {commentaries.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    No classic commentary entry found for {formatCanonicalRef(selectedVerseId)}.
+                  </p>
+                ) : (
+                  commentaries.map((entry, idx) => (
+                    <div key={idx} className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-[var(--bronze-btn)]">{entry.source}</span>
+                        <button
+                          type="button"
+                          onClick={() => onSaveCommentaryToNote(entry, formatCanonicalRef(selectedVerseId))}
+                          className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--bg-insight)] text-[var(--bronze-btn)] cursor-pointer"
+                        >
+                          Save to Note
+                        </button>
+                      </div>
+                      <p className="font-serif-editorial text-xs leading-relaxed text-[var(--ink-primary)] whitespace-pre-line">
+                        {entry.text}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* NOTES TAB */}
+            {inspectorTab === 'notes' && (
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => onCreateNoteForVerse(selectedVerseId, selectedVerseText)}
+                  className="w-full py-2.5 rounded-xl bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                >
+                  + New Note Linked to {formatCanonicalRef(selectedVerseId)}
+                </button>
+                {verseNotes.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    No notes linked to this verse yet. Any note mentioning {formatCanonicalRef(selectedVerseId)} will automatically appear here.
+                  </p>
+                ) : (
+                  verseNotes.map((n) => (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => onOpenNote(n.id)}
+                      className="w-full text-left p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1 cursor-pointer"
+                    >
+                      <div className="text-xs font-bold text-[var(--ink-primary)]">{n.title}</div>
+                      <p className="text-[11px] text-[var(--ink-secondary)] line-clamp-3">{n.content}</p>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* LEXICON TAB (STEPBible TAGNT / TAHOT) */}
+            {inspectorTab === 'lexicon' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-[var(--ink-primary)]">
+                    STEPBible Interlinear ({uniqueLexicon.length} words)
+                  </span>
+                  <span className="text-[10px] text-[var(--ink-secondary)]">CC BY 4.0 · Hover to sync</span>
+                </div>
+                {uniqueLexicon.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-secondary)]">Loading STEPBible interlinear for this verse...</p>
+                ) : (
+                  uniqueLexicon.map((tok) => {
+                    const w = tok.lexicon!;
+                    const isHov = hoveredStrongs === w.strongsNumber;
+                    return (
+                      <div
+                        key={tok.id}
+                        onMouseEnter={() => setHoveredStrongs(w.strongsNumber)}
+                        onMouseLeave={() => setHoveredStrongs(null)}
+                        className={`p-3 rounded-xl border transition-all space-y-1.5 ${
+                          isHov
+                            ? 'bg-[var(--bg-selected)] border-[var(--bronze-btn)] shadow-sm'
+                            : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                        }`}
+                      >
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-lg font-bold text-[var(--ink-primary)]">{w.originalScript}</span>
+                          <div className="flex items-center gap-1.5">
+                            {tok.morphology && (
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-insight)] text-[var(--ink-secondary)]">
+                                {tok.morphology}
+                              </span>
+                            )}
+                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--bronze-btn)] text-white">
+                              {w.strongsNumber}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-[11px] text-[var(--bronze-btn)] font-semibold">
+                          {w.transliteration} · {w.language} {tok.englishGloss ? `· "${tok.englishGloss}"` : ''}
+                        </div>
+                        <p className="text-xs font-semibold text-[var(--ink-primary)]">{w.shortDefinition}</p>
+                        {w.fullDefinition && w.fullDefinition !== w.shortDefinition && (
+                          <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">{w.fullDefinition}</p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenWordStudy(w.strongsNumber)}
+                          className="text-[11px] font-bold text-[var(--bronze-btn)] hover:underline cursor-pointer pt-1"
+                        >
+                          Word Study &amp; Exact Occurrences →
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* STUDY TAB (Full Study Synthesis) */}
+            {inspectorTab === 'study' && (
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => onGenerateFullStudySynthesis(selectedVerseId)}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[var(--bronze-btn)] hover:bg-[var(--bronze-btn-hover)] text-white text-sm font-bold cursor-pointer shadow-sm"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Generate Full Study Synthesis
+                </button>
+
+                <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                  <div className="text-xs font-bold text-[var(--ink-primary)]">Sources Ready to Synthesize</div>
+                  <p className="text-[11px] text-[var(--ink-secondary)]">
+                    Queued in background so you can keep reading while Scriptura builds a structured study for{' '}
+                    {formatCanonicalRef(selectedVerseId)}:
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px] font-bold text-[var(--bronze-btn)]">
+                    <div>• {connections.length} Scriptures</div>
+                    <div>• {linkedTopics.length} Topics</div>
+                    <div>• {commentaries.length} Commentaries</div>
+                    <div>• {verseNotes.length} Personal Notes</div>
+                    <div>• {uniqueLexicon.length} Lexicon Words</div>
+                    <div>• {timelineMatches.length} Timeline Events</div>
+                  </div>
+                </div>
+
+                {selectedVerseText && (
+                  <div className="p-3 rounded-xl bg-[var(--bg-insight)] border border-[var(--border-warm)] text-center italic font-serif-editorial text-xs text-[var(--ink-secondary)]">
+                    &ldquo;{selectedVerseText}&rdquo; — {formatCanonicalRef(selectedVerseId)}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};

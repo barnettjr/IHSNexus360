@@ -1,0 +1,1423 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Eye,
+  FilePlus,
+  FileText,
+  FolderOpen,
+  Languages,
+  Loader2,
+  Pencil,
+  Search,
+  Sparkles,
+  Sun,
+  Trash2,
+  Upload,
+  XCircle,
+} from 'lucide-react';
+import { BOOK_BY_ID, compareCanonicalIds, extractScriptureReferences, formatCanonicalRef } from '../data/books';
+import type {
+  AppJob,
+  BiblicalTopic,
+  DailyDevotional,
+  LexiconWord,
+  LibraryDocument,
+  LocalAIConfig,
+  LocalAIResponse,
+  PersonalNote,
+} from '../types/models';
+import {
+  getVerseTextSync,
+  loadDevotionals,
+  loadStrongsLexicon,
+  loadStrongsOccurrences,
+} from '../engines/dataLoader';
+import { runUnifiedLocalSearch, type UnifiedSearchHit } from '../engines/searchAndOcrEngine';
+import { userDb } from '../db/storage';
+import { RichEditorialPreview } from './RichEditorialPreview';
+
+// ============================================================================
+// 1. DEVOTIONALS VIEW (Spurgeon's Morning & Evening — All 366 Days)
+// ============================================================================
+export const DevotionalsView: React.FC<{
+  onNavigateVerse: (cid: string) => void;
+  onJournalDevotional: (dev: DailyDevotional, timeOfDay: 'morning' | 'evening') => void;
+  onAskLocalAI: (prompt: string) => void;
+}> = ({ onNavigateVerse, onJournalDevotional, onAskLocalAI }) => {
+  const now = new Date();
+  const [allDevs, setAllDevs] = useState<Record<string, DailyDevotional>>({});
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [day, setDay] = useState(now.getDate());
+  const [timeTab, setTimeTab] = useState<'both' | 'morning' | 'evening'>('both');
+  const [search, setSearch] = useState('');
+  const [completed, setCompleted] = useState<Set<string>>(new Set());
+
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+  useEffect(() => {
+    loadDevotionals().then(setAllDevs);
+    userDb.devotionalProgress.toArray().then((rows) => setCompleted(new Set(rows.map((r) => r.key))));
+  }, []);
+
+  const currentKey = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const activeDev = allDevs[currentKey];
+
+  const toggleCompleted = async () => {
+    if (completed.has(currentKey)) {
+      await userDb.devotionalProgress.delete(currentKey);
+      const next = new Set(completed);
+      next.delete(currentKey);
+      setCompleted(next);
+    } else {
+      await userDb.devotionalProgress.put({ key: currentKey, completedAt: new Date().toISOString() });
+      setCompleted(new Set([...completed, currentKey]));
+    }
+  };
+
+  const searchHits = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return Object.values(allDevs)
+      .filter(
+        (d) =>
+          d.dateLabel.toLowerCase().includes(q) ||
+          d.morning.quote.toLowerCase().includes(q) ||
+          d.morning.body.toLowerCase().includes(q) ||
+          d.evening.quote.toLowerCase().includes(q) ||
+          d.evening.body.toLowerCase().includes(q)
+      )
+      .slice(0, 40);
+  }, [allDevs, search]);
+
+  const renderCard = (label: 'Morning' | 'Evening', reading: DailyDevotional['morning']) => {
+    const refs = extractScriptureReferences(`${reading.reference} ${reading.quote} ${reading.body}`).slice(0, 6);
+    return (
+      <div className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 shadow-xs">
+        <div className="flex items-center justify-between">
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-[var(--bg-insight)] text-[var(--bronze-btn)]">
+            {label} Reading · C. H. Spurgeon
+          </span>
+          <div className="flex items-center gap-2">
+            {activeDev && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onJournalDevotional(activeDev, label === 'Morning' ? 'morning' : 'evening')}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+                >
+                  Journal Reflection
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskLocalAI(
+                      `Reflect biblically on Spurgeon's ${activeDev.dateLabel} ${label} devotional (${reading.reference}): "${reading.quote}". Connect it to related Scripture.`
+                    )
+                  }
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white cursor-pointer"
+                >
+                  Reflect with Local AI
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {reading.quote && (
+          <blockquote className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-4 py-3 rounded-r-xl font-serif-editorial italic text-base text-[var(--ink-primary)]">
+            &ldquo;{reading.quote}&rdquo;
+            {reading.reference && (
+              <div className="not-italic text-xs font-bold text-[var(--bronze-btn)] mt-1">— {reading.reference}</div>
+            )}
+          </blockquote>
+        )}
+
+        {refs.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {refs.map((cid) => (
+              <button
+                key={cid}
+                type="button"
+                onClick={() => onNavigateVerse(cid)}
+                className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+              >
+                {formatCanonicalRef(cid)} →
+              </button>
+            ))}
+          </div>
+        )}
+
+        <RichEditorialPreview content={reading.body} fontSize={15.5} onNavigateVerse={onNavigateVerse} />
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      {/* Left Calendar & Search */}
+      <aside className="w-[300px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3 overflow-y-auto">
+        <div>
+          <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
+            <Sun className="w-4 h-4 text-[var(--bronze-btn)]" /> Morning &amp; Evening
+          </h2>
+          <p className="text-[11px] text-[var(--ink-secondary)]">
+            Charles H. Spurgeon · {completed.size} / 366 days read
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Month"
+            value={month}
+            onChange={(e) => {
+              const m = Number(e.target.value);
+              setMonth(m);
+              setDay((d) => Math.min(d, DAYS_IN_MONTH[m - 1]));
+            }}
+            className="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold"
+          >
+            {MONTHS.map((m, i) => (
+              <option key={m} value={i + 1}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => {
+              setMonth(now.getMonth() + 1);
+              setDay(now.getDate());
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-semibold cursor-pointer"
+          >
+            Today
+          </button>
+        </div>
+
+        {/* 7-Column Calendar Grid */}
+        <div className="grid grid-cols-7 gap-1">
+          {Array.from({ length: DAYS_IN_MONTH[month - 1] }, (_, i) => i + 1).map((d) => {
+            const k = `${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const isSel = d === day;
+            const isDone = completed.has(k);
+            return (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDay(d)}
+                className={`h-8 rounded-lg text-xs font-semibold flex flex-col items-center justify-center cursor-pointer border ${
+                  isSel
+                    ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+                    : isDone
+                      ? 'bg-emerald-500/15 border-emerald-600/40 text-[var(--ink-primary)]'
+                      : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                }`}
+              >
+                {d}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search all 366 devotionals..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+          />
+        </div>
+
+        {search.trim() && (
+          <div className="space-y-1.5">
+            {searchHits.map((d) => (
+              <button
+                key={d.key}
+                type="button"
+                onClick={() => {
+                  setMonth(d.month);
+                  setDay(d.day);
+                }}
+                className="w-full text-left p-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] text-xs cursor-pointer hover:border-[var(--bronze-btn)]"
+              >
+                <div className="font-bold text-[var(--bronze-btn)]">{d.dateLabel}</div>
+                <div className="text-[11px] text-[var(--ink-secondary)] line-clamp-2">{d.morning.quote || d.evening.quote}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </aside>
+
+      {/* Right Reading Area */}
+      <div className="flex-1 overflow-y-auto p-6 md:p-8">
+        <div className="max-w-4xl mx-auto space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
+            <div>
+              <h1 className="font-serif-editorial text-3xl font-bold">{activeDev?.dateLabel || `${MONTHS[month - 1]} ${day}`}</h1>
+              <p className="text-xs text-[var(--ink-secondary)]">Spurgeon&apos;s Morning and Evening · 100% Offline</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold overflow-hidden">
+                {(['both', 'morning', 'evening'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTimeTab(t)}
+                    className={`px-3 py-1.5 capitalize cursor-pointer ${
+                      timeTab === t ? 'bg-[var(--bronze-btn)] text-white' : 'text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={toggleCompleted}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
+                  completed.has(currentKey)
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {completed.has(currentKey) ? 'Read' : 'Mark Read'}
+              </button>
+            </div>
+          </div>
+
+          {activeDev ? (
+            <div className="space-y-6">
+              {(timeTab === 'both' || timeTab === 'morning') && renderCard('Morning', activeDev.morning)}
+              {(timeTab === 'both' || timeTab === 'evening') && renderCard('Evening', activeDev.evening)}
+            </div>
+          ) : (
+            <p className="text-sm text-[var(--ink-secondary)]">Loading devotional...</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 2. DISCOVER & UNIFIED SEARCH
+// ============================================================================
+export const DiscoverSearchView: React.FC<{
+  primaryTranslation: string;
+  onNavigateVerse: (cid: string) => void;
+  onOpenTopic: (id: string) => void;
+  onOpenPerson: (id: string) => void;
+  onOpenPlace: (id: string) => void;
+  onOpenWordStudy: (strongs: string) => void;
+  onOpenNote: (id: string) => void;
+  onOpenLibraryDoc: (id: string) => void;
+}> = ({
+  primaryTranslation,
+  onNavigateVerse,
+  onOpenTopic,
+  onOpenPerson,
+  onOpenPlace,
+  onOpenWordStudy,
+  onOpenNote,
+  onOpenLibraryDoc,
+}) => {
+  const [query, setQuery] = useState("God's faithfulness");
+  const [hits, setHits] = useState<UnifiedSearchHit[]>([]);
+  const [filter, setFilter] = useState<string>('all');
+  const [loading, setLoading] = useState(false);
+
+  const runSearch = async (q: string) => {
+    setLoading(true);
+    const res = await runUnifiedLocalSearch(q, primaryTranslation);
+    setHits(res);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    runSearch(query);
+  }, []);
+
+  const visible = filter === 'all' ? hits : hits.filter((h) => h.type === filter);
+
+  return (
+    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
+      <div className="p-5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] space-y-3">
+        <h1 className="font-serif-editorial text-2xl font-bold">Discover &amp; Unified Local Search</h1>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            runSearch(query);
+          }}
+          className="flex gap-2"
+        >
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3 top-3 text-[var(--ink-secondary)]" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search concepts ('God's faithfulness'), references ('John 3:16'), Strong's ('G2962'), people, places, notes..."
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            className="px-5 py-2.5 rounded-xl bg-[var(--bronze-btn)] text-white text-sm font-bold cursor-pointer"
+          >
+            {loading ? 'Searching...' : 'Search'}
+          </button>
+        </form>
+        <div className="flex flex-wrap gap-1.5">
+          {['all', 'verse', 'topic', 'person', 'place', 'word', 'note', 'library'].map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFilter(f)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold capitalize cursor-pointer border ${
+                filter === f
+                  ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+                  : 'bg-[var(--bg-card)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
+              }`}
+            >
+              {f} ({f === 'all' ? hits.length : hits.filter((h) => h.type === f).length})
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-6">
+        <div className="max-w-4xl mx-auto space-y-2.5">
+          {visible.map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              onClick={() => {
+                if (h.type === 'verse') onNavigateVerse(h.targetId);
+                else if (h.type === 'topic') onOpenTopic(h.targetId);
+                else if (h.type === 'person') onOpenPerson(h.targetId);
+                else if (h.type === 'place') onOpenPlace(h.targetId);
+                else if (h.type === 'word') onOpenWordStudy(h.targetId);
+                else if (h.type === 'note') onOpenNote(h.targetId);
+                else if (h.type === 'library') onOpenLibraryDoc(h.targetId);
+              }}
+              className="w-full text-left p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-sm text-[var(--ink-primary)]">{h.title}</span>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)]">
+                  {h.subtitle}
+                </span>
+              </div>
+              <p className="font-serif-editorial text-xs text-[var(--ink-secondary)] line-clamp-2">{h.snippet}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 3. STUDY ASSISTANT (Local WebGPU / Ollama / LM Studio / Deterministic)
+// ============================================================================
+export const StudyAssistantView: React.FC<{
+  responses: LocalAIResponse[];
+  aiConfig: LocalAIConfig;
+  selectedVerseId: string;
+  isRunningStudy: boolean;
+  onAsk: (question: string, entireAppScope: boolean) => void;
+  onNavigateVerse: (cid: string) => void;
+  onSaveResponseToNote: (res: LocalAIResponse) => void;
+  onOpenSettings: () => void;
+}> = ({
+  responses,
+  aiConfig,
+  selectedVerseId,
+  isRunningStudy,
+  onAsk,
+  onNavigateVerse,
+  onSaveResponseToNote,
+  onOpenSettings,
+}) => {
+  const [prompt, setPrompt] = useState('');
+  const [entireAppScope, setEntireAppScope] = useState(true);
+
+  const submit = (q: string) => {
+    const clean = q.trim();
+    if (!clean) return;
+    setPrompt('');
+    onAsk(clean, entireAppScope);
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
+      <div className="p-5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-serif-editorial text-2xl font-bold">Local Study Assistant</h1>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Open across all 66 Bible books, STEPBible Lexicon, Thompson Topics, Commentaries, Notes &amp; Research Library · Zero Cloud AI
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setEntireAppScope(true)}
+                className={`px-3 py-1.5 cursor-pointer ${entireAppScope ? 'bg-[var(--bronze-btn)] text-white' : ''}`}
+              >
+                Entire App
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntireAppScope(false)}
+                className={`px-3 py-1.5 cursor-pointer ${!entireAppScope ? 'bg-[var(--bronze-btn)] text-white' : ''}`}
+              >
+                {formatCanonicalRef(selectedVerseId)}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="px-3 py-1.5 rounded-lg bg-emerald-600/15 text-emerald-800 dark:text-emerald-300 text-xs font-bold cursor-pointer border border-emerald-600/30"
+            >
+              {aiConfig.enabled ? `Local AI: ${aiConfig.provider.toUpperCase()}` : 'Deterministic Local Mode'}
+            </button>
+          </div>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(prompt);
+          }}
+          className="flex gap-2"
+        >
+          <input
+            type="text"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Ask a biblical question, compare original Hebrew/Greek words, or synthesize a passage..."
+            className="flex-1 px-4 py-2.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
+          />
+          <button
+            type="submit"
+            disabled={!prompt.trim()}
+            className="px-5 py-2.5 rounded-xl bg-[var(--bronze-btn)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+          >
+            {isRunningStudy ? 'Queue Study' : 'Research'}
+          </button>
+        </form>
+
+        <div className="flex flex-wrap gap-2">
+          {[
+            "Summarize key biblical passages about God's steadfast faithfulness",
+            'Explain Romans 10:13 with original Greek lexicon & OT background',
+            'Trace Messianic prophecies fulfilled in the Gospels',
+            'Compare grace (charis) and mercy (chesed) across covenants',
+          ].map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => submit(q)}
+              className="text-xs px-3 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-6">
+        <div className="max-w-4xl mx-auto space-y-6">
+          {responses.length === 0 ? (
+            <div className="text-center py-20 space-y-2">
+              <Sparkles className="w-10 h-10 mx-auto text-[var(--gold-accent)]" />
+              <h2 className="font-serif-editorial text-xl font-bold">Your Private Biblical Research Companion</h2>
+              <p className="text-sm text-[var(--ink-secondary)] max-w-lg mx-auto">
+                Ask any question above or click <strong>Generate Full Study Synthesis</strong> on any verse in the Bible Reader. Jobs queue cleanly in the background so you can keep reading.
+              </p>
+            </div>
+          ) : (
+            responses.map((res) => (
+              <div key={res.id} className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--border-warm)]">
+                  <div>
+                    <h3 className="font-serif-editorial text-xl font-bold">{res.question}</h3>
+                    <span className="text-[11px] font-semibold text-[var(--bronze-btn)]">{res.modelUsed}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSaveResponseToNote(res)}
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer border border-[var(--border-warm)]"
+                  >
+                    Save to Personal Notes
+                  </button>
+                </div>
+
+                {res.warning && (
+                  <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-600/30 text-xs text-amber-800 dark:text-amber-200">
+                    {res.warning}
+                  </div>
+                )}
+
+                <div className="space-y-4">
+                  {res.sections.length > 0 ? (
+                    res.sections.map((sec, idx) => (
+                      <div key={idx} className="p-4 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] space-y-2">
+                        <h4 className="font-serif-editorial font-bold text-base text-[var(--bronze-btn)]">{sec.title}</h4>
+                        <RichEditorialPreview content={sec.body} fontSize={14.5} onNavigateVerse={onNavigateVerse} />
+                      </div>
+                    ))
+                  ) : (
+                    <RichEditorialPreview content={res.answer} fontSize={14.5} onNavigateVerse={onNavigateVerse} />
+                  )}
+                </div>
+
+                {res.citedRefs.length > 0 && (
+                  <div className="pt-2 border-t border-[var(--border-warm)]">
+                    <div className="text-[11px] font-bold text-[var(--ink-secondary)] mb-1.5">
+                      Verified Supporting Scriptures ({res.citedRefs.length})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {res.citedRefs.slice(0, 18).map((cid) => (
+                        <button
+                          key={cid}
+                          type="button"
+                          onClick={() => onNavigateVerse(cid)}
+                          className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                        >
+                          {formatCanonicalRef(cid)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 4. PERSONAL NOTES (Opens in Enhanced Editorial Preview by Default!)
+// ============================================================================
+export const PersonalNotesView: React.FC<{
+  notes: PersonalNote[];
+  selectedNoteId: string | null;
+  topics: BiblicalTopic[];
+  onSelectNote: (id: string) => void;
+  onCreateNote: () => void;
+  onSaveNote: (note: PersonalNote) => void;
+  onDeleteNote: (id: string) => void;
+  onNavigateVerse: (cid: string) => void;
+  onOpenTopic: (topicId: string) => void;
+}> = ({
+  notes,
+  selectedNoteId,
+  topics,
+  onSelectNote,
+  onCreateNote,
+  onSaveNote,
+  onDeleteNote,
+  onNavigateVerse,
+  onOpenTopic,
+}) => {
+  const [search, setSearch] = useState('');
+  const [previewMode, setPreviewMode] = useState(true); // Default to Preview!
+  const [fontSize, setFontSize] = useState(15.5);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return notes;
+    return notes.filter((n) => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q) || n.folder.toLowerCase().includes(q));
+  }, [notes, search]);
+
+  const active = notes.find((n) => n.id === selectedNoteId) || filtered[0] || null;
+  const [title, setTitle] = useState(active?.title || '');
+  const [folder, setFolder] = useState(active?.folder || 'General');
+  const [content, setContent] = useState(active?.content || '');
+
+  useEffect(() => {
+    if (active) {
+      setTitle(active.title);
+      setFolder(active.folder);
+      setContent(active.content);
+    }
+  }, [active?.id]);
+
+  // Auto-save with bidirectional Scripture & Topic linking
+  useEffect(() => {
+    if (!active) return;
+    if (title === active.title && folder === active.folder && content === active.content) return;
+    const t = setTimeout(() => {
+      const refs = extractScriptureReferences(`${title}\n${content}`);
+      const low = `${title}\n${content}`.toLowerCase();
+      const linkedTopicIds = topics
+        .filter((tp) => tp.name.length >= 4 && (low.includes(tp.name.toLowerCase()) || refs.some((r) => tp.keyVerses.includes(r))))
+        .slice(0, 8)
+        .map((tp) => tp.id);
+      onSaveNote({
+        ...active,
+        title: title || 'Untitled Note',
+        folder: folder || 'General',
+        content,
+        linkedRefs: refs,
+        linkedTopicIds,
+        revision: (active.revision || 1) + 1,
+        updatedAt: new Date().toISOString(),
+      });
+    }, 450);
+    return () => clearTimeout(t);
+  }, [title, folder, content]);
+
+  const activeLinkedTopics = active ? topics.filter((t) => active.linkedTopicIds.includes(t.id)) : [];
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      <aside className="w-[290px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-serif-editorial text-lg font-bold">Personal Notes</h2>
+            <p className="text-[11px] text-[var(--ink-secondary)]">{notes.length} note(s) · Encrypted local DB</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onCreateNote();
+              setPreviewMode(false);
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+          >
+            + New
+          </button>
+        </div>
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search notes..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-1.5">
+          {filtered.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => onSelectNote(n.id)}
+              className={`w-full text-left p-3 rounded-xl border cursor-pointer ${
+                active?.id === n.id
+                  ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
+                  : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+              }`}
+            >
+              <div className="text-xs font-bold text-[var(--ink-primary)] truncate">{n.title}</div>
+              <div className="text-[10px] text-[var(--ink-secondary)] mt-0.5">
+                {n.folder} · {n.linkedRefs.length} refs · rev {n.revision}
+              </div>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-paper)]">
+        {active ? (
+          <>
+            <div className="px-6 py-4 border-b border-[var(--border-warm)] bg-[var(--bg-toolbar)] space-y-3">
+              <div className="flex items-center gap-3">
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="flex-1 font-serif-editorial text-2xl font-bold bg-transparent outline-none text-[var(--ink-primary)]"
+                />
+                <input
+                  type="text"
+                  value={folder}
+                  onChange={(e) => setFolder(e.target.value)}
+                  aria-label="Folder"
+                  className="w-32 px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => onDeleteNote(active.id)}
+                  className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                  title="Delete Note"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode((p) => !p)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
+                      previewMode
+                        ? 'bg-[var(--bg-card)] border-[var(--border-warm)] text-[var(--ink-primary)]'
+                        : 'bg-[var(--bronze-btn)] border-[var(--bronze-btn)] text-white'
+                    }`}
+                  >
+                    {previewMode ? <Pencil className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    {previewMode ? 'Edit Markdown' : 'Reading Preview'}
+                  </button>
+                  <span className="text-xs text-[var(--ink-secondary)]">
+                    {previewMode ? 'Reading Mode (Auto-links Scriptures)' : 'Markdown Editor'}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs px-1">
+                  <button type="button" onClick={() => setFontSize((s) => Math.max(12, s - 1))} className="px-2 py-1 cursor-pointer">
+                    A-
+                  </button>
+                  <button type="button" onClick={() => setFontSize((s) => Math.min(22, s + 1))} className="px-2 py-1 cursor-pointer font-bold">
+                    A+
+                  </button>
+                </div>
+              </div>
+
+              {(active.linkedRefs.length > 0 || activeLinkedTopics.length > 0) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {active.linkedRefs.map((cid) => (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => onNavigateVerse(cid)}
+                      className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                    >
+                      {formatCanonicalRef(cid)}
+                    </button>
+                  ))}
+                  {activeLinkedTopics.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => onOpenTopic(t.id)}
+                      className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-800 dark:text-purple-300 border border-purple-500/25 cursor-pointer"
+                    >
+                      #{t.chainNumber} {t.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              {previewMode ? (
+                <div className="p-8">
+                  <RichEditorialPreview content={content} fontSize={fontSize} onNavigateVerse={onNavigateVerse} />
+                </div>
+              ) : (
+                <textarea
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder="Write your study note in Markdown... Mention any Scripture like Genesis 1:1 or Romans 10:13 to auto-link!"
+                  className="w-full h-full p-6 bg-[var(--bg-card)] outline-none resize-none leading-relaxed font-mono"
+                  style={{ fontSize: fontSize - 1 }}
+                />
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 text-[var(--ink-secondary)]">
+            <FolderOpen className="w-10 h-10 text-[var(--gold-accent)]" />
+            <p className="text-sm">Select or create a personal study note.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 5. RESEARCH LIBRARY (Default Editorial Preview + Full & In-Document Search + Local OCR)
+// ============================================================================
+export const ResearchLibraryView: React.FC<{
+  docs: LibraryDocument[];
+  selectedDocId: string | null;
+  topics: BiblicalTopic[];
+  onSelectDoc: (id: string) => void;
+  onQueueUploadFiles: (files: FileList) => void;
+  onDeleteDoc: (id: string) => void;
+  onNavigateVerse: (cid: string) => void;
+  onOpenTopic: (topicId: string) => void;
+  onAskLocalAI: (prompt: string) => void;
+}> = ({
+  docs,
+  selectedDocId,
+  topics,
+  onSelectDoc,
+  onQueueUploadFiles,
+  onDeleteDoc,
+  onNavigateVerse,
+  onOpenTopic,
+  onAskLocalAI,
+}) => {
+  const [librarySearch, setLibrarySearch] = useState('');
+  const [inDocSearch, setInDocSearch] = useState('');
+  const [matchesOnly, setMatchesOnly] = useState(false);
+  const [previewMode, setPreviewMode] = useState(true);
+  const [fontSize, setFontSize] = useState(15);
+
+  const filteredDocs = useMemo(() => {
+    const q = librarySearch.trim().toLowerCase();
+    if (!q) return docs;
+    return docs.filter(
+      (d) =>
+        d.title.toLowerCase().includes(q) ||
+        d.fileName.toLowerCase().includes(q) ||
+        d.extractedText.toLowerCase().includes(q)
+    );
+  }, [docs, librarySearch]);
+
+  const active = docs.find((d) => d.id === selectedDocId) || filteredDocs[0] || null;
+  const activeQuery = inDocSearch.trim() || librarySearch.trim();
+  const matchCount = useMemo(() => {
+    if (!active || !activeQuery) return 0;
+    const escaped = activeQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return (active.extractedText.match(new RegExp(escaped, 'gi')) || []).length;
+  }, [active, activeQuery]);
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      <aside className="w-[300px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+        <div>
+          <h2 className="font-serif-editorial text-lg font-bold">Research Library</h2>
+          <p className="text-[11px] text-[var(--ink-secondary)]">{docs.length} document(s) · Local PDF &amp; OCR Queue</p>
+        </div>
+
+        <label className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer">
+          <Upload className="w-3.5 h-3.5" />
+          Add PDF / Image / MD (Queue OCR)
+          <input
+            type="file"
+            multiple
+            accept=".pdf,.txt,.md,.html,.htm,.png,.jpg,.jpeg,.webp"
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files && e.target.files.length > 0) onQueueUploadFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
+        </label>
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
+          <input
+            type="search"
+            value={librarySearch}
+            onChange={(e) => setLibrarySearch(e.target.value)}
+            placeholder="Search all library documents..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-2">
+          {filteredDocs.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => onSelectDoc(d.id)}
+              className={`w-full text-left p-3 rounded-xl border cursor-pointer ${
+                active?.id === d.id
+                  ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
+                  : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-xs font-bold truncate">{d.title}</span>
+                {d.ocrUsed && (
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-teal-600 text-white">OCR</span>
+                )}
+              </div>
+              <div className="text-[10px] text-[var(--ink-secondary)] mt-0.5">
+                {d.fileType} · {d.pageCount}p · {d.linkedRefs.length} Bible refs
+              </div>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <div className="flex-1 overflow-y-auto p-6">
+        {active ? (
+          <div className="max-w-4xl mx-auto space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)]">
+              <div>
+                <h1 className="font-serif-editorial text-2xl font-bold">{active.title}</h1>
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  {active.fileName} · {active.pageCount} page(s) · {active.extractedText.length.toLocaleString()} chars indexed locally
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAskLocalAI(
+                      `Summarize the biblical themes and key Scripture references in my library document '${active.title}'. Excerpt:\n${active.extractedText.slice(0, 1200)}`
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                >
+                  Ask Local AI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteDoc(active.id)}
+                  className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                  title="Remove Document"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {active.linkedRefs.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {active.linkedRefs.slice(0, 20).map((cid) => (
+                  <button
+                    key={cid}
+                    type="button"
+                    onClick={() => onNavigateVerse(cid)}
+                    className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                  >
+                    {formatCanonicalRef(cid)}
+                  </button>
+                ))}
+                {topics
+                  .filter((t) => active.linkedTopicIds.includes(t.id))
+                  .slice(0, 8)
+                  .map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => onOpenTopic(t.id)}
+                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-800 dark:text-purple-300 cursor-pointer"
+                    >
+                      #{t.chainNumber} {t.name}
+                    </button>
+                  ))}
+              </div>
+            )}
+
+            {/* Enhanced Document Reader + Find in Document */}
+            <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4">
+              <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[var(--border-warm)]">
+                <span className="text-xs font-bold">Document Reader</span>
+                <div className="flex-1" />
+                <div className="relative">
+                  <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
+                  <input
+                    type="search"
+                    value={inDocSearch}
+                    onChange={(e) => setInDocSearch(e.target.value)}
+                    placeholder="Find in document..."
+                    className="pl-7 pr-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs w-44"
+                  />
+                </div>
+                {activeQuery && (
+                  <>
+                    <span className="text-xs font-bold text-[var(--bronze-btn)]">{matchCount} matches</span>
+                    <button
+                      type="button"
+                      onClick={() => setMatchesOnly((m) => !m)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer border ${
+                        matchesOnly ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'border-[var(--border-warm)]'
+                      }`}
+                    >
+                      {matchesOnly ? 'Matches Only' : 'Show All'}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode((p) => !p)}
+                  className="px-2.5 py-1 rounded-lg border border-[var(--border-warm)] text-xs font-semibold cursor-pointer"
+                >
+                  {previewMode ? 'Preview' : 'Raw Text'}
+                </button>
+                <div className="flex rounded-lg border border-[var(--border-warm)] text-xs">
+                  <button type="button" onClick={() => setFontSize((s) => Math.max(12, s - 1))} className="px-2 py-1 cursor-pointer">
+                    A-
+                  </button>
+                  <button type="button" onClick={() => setFontSize((s) => Math.min(22, s + 1))} className="px-2 py-1 cursor-pointer font-bold">
+                    A+
+                  </button>
+                </div>
+              </div>
+
+              {previewMode ? (
+                <RichEditorialPreview
+                  content={active.extractedText}
+                  fontSize={fontSize}
+                  highlightQuery={activeQuery}
+                  filterMatchesOnly={matchesOnly}
+                  onNavigateVerse={onNavigateVerse}
+                />
+              ) : (
+                <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[var(--ink-primary)]">
+                  {active.extractedText}
+                </pre>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center gap-3 text-[var(--ink-secondary)]">
+            <FilePlus className="w-10 h-10 text-[var(--gold-accent)]" />
+            <p className="text-sm">Upload PDFs, images (local OCR), or Markdown study guides to index them offline.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 6. WORD STUDIES (14,197 Strong's + Exact STEPBible Occurrences!)
+// ============================================================================
+export const WordStudiesView: React.FC<{
+  selectedStrongs: string;
+  primaryTranslation: string;
+  onSelectStrongs: (s: string) => void;
+  onNavigateVerse: (cid: string) => void;
+}> = ({ selectedStrongs, primaryTranslation, onSelectStrongs, onNavigateVerse }) => {
+  const [words, setWords] = useState<LexiconWord[]>([]);
+  const [occMap, setOccMap] = useState<Record<string, [string, number][]>>({});
+  const [query, setQuery] = useState('');
+  const [lang, setLang] = useState<'ALL' | 'Hebrew' | 'Aramaic' | 'Greek'>('ALL');
+  const [bookFilter, setBookFilter] = useState<string>('ALL');
+
+  useEffect(() => {
+    loadStrongsLexicon().then((r) => setWords(r.list));
+    loadStrongsOccurrences().then(setOccMap);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return words
+      .filter((w) => {
+        if (lang !== 'ALL' && w.language.toLowerCase() !== lang.toLowerCase()) return false;
+        if (!q) return true;
+        return (
+          w.strongsNumber.toLowerCase().includes(q) ||
+          w.transliteration.toLowerCase().includes(q) ||
+          w.shortDefinition.toLowerCase().includes(q) ||
+          w.originalScript.includes(q)
+        );
+      })
+      .slice(0, 180);
+  }, [words, query, lang]);
+
+  const active = words.find((w) => w.strongsNumber === selectedStrongs) || filtered[0];
+  const rawOccs = active ? occMap[active.strongsNumber] || [] : [];
+  const totalOccurrences = rawOccs.reduce((acc, [, cnt]) => acc + cnt, 0);
+
+  const bookCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const [cid, cnt] of rawOccs) {
+      const bk = cid.split('.')[0];
+      map[bk] = (map[bk] || 0) + cnt;
+    }
+    return Object.entries(map)
+      .map(([bk, count]) => ({ bookId: bk, name: BOOK_BY_ID[bk]?.name || bk, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [rawOccs]);
+
+  const sortedOccVerses = useMemo(() => {
+    return rawOccs
+      .map(([cid, cnt]) => ({ cid, cnt }))
+      .filter((x) => bookFilter === 'ALL' || x.cid.startsWith(`${bookFilter}.`))
+      .sort((a, b) => compareCanonicalIds(a.cid, b.cid));
+  }, [rawOccs, bookFilter]);
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      <aside className="w-[310px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex flex-col gap-3">
+        <div>
+          <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
+            <Languages className="w-4 h-4 text-[var(--bronze-btn)]" /> Strong&apos;s Lexicon
+          </h2>
+          <p className="text-[11px] text-[var(--ink-secondary)]">
+            {words.length.toLocaleString()} words · Exact STEPBible occurrences
+          </p>
+        </div>
+
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search Strong's (G2962, H430, grace, lord)..."
+          className="w-full px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
+        />
+
+        <div className="grid grid-cols-4 gap-1 text-[11px] font-semibold">
+          {(['ALL', 'Hebrew', 'Aramaic', 'Greek'] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              onClick={() => setLang(l)}
+              className={`py-1 rounded-lg cursor-pointer border ${
+                lang === l ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+              }`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-1.5">
+          {filtered.map((w) => (
+            <button
+              key={w.strongsNumber}
+              type="button"
+              onClick={() => {
+                onSelectStrongs(w.strongsNumber);
+                setBookFilter('ALL');
+              }}
+              className={`w-full text-left p-2.5 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${
+                active?.strongsNumber === w.strongsNumber
+                  ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
+                  : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="font-bold text-sm truncate">{w.originalScript}</div>
+                <div className="text-[11px] text-[var(--ink-secondary)] truncate">
+                  {w.transliteration} · {w.shortDefinition}
+                </div>
+              </div>
+              <span className="text-[10px] font-mono font-bold text-[var(--bronze-btn)] shrink-0">{w.strongsNumber}</span>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <div className="flex-1 overflow-y-auto p-6">
+        {active && (
+          <div className="max-w-4xl mx-auto space-y-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <div>
+                <h1 className="text-3xl font-bold flex items-baseline gap-3">
+                  <span>{active.originalScript}</span>
+                  <span className="text-base font-mono text-[var(--bronze-btn)]">{active.strongsNumber}</span>
+                </h1>
+                <p className="text-sm text-[var(--ink-secondary)]">
+                  {active.transliteration} {active.pronunciation ? `(${active.pronunciation})` : ''} · {active.language} Lexicon
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[var(--bronze-btn)] text-white text-xs font-bold">
+                {totalOccurrences.toLocaleString()} exact occurrences in {rawOccs.length.toLocaleString()} verses
+              </span>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+              <div className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Lexical Definition</div>
+              <p className="text-base font-bold text-[var(--ink-primary)]">{active.shortDefinition}</p>
+              {active.fullDefinition && <p className="text-sm text-[var(--ink-primary)]/90 leading-relaxed">{active.fullDefinition}</p>}
+              {active.rootWord && <p className="text-xs text-[var(--ink-secondary)]">Root / Derivation: {active.rootWord}</p>}
+            </div>
+
+            {bookCounts.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setBookFilter('ALL')}
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer border ${
+                    bookFilter === 'ALL' ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                  }`}
+                >
+                  All Books ({totalOccurrences})
+                </button>
+                {bookCounts.slice(0, 18).map((bc) => (
+                  <button
+                    key={bc.bookId}
+                    type="button"
+                    onClick={() => setBookFilter(bc.bookId)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer border ${
+                      bookFilter === bc.bookId ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                    }`}
+                  >
+                    {bc.name} ({bc.count})
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              {sortedOccVerses.slice(0, 150).map(({ cid, cnt }) => {
+                const text = getVerseTextSync(primaryTranslation, cid);
+                return (
+                  <button
+                    key={cid}
+                    type="button"
+                    onClick={() => onNavigateVerse(cid)}
+                    className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[var(--bronze-btn)]">{formatCanonicalRef(cid)}</span>
+                      {cnt > 1 && <span className="text-[10px] font-mono text-[var(--ink-secondary)]">{cnt}× in verse</span>}
+                    </div>
+                    <p className="font-serif-editorial text-sm text-[var(--ink-primary)]">{text}</p>
+                  </button>
+                );
+              })}
+              {sortedOccVerses.length > 150 && (
+                <p className="text-xs text-[var(--ink-secondary)] text-center py-2">
+                  Showing first 150 of {sortedOccVerses.length} matching verses. Filter by book above to narrow results.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 7. BACKGROUND JOBS & QUEUE MONITOR
+// ============================================================================
+export const JobsView: React.FC<{
+  jobs: AppJob[];
+  onCancelJob: (id: string) => void;
+  onClearFinished: () => void;
+  onOpenJobResult: (job: AppJob) => void;
+}> = ({ jobs, onCancelJob, onClearFinished, onOpenJobResult }) => {
+  const running = jobs.find((j) => j.status === 'running');
+  const queued = jobs.filter((j) => j.status === 'queued').reverse();
+  const finished = jobs.filter((j) => j.status === 'completed' || j.status === 'failed' || j.status === 'cancelled');
+
+  return (
+    <div className="flex flex-col h-full bg-[var(--bg-paper)]">
+      <div className="p-5 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-serif-editorial text-2xl font-bold">Background Jobs &amp; Queue</h1>
+          <p className="text-xs text-[var(--ink-secondary)]">
+            Study Syntheses, Local AI queries, Document OCR, and Drive Sync run sequentially so the app stays responsive.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="px-3 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold">
+            {running ? 1 : 0} Running · {queued.length} Queued · {finished.length} Finished
+          </span>
+          {finished.length > 0 && (
+            <button
+              type="button"
+              onClick={onClearFinished}
+              className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-bold cursor-pointer"
+            >
+              Clear History
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-6">
+        <div className="max-w-4xl mx-auto space-y-6">
+          {jobs.length === 0 ? (
+            <div className="text-center py-20 text-[var(--ink-secondary)] space-y-2">
+              <Clock className="w-10 h-10 mx-auto text-[var(--gold-accent)]" />
+              <p className="font-bold text-[var(--ink-primary)]">No Background Jobs Yet</p>
+              <p className="text-xs">Run a Full Study Synthesis, upload PDFs/images for OCR, or sync Google Drive.</p>
+            </div>
+          ) : (
+            <>
+              {running && (
+                <div className="p-5 rounded-2xl bg-[var(--bg-insight)] border border-[var(--border-selected)] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 font-bold text-sm">
+                      <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)]" /> {running.title}
+                    </span>
+                    <span className="text-xs font-mono font-bold text-[var(--bronze-btn)]">
+                      {Math.round(running.progress * 100)}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-[var(--border-warm)] overflow-hidden">
+                    <div
+                      className="h-full bg-[var(--bronze-btn)] transition-all"
+                      style={{ width: `${Math.max(8, running.progress * 100)}%` }}
+                    />
+                  </div>
+                  <p className="text-xs text-[var(--ink-secondary)]">{running.statusMessage}</p>
+                </div>
+              )}
+
+              {queued.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Queued Next ({queued.length})</h3>
+                  {queued.map((j, idx) => (
+                    <div
+                      key={j.id}
+                      className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] flex items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="text-sm font-bold">
+                          #{idx + 1} · {j.title}
+                        </div>
+                        <div className="text-xs text-[var(--ink-secondary)]">{j.statusMessage}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onCancelJob(j.id)}
+                        className="px-3 py-1 rounded-lg bg-red-500/10 text-red-600 text-xs font-bold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {finished.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Completed &amp; History</h3>
+                  {finished.map((j) => (
+                    <div
+                      key={j.id}
+                      className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        {j.status === 'completed' ? (
+                          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                        ) : (
+                          <XCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                        )}
+                        <div>
+                          <div className="text-sm font-bold">{j.title}</div>
+                          <div className="text-xs text-[var(--ink-secondary)]">{j.statusMessage}</div>
+                        </div>
+                      </div>
+                      {j.status === 'completed' && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenJobResult(j)}
+                          className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0"
+                        >
+                          Open Result →
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --bg-paper: light-dark(#FAF6EE, #181410);
+  --bg-card: light-dark(#FFFFFF, #221C16);
+  --bg-toolbar: light-dark(#F3ECDF, #1E1914);
+  --bg-subtoolbar: light-dark(#F7F2E7, #1B1611);
+  --bg-inspector: light-dark(#F5EFE3, #1D1813);
+  --bg-insight: light-dark(#FDF5E6, #282016);
+  --bg-selected: light-dark(#FFF4D9, #332717);
+  --border-warm: light-dark(#E5D8C3, #3A3025);
+  --border-selected: light-dark(#D4A459, #C89646);
+  --ink-primary: light-dark(#2C2218, #F3ECE0);
+  --ink-secondary: light-dark(#6F5E4D, #B5A48F);
+  --gold-accent: light-dark(#C49244, #E0B262);
+  --bronze-btn: light-dark(#8E622B, #B5813D);
+  --bronze-btn-hover: light-dark(#765020, #C9924A);
+  --sidebar-top: #37281C;
+  --sidebar-mid: #2B1F16;
+  --sidebar-bottom: #201610;
+  --sidebar-text: #EFE5D5;
+  --sidebar-muted: #B6A38C;
+  --sidebar-active: #9B6F36;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--bg-paper);
+  color: var(--ink-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-editorial {
+  font-family: "New York", "Iowan Old Style", Georgia, "Times New Roman", serif;
+}
+
+/* Native <dialog> modal scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+  background: var(--bg-paper);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-warm);
+  border-radius: 14px;
+  padding: 0;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  max-width: min(92vw, 520px);
+  width: 100%;
+  margin: auto;
+}
+
+dialog::backdrop {
+  background: rgba(20, 14, 9, 0.55);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--border-warm) 80%, transparent);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gold-accent);
+}

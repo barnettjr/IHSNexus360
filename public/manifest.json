@@ -1,0 +1,17 @@
+{
+  "name": "Scriptura — Personal Bible Study",
+  "short_name": "Scriptura",
+  "description": "100% Local-First Personal Bible Study & Scripture Intelligence (Zero Cloud AI)",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF6EE",
+  "theme_color": "#3B2B1E",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
