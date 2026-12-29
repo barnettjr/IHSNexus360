@@ -544,8 +544,16 @@ export function App() {
         </div>
 
         <div className="px-3.5 py-3 border-t border-white/10 text-[11px] space-y-0.5">
-          <div className="flex items-center gap-1.5 text-emerald-400 font-semibold">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" /> Zero Cloud AI
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-emerald-400 font-semibold">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" /> Zero Cloud AI
+            </div>
+            <span
+              className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#E7C67A]"
+              title={`Build timestamp: ${typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : 'dev'}`}
+            >
+              v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
+            </span>
           </div>
           <div className="text-[10px] text-[var(--sidebar-muted)] truncate">
             {driveState.connectedEmail ? `Drive: ${driveState.connectedEmail}` : 'Offline PWA · Local IndexedDB'}

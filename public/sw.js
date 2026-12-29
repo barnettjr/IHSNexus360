@@ -1,5 +1,5 @@
-const CACHE_NAME = 'scriptura-web-v1';
-const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'scriptura-web-v1.1.0';
+const APP_SHELL = ['./manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -9,9 +9,10 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -20,19 +21,45 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Never intercept local loopback LLM servers or Google OAuth/Drive APIs
-  if (url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname.endsWith('googleapis.com') || url.hostname.endsWith('google.com')) {
+  if (
+    url.hostname === '127.0.0.1' ||
+    url.hostname === 'localhost' ||
+    url.hostname.endsWith('googleapis.com') ||
+    url.hostname.endsWith('google.com')
+  ) {
     return;
   }
+
+  // Network-first for HTML navigations so new GitHub Pages deployments always load immediately!
+  const isHtmlNav = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+  if (isHtmlNav) {
+    event.respondWith(
+      fetch(req)
+        .then((resp) => {
+          if (resp && resp.status === 200 && url.origin === self.location.origin) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(req).then((c) => c || new Response('Offline', { status: 503 })))
+    );
+    return;
+  }
+
+  // Cache-first for static hashed JS/CSS bundles and offline Bible/research JSON datasets
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
-      return fetch(req).then((resp) => {
-        if (resp && resp.status === 200 && url.origin === self.location.origin) {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-        }
-        return resp;
-      }).catch(() => cached || new Response('Offline', { status: 503 }));
+      return fetch(req)
+        .then((resp) => {
+          if (resp && resp.status === 200 && url.origin === self.location.origin) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return resp;
+        })
+        .catch(() => cached || new Response('Offline', { status: 503 }));
     })
   );
 });
