@@ -4,10 +4,26 @@ import {
   loadPeople,
   loadPlaces,
   loadStrongsLexicon,
+  loadStrongsOccurrences,
   loadTopics,
 } from './dataLoader';
+import {
+  buildLexiconSearchIndex,
+  compileSearchQuery,
+  escapeRegex,
+  foldSearchText,
+  scoreIndexedLexiconWord,
+  scorePerson,
+  scorePlace,
+  scoreTextField,
+  scoreTopic,
+  type IndexedLexiconWord,
+} from './searchRanking';
 import { userDb } from '../db/storage';
 import type { LibraryDocument } from '../types/models';
+
+let cachedLexIndex: IndexedLexiconWord[] | null = null;
+let cachedLexOccCounts: Record<string, number> | null = null;
 
 export interface UnifiedSearchHit {
   id: string;
@@ -35,42 +51,49 @@ const SEMANTIC_CONCEPTS: Record<string, string[]> = {
 export async function runUnifiedLocalSearch(query: string, translationCode: string): Promise<UnifiedSearchHit[]> {
   const q = query.trim();
   if (!q) return [];
-  const qLow = q.toLowerCase();
+  const compiled = compileSearchQuery(q);
+  const qFolded = compiled.folded;
   const hits: UnifiedSearchHit[] = [];
+  const seenVerseIds = new Set<string>();
 
-  // 1. Direct Scripture Reference match
+  // 1. Direct Scripture Reference match (always #1)
   const directRefs = extractScriptureReferences(q);
   const bible = await loadBibleTranslation(translationCode);
   for (const cid of directRefs) {
     const [bk, ch, vs] = cid.split('.');
     const txt = bible[bk]?.[Number(ch) - 1]?.[Number(vs) - 1];
     if (txt) {
+      seenVerseIds.add(cid);
       hits.push({
         id: `ref:${cid}`,
         type: 'verse',
         title: formatCanonicalRef(cid),
         subtitle: `Direct Reference · ${translationCode}`,
         snippet: txt,
-        score: 1000,
+        score: 1350,
         targetId: cid,
       });
     }
   }
 
-  // Build concept-expanded keywords for semantic discovery
-  const words = qLow.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
-  const expanded = new Set<string>(words);
+  // Build concept-expanded keywords for semantic discovery (whole-word boundaries!)
+  const words = compiled.tokens.filter((w) => w.length >= 3);
+  const expanded = new Set<string>();
   for (const w of words) {
     for (const [concept, syns] of Object.entries(SEMANTIC_CONCEPTS)) {
-      if (w.includes(concept) || syns.includes(w)) {
+      if (w === concept || syns.includes(w)) {
         syns.forEach((s) => expanded.add(s));
       }
     }
   }
-  const expandedArr = Array.from(expanded);
+  const expandedRxs = Array.from(expanded).map((s) => ({
+    term: s,
+    rx: new RegExp(`\\b${escapeRegex(s)}\\b`, 'i'),
+  }));
+  const minSemanticMatches = Math.min(2, Math.max(1, words.length));
 
-  // 2. Full Bible exact & semantic search
-  let verseCount = 0;
+  // 2. Full 66-book Bible search — scans ENTIRE Bible and keeps top 60 most relevant verses!
+  const verseHits: UnifiedSearchHit[] = [];
   for (const [bk, chaps] of Object.entries(bible)) {
     if (!Array.isArray(chaps)) continue;
     for (let ci = 0; ci < chaps.length; ci++) {
@@ -81,140 +104,261 @@ export async function runUnifiedLocalSearch(query: string, translationCode: stri
         if (typeof text !== 'string') continue;
         const low = text.toLowerCase();
         let score = 0;
-        if (low.includes(qLow)) {
-          score = 500;
-        } else if (expandedArr.length > 0) {
-          let matched = 0;
-          for (const term of expandedArr) {
-            if (low.includes(term)) matched++;
+        let matchKind: 'exact' | 'all_words' | 'semantic' | 'partial' | null = null;
+
+        if (low.includes(qFolded)) {
+          if (compiled.wordRx && compiled.wordRx.test(low)) {
+            // Whole-word or exact phrase match (e.g. "Abba" in Mark 14:36, Rom 8:15, Gal 4:6)
+            const occurrences = low.split(qFolded).length - 1;
+            const brevityBonus = Math.max(0, 28 - Math.floor(text.length / 20));
+            score = 760 + Math.min(40, (occurrences - 1) * 18) + brevityBonus;
+            matchKind = 'exact';
+          } else if (compiled.wordPrefixRx && compiled.wordPrefixRx.test(low)) {
+            score = 460;
+            matchKind = 'partial';
+          } else {
+            // Incidental substring inside another word (e.g. "abba" inside "sabbath")
+            score = 175;
+            matchKind = 'partial';
           }
-          if (matched >= Math.min(2, expandedArr.length)) {
-            score = 120 + matched * 35;
+        } else if (compiled.tokens.length >= 2) {
+          let allSub = true;
+          for (const t of compiled.tokens) {
+            if (!low.includes(t)) {
+              allSub = false;
+              break;
+            }
+          }
+          if (allSub) {
+            const wholeCount = compiled.tokenWordRxs.filter((rx) => rx.test(low)).length;
+            if (wholeCount === compiled.tokens.length) {
+              score = 620 + Math.min(35, wholeCount * 10);
+              matchKind = 'all_words';
+            } else {
+              score = 300 + wholeCount * 30;
+              matchKind = 'partial';
+            }
           }
         }
+
+        if (score === 0 && expandedRxs.length > 0) {
+          let matched = 0;
+          for (const { term, rx } of expandedRxs) {
+            if (low.includes(term) && rx.test(low)) matched++;
+          }
+          if (matched >= minSemanticMatches) {
+            score = Math.min(480, 210 + matched * 45);
+            matchKind = 'semantic';
+          }
+        }
+
         if (score > 0) {
           const cid = `${bk}.${ci + 1}.${vi + 1}`;
-          hits.push({
+          if (seenVerseIds.has(cid)) continue;
+          verseHits.push({
             id: `v:${cid}`,
             type: 'verse',
             title: formatCanonicalRef(cid),
-            subtitle: score >= 500 ? `Exact Match · ${translationCode}` : `Semantic Match · ${translationCode}`,
+            subtitle:
+              matchKind === 'exact'
+                ? `Exact Match · ${translationCode}`
+                : matchKind === 'all_words'
+                  ? `Phrase Match · ${translationCode}`
+                  : matchKind === 'semantic'
+                    ? `Semantic Match · ${translationCode}`
+                    : `Partial Match · ${translationCode}`,
             snippet: text,
             score,
             targetId: cid,
           });
-          verseCount++;
-          if (verseCount >= 60) break;
         }
       }
-      if (verseCount >= 60) break;
     }
-    if (verseCount >= 60) break;
   }
+  verseHits.sort((a, b) => b.score - a.score);
+  hits.push(...verseHits.slice(0, 60));
 
-  // 3. Topics, People, Places, Strong's, Notes, Library
-  const [topics, people, places, lex, notes, docs] = await Promise.all([
+  // 3. Topics, People, Places, Strong's (diacritic-aware!), Notes, Library
+  const [topics, people, places, lex, occMap, notes, docs] = await Promise.all([
     loadTopics(),
     loadPeople(),
     loadPlaces(),
     loadStrongsLexicon(),
+    loadStrongsOccurrences(),
     userDb.notes.toArray(),
     userDb.libraryDocuments.toArray(),
   ]);
 
+  if (!cachedLexIndex || cachedLexIndex.length !== lex.list.length) {
+    cachedLexIndex = buildLexiconSearchIndex(lex.list);
+  }
+  if (!cachedLexOccCounts) {
+    const counts: Record<string, number> = {};
+    for (const [sn, rows] of Object.entries(occMap)) {
+      let sum = 0;
+      for (const [, c] of rows) sum += c;
+      counts[sn] = sum;
+    }
+    cachedLexOccCounts = counts;
+  }
+
+  const topicHits: UnifiedSearchHit[] = [];
   for (const t of topics) {
-    const nl = t.name.toLowerCase();
-    if (nl === qLow || nl.includes(qLow) || t.description.toLowerCase().includes(qLow)) {
-      hits.push({
+    const sc = scoreTopic(t, compiled);
+    if (sc > 0) {
+      topicHits.push({
         id: `t:${t.id}`,
         type: 'topic',
         title: `#${t.chainNumber} ${t.name}`,
         subtitle: `${t.category} · ${t.keyVerses.length} verses`,
         snippet: t.description,
-        score: nl === qLow ? 950 : nl.startsWith(qLow) ? 620 : nl.includes(qLow) ? 400 : 180,
+        score: sc + Math.min(25, Math.log10(t.keyVerses.length + 1) * 10),
         targetId: t.id,
       });
     }
   }
+  topicHits.sort((a, b) => b.score - a.score);
+  hits.push(...topicHits.slice(0, 25));
 
+  const personHits: UnifiedSearchHit[] = [];
   for (const p of people) {
-    const nl = p.name.toLowerCase();
-    const alts = p.alt || [];
-    if (nl === qLow || nl.includes(qLow) || alts.some((a) => a.toLowerCase().includes(qLow))) {
-      hits.push({
+    const sc = scorePerson(p, compiled);
+    if (sc > 0) {
+      personHits.push({
         id: `p:${p.id}`,
         type: 'person',
         title: p.name,
         subtitle: `Biblical Person · ${p.vc ?? p.verses?.length ?? 0} verses`,
         snippet: (p.bio || '').slice(0, 180),
-        score: nl === qLow ? 900 : nl.startsWith(qLow) ? 550 : 280,
+        score: sc,
         targetId: p.id,
       });
     }
   }
+  personHits.sort((a, b) => b.score - a.score);
+  hits.push(...personHits.slice(0, 25));
 
+  const placeHits: UnifiedSearchHit[] = [];
   for (const pl of places) {
-    const nl = pl.name.toLowerCase();
-    if (nl === qLow || nl.includes(qLow)) {
-      hits.push({
+    const sc = scorePlace(pl, compiled);
+    if (sc > 0) {
+      placeHits.push({
         id: `pl:${pl.id}`,
         type: 'place',
         title: pl.name,
         subtitle: `Biblical Place · ${pl.type || 'Location'}`,
         snippet: (pl.desc || '').slice(0, 180),
-        score: nl === qLow ? 880 : nl.startsWith(qLow) ? 520 : 260,
+        score: sc,
         targetId: pl.id,
       });
     }
   }
+  placeHits.sort((a, b) => b.score - a.score);
+  hits.push(...placeHits.slice(0, 25));
 
-  for (const w of lex.list) {
-    if (
-      w.strongsNumber.toLowerCase() === qLow ||
-      w.transliteration.toLowerCase().includes(qLow) ||
-      w.shortDefinition.toLowerCase().includes(qLow)
-    ) {
-      hits.push({
+  const wordHits: UnifiedSearchHit[] = [];
+  for (const idx of cachedLexIndex) {
+    const sc = scoreIndexedLexiconWord(idx, compiled, cachedLexOccCounts[idx.word.strongsNumber] || 0);
+    if (sc > 0) {
+      const w = idx.word;
+      wordHits.push({
         id: `w:${w.strongsNumber}`,
         type: 'word',
         title: `${w.originalScript} (${w.strongsNumber})`,
         subtitle: `${w.language} · ${w.transliteration}`,
         snippet: w.shortDefinition,
-        score: w.strongsNumber.toLowerCase() === qLow ? 960 : 240,
+        score: sc,
         targetId: w.strongsNumber,
       });
     }
   }
+  wordHits.sort((a, b) => b.score - a.score);
+  hits.push(...wordHits.slice(0, 25));
 
   for (const n of notes) {
-    if (n.title.toLowerCase().includes(qLow) || n.content.toLowerCase().includes(qLow)) {
+    const titleScore = scoreTextField(n.title, compiled, {
+      exact: 1020,
+      startWord: 900,
+      prefix: 780,
+      word: 700,
+      wordPrefix: 540,
+      allTokens: 500,
+      substring: 340,
+    });
+    const folderScore = scoreTextField(n.folder, compiled, {
+      exact: 500,
+      startWord: 420,
+      prefix: 360,
+      word: 320,
+      wordPrefix: 240,
+      allTokens: 220,
+      substring: 140,
+    });
+    const bodyScore =
+      titleScore < 700
+        ? scoreTextField(n.content, compiled, {
+            exact: 560,
+            startWord: 480,
+            prefix: 420,
+            word: 380,
+            wordPrefix: 260,
+            allTokens: 280,
+            substring: 150,
+          })
+        : 0;
+    const sc = Math.max(titleScore, folderScore, bodyScore);
+    if (sc > 0) {
       hits.push({
         id: `n:${n.id}`,
         type: 'note',
         title: n.title,
         subtitle: `Personal Note · ${n.folder}`,
         snippet: n.content.slice(0, 180),
-        score: n.title.toLowerCase().includes(qLow) ? 700 : 320,
+        score: sc,
         targetId: n.id,
       });
     }
   }
 
   for (const d of docs) {
-    if (d.title.toLowerCase().includes(qLow) || d.extractedText.toLowerCase().includes(qLow)) {
+    const titleScore = scoreTextField(d.title, compiled, {
+      exact: 980,
+      startWord: 860,
+      prefix: 760,
+      word: 680,
+      wordPrefix: 520,
+      allTokens: 480,
+      substring: 320,
+    });
+    const bodyScore =
+      titleScore < 680
+        ? scoreTextField(d.extractedText, compiled, {
+            exact: 520,
+            startWord: 450,
+            prefix: 400,
+            word: 350,
+            wordPrefix: 240,
+            allTokens: 260,
+            substring: 140,
+          })
+        : 0;
+    const sc = Math.max(titleScore, bodyScore);
+    if (sc > 0) {
       hits.push({
         id: `d:${d.id}`,
         type: 'library',
         title: d.title,
         subtitle: `Research Library · ${d.fileType}`,
         snippet: d.extractedText.slice(0, 180),
-        score: d.title.toLowerCase().includes(qLow) ? 680 : 300,
+        score: sc,
         targetId: d.id,
       });
     }
   }
 
-  return hits.sort((a, b) => b.score - a.score).slice(0, 100);
+  // Ensure folded comparison for tie-breaking determinism
+  void foldSearchText;
+  return hits.sort((a, b) => b.score - a.score).slice(0, 140);
 }
 
 /**

@@ -53,6 +53,13 @@ import {
   loadTimelineEvents,
 } from '../engines/dataLoader';
 import { normalizeTopicKey } from '../engines/topicChainEngine';
+import {
+  compileSearchQuery,
+  scorePerson,
+  scorePlace,
+  scoreTextField,
+  scoreTopic,
+} from '../engines/searchRanking';
 import { testLocalLLMConnection } from '../engines/localAIEngine';
 import { exportUserSnapshot, mergeUserSnapshot, userDb, type CustomTranslationRecord, type UserBackupPayload } from '../db/storage';
 import { decryptPayload, encryptPayload, type EncryptedEnvelope } from '../engines/cryptoAndDriveSync';
@@ -108,24 +115,12 @@ export const TopicsView: React.FC<{
   }, [mobileInitialDetail, selectedTopicId]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return topics.slice(0, 200);
-    const qNum = q.startsWith('#') ? q.slice(1) : q;
-    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const wordRx = new RegExp(`\\b${escaped}\\b`, 'i');
+    const compiled = compileSearchQuery(search);
+    if (!compiled.folded) return topics.slice(0, 200);
 
     const scored: Array<{ score: number; t: BiblicalTopic }> = [];
     for (const t of topics) {
-      const nl = t.name.toLowerCase();
-      const numStr = String(t.chainNumber);
-      let score = 0;
-      if (nl === q || numStr === qNum || `#${numStr}` === q) score = 1000;
-      else if (nl.startsWith(q)) score = 750;
-      else if (wordRx.test(t.name)) score = 550;
-      else if (nl.includes(q)) score = 350;
-      else if (`#${numStr}`.includes(q)) score = 300;
-      else if (t.category.toLowerCase().includes(q)) score = 150;
-      else if (t.description.toLowerCase().includes(q)) score = 50;
+      const score = scoreTopic(t, compiled);
       if (score > 0) scored.push({ score, t });
     }
     scored.sort((a, b) => {
@@ -604,17 +599,19 @@ export const PeopleView: React.FC<{
   }, []);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return people.slice(0, 160);
-    return people
-      .filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          (p.alt || []).some((a) => a.toLowerCase().includes(q)) ||
-          (p.bio || '').toLowerCase().includes(q)
-      )
-      .sort((a, b) => (a.name.toLowerCase() === q ? -1 : b.name.toLowerCase() === q ? 1 : a.name.localeCompare(b.name)))
-      .slice(0, 160);
+    const compiled = compileSearchQuery(search);
+    if (!compiled.folded) return people.slice(0, 160);
+    const scored: Array<{ score: number; p: BiblicalPerson }> = [];
+    for (const p of people) {
+      const score = scorePerson(p, compiled);
+      if (score > 0) scored.push({ score, p });
+    }
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.p.name.length !== b.p.name.length) return a.p.name.length - b.p.name.length;
+      return a.p.name.localeCompare(b.p.name);
+    });
+    return scored.slice(0, 160).map((x) => x.p);
   }, [people, search]);
 
   const active = people.find((p) => p.id === selectedPersonId) || filtered[0];
@@ -848,11 +845,19 @@ export const PlacesView: React.FC<{
   }, []);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return places.slice(0, 180);
-    return places
-      .filter((p) => p.name.toLowerCase().includes(q) || (p.desc || '').toLowerCase().includes(q))
-      .slice(0, 180);
+    const compiled = compileSearchQuery(search);
+    if (!compiled.folded) return places.slice(0, 180);
+    const scored: Array<{ score: number; pl: BiblicalPlace }> = [];
+    for (const pl of places) {
+      const score = scorePlace(pl, compiled);
+      if (score > 0) scored.push({ score, pl });
+    }
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.pl.name.length !== b.pl.name.length) return a.pl.name.length - b.pl.name.length;
+      return a.pl.name.localeCompare(b.pl.name);
+    });
+    return scored.slice(0, 180).map((x) => x.pl);
   }, [places, search]);
 
   const active = places.find((p) => p.id === selectedPlaceId) || filtered[0];
@@ -1422,12 +1427,19 @@ export const KnowledgeGraphView: React.FC<{
   ]);
 
   const visibleItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return allItems.filter((it) => {
-      if (filterKind !== 'ALL' && it.kind !== filterKind) return false;
-      if (q && !it.label.toLowerCase().includes(q) && !it.sub.toLowerCase().includes(q)) return false;
-      return true;
-    });
+    const compiled = compileSearchQuery(search);
+    const pool = allItems.filter((it) => filterKind === 'ALL' || it.kind === filterKind);
+    if (!compiled.folded) return pool;
+    const scored: Array<{ score: number; it: GraphItem }> = [];
+    for (const it of pool) {
+      const sc = Math.max(
+        scoreTextField(it.label, compiled),
+        scoreTextField(it.sub, compiled, { exact: 600, startWord: 520, prefix: 460, word: 400, wordPrefix: 320, allTokens: 300, substring: 180 })
+      );
+      if (sc > 0) scored.push({ score: sc, it });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.map((x) => x.it);
   }, [allItems, filterKind, search]);
 
   const W = 1360;
@@ -1727,16 +1739,46 @@ export const TimelineView: React.FC<{
     return arr;
   }, [tickStep]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return events.filter((ev) => {
-      if (category !== 'ALL' && ev.category.toLowerCase() !== category.toLowerCase()) return false;
-      if (!q) return true;
-      return ev.title.toLowerCase().includes(q) || ev.description.toLowerCase().includes(q) || ev.dateDisplay.toLowerCase().includes(q);
-    });
+  const { filtered, relevanceOrdered } = useMemo(() => {
+    const compiled = compileSearchQuery(search);
+    const catFiltered = events.filter((ev) => category === 'ALL' || ev.category.toLowerCase() === category.toLowerCase());
+    if (!compiled.folded) {
+      return { filtered: catFiltered, relevanceOrdered: catFiltered };
+    }
+    const scored: Array<{ score: number; ev: BiblicalEvent }> = [];
+    for (const ev of catFiltered) {
+      const titleSc = scoreTextField(ev.title, compiled);
+      const dateSc = scoreTextField(ev.dateDisplay, compiled, {
+        exact: 920,
+        startWord: 820,
+        prefix: 740,
+        word: 660,
+        wordPrefix: 500,
+        allTokens: 460,
+        substring: 260,
+      });
+      const descSc =
+        Math.max(titleSc, dateSc) < 660
+          ? scoreTextField(ev.description, compiled, {
+              exact: 480,
+              startWord: 420,
+              prefix: 360,
+              word: 320,
+              wordPrefix: 220,
+              allTokens: 240,
+              substring: 110,
+            })
+          : 0;
+      const best = Math.max(titleSc, dateSc, descSc);
+      if (best > 0) scored.push({ score: best, ev });
+    }
+    const rel = [...scored].sort((a, b) => b.score - a.score || a.ev.yearNumeric - b.ev.yearNumeric).map((x) => x.ev);
+    // Keep horizontal timeline track chronological while ordering the card grid & focus by relevance
+    const chrono = scored.map((x) => x.ev);
+    return { filtered: chrono, relevanceOrdered: rel };
   }, [events, category, search]);
 
-  const active = filtered.find((e) => e.id === selectedEventId) || filtered[0];
+  const active = filtered.find((e) => e.id === selectedEventId) || relevanceOrdered[0] || filtered[0];
   const minYear = -4100;
   const maxYear = 150;
   const trackWidth = Math.max(1200, 1500 * zoom);
@@ -1991,7 +2033,7 @@ export const TimelineView: React.FC<{
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {filtered.map((ev) => {
+          {relevanceOrdered.map((ev) => {
             const col = categoryColor(ev.category);
             return (
               <button

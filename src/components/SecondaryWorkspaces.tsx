@@ -42,6 +42,14 @@ import {
   loadStrongsOccurrences,
 } from '../engines/dataLoader';
 import { runUnifiedLocalSearch, type UnifiedSearchHit } from '../engines/searchAndOcrEngine';
+import {
+  buildLexiconSearchIndex,
+  compileSearchQuery,
+  foldSearchText,
+  scoreFoldedField,
+  scoreIndexedLexiconWord,
+  scoreTextField,
+} from '../engines/searchRanking';
 import { findMatchingTopic } from '../engines/topicChainEngine';
 import { userDb } from '../db/storage';
 import { RichEditorialPreview } from './RichEditorialPreview';
@@ -88,18 +96,31 @@ export const DevotionalsView: React.FC<{
   };
 
   const searchHits = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return [];
-    return Object.values(allDevs)
-      .filter(
-        (d) =>
-          d.dateLabel.toLowerCase().includes(q) ||
-          d.morning.quote.toLowerCase().includes(q) ||
-          d.morning.body.toLowerCase().includes(q) ||
-          d.evening.quote.toLowerCase().includes(q) ||
-          d.evening.body.toLowerCase().includes(q)
-      )
-      .slice(0, 40);
+    const compiled = compileSearchQuery(search);
+    if (!compiled.folded) return [];
+    const scored: Array<{ score: number; d: DailyDevotional }> = [];
+    for (const d of Object.values(allDevs)) {
+      const dateSc = scoreTextField(d.dateLabel, compiled, { exact: 1000, startWord: 900, prefix: 800, word: 700, wordPrefix: 550, allTokens: 500, substring: 300 });
+      const refSc = Math.max(
+        scoreTextField(d.morning.reference || '', compiled, { exact: 960, startWord: 880, prefix: 780, word: 680, wordPrefix: 520, allTokens: 480, substring: 280 }),
+        scoreTextField(d.evening.reference || '', compiled, { exact: 960, startWord: 880, prefix: 780, word: 680, wordPrefix: 520, allTokens: 480, substring: 280 })
+      );
+      const quoteSc = Math.max(
+        scoreTextField(d.morning.quote, compiled, { exact: 840, startWord: 760, prefix: 680, word: 620, wordPrefix: 460, allTokens: 440, substring: 220 }),
+        scoreTextField(d.evening.quote, compiled, { exact: 840, startWord: 760, prefix: 680, word: 620, wordPrefix: 460, allTokens: 440, substring: 220 })
+      );
+      const bodySc =
+        Math.max(dateSc, refSc, quoteSc) < 620
+          ? Math.max(
+              scoreTextField(d.morning.body, compiled, { exact: 520, startWord: 460, prefix: 400, word: 360, wordPrefix: 240, allTokens: 260, substring: 120 }),
+              scoreTextField(d.evening.body, compiled, { exact: 520, startWord: 460, prefix: 400, word: 360, wordPrefix: 240, allTokens: 260, substring: 120 })
+            )
+          : 0;
+      const best = Math.max(dateSc, refSc, quoteSc, bodySc);
+      if (best > 0) scored.push({ score: best, d });
+    }
+    scored.sort((a, b) => b.score - a.score || a.d.key.localeCompare(b.d.key));
+    return scored.slice(0, 40).map((x) => x.d);
   }, [allDevs, search]);
 
   const renderCard = (label: 'Morning' | 'Evening', reading: DailyDevotional['morning']) => {
@@ -693,9 +714,45 @@ export const PersonalNotesView: React.FC<{
   }, [mobileInitialDetail, selectedNoteId]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return notes;
-    return notes.filter((n) => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q) || n.folder.toLowerCase().includes(q));
+    const compiled = compileSearchQuery(search);
+    if (!compiled.folded) return notes;
+    const scored: Array<{ score: number; n: PersonalNote }> = [];
+    for (const n of notes) {
+      const titleSc = scoreTextField(n.title, compiled, {
+        exact: 1050,
+        startWord: 940,
+        prefix: 820,
+        word: 720,
+        wordPrefix: 560,
+        allTokens: 520,
+        substring: 340,
+      });
+      const folderSc = scoreTextField(n.folder, compiled, {
+        exact: 560,
+        startWord: 480,
+        prefix: 420,
+        word: 360,
+        wordPrefix: 280,
+        allTokens: 260,
+        substring: 160,
+      });
+      const bodySc =
+        titleSc < 720
+          ? scoreTextField(n.content, compiled, {
+              exact: 520,
+              startWord: 460,
+              prefix: 400,
+              word: 360,
+              wordPrefix: 240,
+              allTokens: 260,
+              substring: 130,
+            })
+          : 0;
+      const best = Math.max(titleSc, folderSc, bodySc);
+      if (best > 0) scored.push({ score: best, n });
+    }
+    scored.sort((a, b) => b.score - a.score || (b.n.updatedAt || '').localeCompare(a.n.updatedAt || ''));
+    return scored.map((x) => x.n);
   }, [notes, search]);
 
   const active = notes.find((n) => n.id === selectedNoteId) || filtered[0] || null;
@@ -974,14 +1031,45 @@ export const ResearchLibraryView: React.FC<{
   }, [mobileInitialDetail, selectedDocId]);
 
   const filteredDocs = useMemo(() => {
-    const q = librarySearch.trim().toLowerCase();
-    if (!q) return docs;
-    return docs.filter(
-      (d) =>
-        d.title.toLowerCase().includes(q) ||
-        d.fileName.toLowerCase().includes(q) ||
-        d.extractedText.toLowerCase().includes(q)
-    );
+    const compiled = compileSearchQuery(librarySearch);
+    if (!compiled.folded) return docs;
+    const scored: Array<{ score: number; d: LibraryDocument }> = [];
+    for (const d of docs) {
+      const titleSc = scoreTextField(d.title, compiled, {
+        exact: 1050,
+        startWord: 940,
+        prefix: 820,
+        word: 720,
+        wordPrefix: 560,
+        allTokens: 520,
+        substring: 340,
+      });
+      const fileSc = scoreTextField(d.fileName, compiled, {
+        exact: 860,
+        startWord: 760,
+        prefix: 660,
+        word: 580,
+        wordPrefix: 440,
+        allTokens: 400,
+        substring: 260,
+      });
+      const bodySc =
+        Math.max(titleSc, fileSc) < 660
+          ? scoreTextField(d.extractedText, compiled, {
+              exact: 520,
+              startWord: 460,
+              prefix: 400,
+              word: 360,
+              wordPrefix: 240,
+              allTokens: 260,
+              substring: 130,
+            })
+          : 0;
+      const best = Math.max(titleSc, fileSc, bodySc);
+      if (best > 0) scored.push({ score: best, d });
+    }
+    scored.sort((a, b) => b.score - a.score || (b.d.createdAt || '').localeCompare(a.d.createdAt || ''));
+    return scored.map((x) => x.d);
   }, [docs, librarySearch]);
 
   const active = docs.find((d) => d.id === selectedDocId) || filteredDocs[0] || null;
@@ -1247,21 +1335,43 @@ export const WordStudiesView: React.FC<{
     loadStrongsOccurrences().then(setOccMap);
   }, []);
 
+  const lexIndex = useMemo(() => buildLexiconSearchIndex(words), [words]);
+
+  const occCounts = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const [sn, rows] of Object.entries(occMap)) {
+      let sum = 0;
+      for (const [, c] of rows) sum += c;
+      out[sn] = sum;
+    }
+    return out;
+  }, [occMap]);
+
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return words
-      .filter((w) => {
-        if (lang !== 'ALL' && w.language.toLowerCase() !== lang.toLowerCase()) return false;
-        if (!q) return true;
-        return (
-          w.strongsNumber.toLowerCase().includes(q) ||
-          w.transliteration.toLowerCase().includes(q) ||
-          w.shortDefinition.toLowerCase().includes(q) ||
-          w.originalScript.includes(q)
-        );
-      })
-      .slice(0, 180);
-  }, [words, query, lang]);
+    const compiled = compileSearchQuery(query);
+    if (!compiled.folded) {
+      return words
+        .filter((w) => lang === 'ALL' || w.language.toLowerCase() === lang.toLowerCase())
+        .slice(0, 180);
+    }
+    const scored: Array<{ score: number; occ: number; w: LexiconWord }> = [];
+    for (const idx of lexIndex) {
+      const w = idx.word;
+      if (lang !== 'ALL' && w.language.toLowerCase() !== lang.toLowerCase()) continue;
+      const occ = occCounts[w.strongsNumber] || 0;
+      const score = scoreIndexedLexiconWord(idx, compiled, occ);
+      if (score > 0) scored.push({ score, occ, w });
+    }
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.occ !== a.occ) return b.occ - a.occ;
+      if (a.w.transliteration.length !== b.w.transliteration.length) {
+        return a.w.transliteration.length - b.w.transliteration.length;
+      }
+      return a.w.strongsNumber.localeCompare(b.w.strongsNumber);
+    });
+    return scored.slice(0, 180).map((x) => x.w);
+  }, [words, lexIndex, occCounts, query, lang]);
 
   const active = words.find((w) => w.strongsNumber === selectedStrongs) || filtered[0];
   const rawOccs = active ? occMap[active.strongsNumber] || [] : [];
@@ -1745,19 +1855,44 @@ export const SermonsView: React.FC<{
   }, [sermons, selectedVerseId, currentChapPrefix, currentBookPrefix]);
 
   const filteredDirectorySpeakers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return speakerDirectory.slice(0, 200);
-    return speakerDirectory.filter((sp) => sp.name.toLowerCase().includes(q)).slice(0, 200);
+    const compiled = compileSearchQuery(search);
+    if (!compiled.folded) return speakerDirectory.slice(0, 200);
+    const scored: Array<{ score: number; sp: { name: string; count: number } }> = [];
+    for (const sp of speakerDirectory) {
+      const sc = scoreTextField(sp.name, compiled);
+      if (sc > 0) scored.push({ score: sc, sp });
+    }
+    scored.sort((a, b) => b.score - a.score || b.sp.count - a.sp.count || a.sp.name.localeCompare(b.sp.name));
+    return scored.slice(0, 200).map((x) => x.sp);
   }, [speakerDirectory, search]);
 
   const filteredDirectoryTopics = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return topicDirectory.slice(0, 200);
-    return topicDirectory.filter((tp) => tp.name.toLowerCase().includes(q)).slice(0, 200);
+    const compiled = compileSearchQuery(search);
+    if (!compiled.folded) return topicDirectory.slice(0, 200);
+    const scored: Array<{ score: number; tp: { name: string; count: number } }> = [];
+    for (const tp of topicDirectory) {
+      const sc = scoreTextField(tp.name, compiled);
+      if (sc > 0) scored.push({ score: sc, tp });
+    }
+    scored.sort((a, b) => b.score - a.score || b.tp.count - a.tp.count || a.tp.name.localeCompare(b.tp.name));
+    return scored.slice(0, 200).map((x) => x.tp);
   }, [topicDirectory, search]);
 
+  // Pre-folded lowercase metadata per sermon for instant full-archive relevance ranking across 70,418 sermons
+  const sermonFoldedMeta = useMemo(() => {
+    const map = new Map<string, { title: string; speaker: string; topics: string[] }>();
+    for (const s of sermons) {
+      map.set(s.id, {
+        title: foldSearchText(s.title),
+        speaker: foldSearchText(s.speaker),
+        topics: s.topics.map((t) => foldSearchText(t)),
+      });
+    }
+    return map;
+  }, [sermons]);
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const compiled = compileSearchQuery(search);
     let pool: SermonItem[] = sermons;
     if (mode === 'passage') {
       pool = passageMatches.all;
@@ -1767,22 +1902,104 @@ export const SermonsView: React.FC<{
       pool = sermons.filter((s) => s.topics.includes(selectedTopicFilter));
     }
 
-    if (!q) return pool.slice(0, 200);
+    if (!compiled.folded) return pool.slice(0, 200);
 
-    const out: SermonItem[] = [];
+    const directRefs = new Set(extractScriptureReferences(search));
+    const qFolded = compiled.folded;
+    const scored: Array<{ score: number; s: SermonItem }> = [];
+
     for (const s of pool) {
-      if (
-        s.title.toLowerCase().includes(q) ||
-        s.speaker.toLowerCase().includes(q) ||
-        s.topics.some((t) => t.toLowerCase().includes(q)) ||
-        s.refs.some((r) => formatCanonicalRef(r).toLowerCase().includes(q))
-      ) {
-        out.push(s);
-        if (out.length >= 200) break;
+      const meta = sermonFoldedMeta.get(s.id);
+      const tLow = meta ? meta.title : foldSearchText(s.title);
+      const spLow = meta ? meta.speaker : foldSearchText(s.speaker);
+      const tpLows = meta ? meta.topics : s.topics.map((t) => foldSearchText(t));
+
+      let best = 0;
+
+      // 1. Direct Scripture passage match (e.g., searching "John 3:16" or "Romans 10:13")
+      if (directRefs.size > 0) {
+        for (const r of s.refs) {
+          if (directRefs.has(r)) {
+            best = 1150;
+            break;
+          }
+        }
+      }
+
+      // 2. Fast pre-check before running regex-based field scoring
+      const fastTitle = tLow.includes(qFolded) || (compiled.tokens.length >= 2 && compiled.tokens.every((tk) => tLow.includes(tk)));
+      const fastSpeaker = spLow.includes(qFolded) || (compiled.tokens.length >= 2 && compiled.tokens.every((tk) => spLow.includes(tk)));
+      const fastTopic = tpLows.some((tp) => tp.includes(qFolded));
+
+      if (fastTitle) {
+        best = Math.max(
+          best,
+          scoreFoldedField(tLow, compiled, {
+            exact: 1080,
+            startWord: 940,
+            prefix: 840,
+            word: 760,
+            wordPrefix: 600,
+            allTokens: 580,
+            substring: 340,
+          })
+        );
+      }
+      if (fastSpeaker) {
+        best = Math.max(
+          best,
+          scoreFoldedField(spLow, compiled, {
+            exact: 1020,
+            startWord: 900,
+            prefix: 800,
+            word: 740,
+            wordPrefix: 580,
+            allTokens: 540,
+            substring: 310,
+          })
+        );
+      }
+      if (fastTopic) {
+        for (const tp of tpLows) {
+          if (!tp.includes(qFolded)) continue;
+          best = Math.max(
+            best,
+            scoreFoldedField(tp, compiled, {
+              exact: 960,
+              startWord: 840,
+              prefix: 740,
+              word: 660,
+              wordPrefix: 520,
+              allTokens: 480,
+              substring: 280,
+            })
+          );
+        }
+      }
+      if (best === 0 && s.refs.length > 0) {
+        for (const r of s.refs) {
+          const refLow = formatCanonicalRef(r).toLowerCase();
+          if (refLow.includes(qFolded)) {
+            best = refLow === qFolded ? 1100 : refLow.startsWith(qFolded) ? 720 : 320;
+            break;
+          }
+        }
+      }
+
+      if (best > 0) {
+        // Gentle boost for full-transcript sermons within the same relevance tier
+        if (s.hasTranscript) best += 12;
+        scored.push({ score: best, s });
       }
     }
-    return out;
-  }, [sermons, passageMatches, search, mode, selectedSpeakerFilter, selectedTopicFilter]);
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.s.title.length !== b.s.title.length) return a.s.title.length - b.s.title.length;
+      return a.s.title.localeCompare(b.s.title);
+    });
+    return scored.slice(0, 200).map((x) => x.s);
+  }, [sermons, sermonFoldedMeta, passageMatches, search, mode, selectedSpeakerFilter, selectedTopicFilter]);
 
   const baseActive = useMemo(() => {
     if (selectedId) {

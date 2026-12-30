@@ -7,6 +7,13 @@ import {
 } from '../data/books';
 import { assertNoCloudAI, isLoopbackUrl } from './privacyGuard';
 import { findMatchingTopic, normalizeTopicKey } from './topicChainEngine';
+import {
+  buildLexiconSearchIndex,
+  compileSearchQuery,
+  scoreIndexedLexiconWord,
+  scorePerson,
+  scorePlace,
+} from './searchRanking';
 
 describe('IHS Nexus 360 Web Core Engines', () => {
   it('extracts and validates canonical Scripture references accurately', () => {
@@ -83,5 +90,44 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     );
     expect(mixed.displayText).toBe('The rock was Christ [literally, the spiritual Rock; cf. 1 Cor 10:4].');
     expect(mixed.refs).toEqual([{ canonicalId: '1CO.10.4', label: '1 Corinthians 10:4' }]);
+  });
+
+  it('ranks exact & diacritic-folded Strong’s Lexicon, People, and Places matches first', () => {
+    const words = [
+      { strongsNumber: 'H7237', language: 'Hebrew' as const, originalScript: 'רַבָּה', transliteration: 'Rabbâh', pronunciation: "rab-baw'", shortDefinition: 'Rabbah, Rabbath.', fullDefinition: 'Rabbah, the name of two places', rootWord: '' },
+      { strongsNumber: 'H7676', language: 'Hebrew' as const, originalScript: 'שַׁבָּת', transliteration: 'shabbâth', pronunciation: "shab-bawth'", shortDefinition: '([phrase] every) sabbath.', fullDefinition: 'intermission, i.e (specifically) the Sabbath', rootWord: '' },
+      { strongsNumber: 'H8593', language: 'Hebrew' as const, originalScript: 'תַּעַר', transliteration: 'taʻar', pronunciation: "tah'-ar", shortDefinition: '(pen-) knife, razor, scabbard, shave, sheath.', fullDefinition: 'a knife or razor; also a scabbard', rootWord: '' },
+      { strongsNumber: 'G4521', language: 'Greek' as const, originalScript: 'σάββατον', transliteration: 'sábbaton', pronunciation: '', shortDefinition: 'sabbath (day), week', fullDefinition: 'the Sabbath', rootWord: '' },
+      { strongsNumber: 'G5', language: 'Greek' as const, originalScript: 'Ἀββᾶ', transliteration: 'Abbâ', pronunciation: '', shortDefinition: 'Abba', fullDefinition: 'father as a vocative | KJV usage: Abba', rootWord: '' },
+      { strongsNumber: 'G912', language: 'Greek' as const, originalScript: 'Βαραββᾶς', transliteration: 'Barabbâs', pronunciation: '', shortDefinition: 'Barabbas', fullDefinition: 'Barabbas, an Israelite', rootWord: '' },
+      { strongsNumber: 'H2617', language: 'Hebrew' as const, originalScript: 'חֵסֵד', transliteration: 'chêçêd', pronunciation: "kheh'-sed", shortDefinition: 'favour, kindly, lovingkindness, mercy.', fullDefinition: 'kindness; piety', rootWord: '' },
+    ];
+    const index = buildLexiconSearchIndex(words);
+    const qAbba = compileSearchQuery('abba');
+    const rankedAbba = index
+      .map((item) => ({ sn: item.word.strongsNumber, sc: scoreIndexedLexiconWord(item, qAbba, item.word.strongsNumber === 'H7676' ? 108 : 3) }))
+      .filter((x) => x.sc > 0)
+      .sort((a, b) => b.sc - a.sc);
+    expect(rankedAbba[0].sn).toBe('G5');
+
+    // Strong's Hebrew samekh 'ç' transliteration matches "chesed" -> H2617 #1
+    const qChesed = compileSearchQuery('chesed');
+    const rankedChesed = index
+      .map((item) => ({ sn: item.word.strongsNumber, sc: scoreIndexedLexiconWord(item, qChesed, 240) }))
+      .filter((x) => x.sc > 0)
+      .sort((a, b) => b.sc - a.sc);
+    expect(rankedChesed[0].sn).toBe('H2617');
+
+    // Places: exact "Ur" outranks "Jerusalem" mentioning "during"/"buried"
+    const qUr = compileSearchQuery('ur');
+    const urScore = scorePlace({ id: 'pl-ur', name: 'Ur', type: 'City', desc: 'Birthplace of Abraham', lat: 30.96, lon: 46.1, vc: 5 }, qUr);
+    const jerScore = scorePlace({ id: 'pl-jer', name: 'Jerusalem', type: 'City', desc: 'Capital during David’s reign', lat: 31.78, lon: 35.23, vc: 800 }, qUr);
+    expect(urScore).toBeGreaterThan(jerScore);
+
+    // People: exact "David" outranks someone mentioning "David" in bio
+    const qDavid = compileSearchQuery('david');
+    const davidScore = scorePerson({ id: 'p-david', name: 'David', bio: 'King of Israel', vc: 950, rels: [] }, qDavid);
+    const aaronScore = scorePerson({ id: 'p-other', name: 'Abiathar', bio: 'Priest loyal to David', vc: 30, rels: [] }, qDavid);
+    expect(davidScore).toBeGreaterThan(aaronScore);
   });
 });
