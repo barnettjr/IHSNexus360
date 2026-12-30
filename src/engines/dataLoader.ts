@@ -53,6 +53,7 @@ export async function loadBibleTranslation(code: string): Promise<BibleTextData>
     BSB: 'bsb.json',
     WEB: 'web.json',
     ASV: 'asv.json',
+    LSV: 'lsv.json',
   };
 
   if (builtIns[upper]) {

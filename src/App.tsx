@@ -109,7 +109,7 @@ export function App() {
   const [selectedVerseId, setSelectedVerseId] = useState<string>(() => loadSaved('scriptura.verse', 'ROM.10.13'));
   const [primaryTranslation, setPrimaryTranslation] = useState<string>(() => loadSaved('scriptura.trans', 'KJV'));
   const [parallelTranslation, setParallelTranslation] = useState<string | null>(() => loadSaved('scriptura.parTrans', null));
-  const [availableTranslations, setAvailableTranslations] = useState<string[]>(['KJV', 'BSB', 'WEB', 'ASV']);
+  const [availableTranslations, setAvailableTranslations] = useState<string[]>(['KJV', 'BSB', 'WEB', 'ASV', 'LSV']);
   const [fontSize, setFontSize] = useState<number>(() => loadSaved('scriptura.fontSize', 16.5));
   const [useSerif, setUseSerif] = useState<boolean>(() => loadSaved('scriptura.serif', true));
   const [inspectorTab, setInspectorTab] = useState<'context' | 'commentary' | 'notes' | 'lexicon' | 'study'>('context');
@@ -204,7 +204,7 @@ export function App() {
     setTopics(loadedTopics);
     setNotes(loadedNotes);
     setLibraryDocs(loadedDocs);
-    const codes = ['KJV', 'BSB', 'WEB', 'ASV', ...customTrans.map((c) => c.code)];
+    const codes = ['KJV', 'BSB', 'WEB', 'ASV', 'LSV', ...customTrans.map((c) => c.code)];
     setAvailableTranslations(Array.from(new Set(codes)));
 
     // Seed a helpful starter note on first visit
@@ -497,7 +497,7 @@ export function App() {
     setSection('notes');
   };
 
-  const handleImportCustomBibleJson = async (file: File) => {
+  const handleImportCustomBibleJson = async (file: File): Promise<string | null> => {
     try {
       const rawText = (await file.text()).replace(/^\uFEFF/, '');
       const parsed = JSON.parse(rawText) as unknown;
@@ -513,8 +513,12 @@ export function App() {
         // 1. thiagobodruk/bible array format: [{ abbrev, name, chapters: [[...]] }, ...]
         if (parsed.length > 0 && typeof parsed[0] === 'object' && parsed[0] !== null && 'chapters' in parsed[0]) {
           parsed.forEach((item, idx) => {
-            if (item && typeof item === 'object' && Array.isArray((item as { chapters?: unknown }).chapters) && BOOKS[idx]) {
-              normalized[BOOKS[idx].id] = (item as { chapters: string[][] }).chapters;
+            if (item && typeof item === 'object' && Array.isArray((item as { chapters?: unknown }).chapters)) {
+              const objItem = item as { name?: string; abbrev?: string; chapters: string[][] };
+              const byName = objItem.name ? aliasMap[objItem.name.toLowerCase().trim()] : undefined;
+              const byAbbr = objItem.abbrev ? aliasMap[objItem.abbrev.toLowerCase().trim()] : undefined;
+              const bkId = byName || byAbbr || BOOKS[idx]?.id;
+              if (bkId) normalized[bkId] = objItem.chapters;
             }
           });
         } else {
@@ -580,13 +584,40 @@ export function App() {
       if (Object.keys(normalized).length === 0) {
         throw new Error('Unrecognized Bible JSON format. Expected IHS Nexus 360, thiagobodruk, keyed-chapter, or flat-verse JSON.');
       }
-      const code = file.name.replace(/\.json$/i, '').replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 12) || 'CUSTOM';
-      await userDb.customTranslations.put({ code, name: file.name.replace(/\.json$/i, ''), data: normalized, importedAt: new Date().toISOString() });
+      const KNOWN_NAMES: Record<string, string> = {
+        AMP: 'Amplified Bible',
+        CSB: 'Christian Standard Bible',
+        ESV: 'English Standard Version',
+        NIV: 'New International Version',
+        NKJV: 'New King James Version',
+        NLT: 'New Living Translation',
+        NASB: 'New American Standard Bible',
+        LSV: 'Literal Standard Version',
+        NRSV: 'New Revised Standard Version',
+        RSV: 'Revised Standard Version',
+        HCSB: 'Holman Christian Standard Bible',
+        MSG: 'The Message',
+      };
+      const baseName = file.name.replace(/\.json$/i, '').replace(/^(en|eng)[_-]/i, '');
+      const code = baseName.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 12) || 'CUSTOM';
+      const displayName = KNOWN_NAMES[code] || baseName;
+      await userDb.customTranslations.put({ code, name: displayName, data: normalized, importedAt: new Date().toISOString() });
       await reloadUserData();
       setPrimaryTranslation(code);
+      return code;
     } catch (err) {
-      alert(`Could not import Bible JSON: ${err instanceof Error ? err.message : String(err)}`);
+      alert(`Could not import ${file.name}: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
     }
+  };
+
+  const handleImportCustomBibleFiles = async (files: FileList | File[]): Promise<string[]> => {
+    const imported: string[] = [];
+    for (const f of Array.from(files)) {
+      const code = await handleImportCustomBibleJson(f);
+      if (code) imported.push(code);
+    }
+    return imported;
   };
 
   const handleDeleteCustomBible = async (code: string) => {
@@ -884,7 +915,7 @@ export function App() {
                 setSection('timeline');
               }}
               onGenerateFullStudySynthesis={handleGenerateFullStudySynthesis}
-              onImportCustomBibleJson={handleImportCustomBibleJson}
+              onImportCustomBibleFiles={handleImportCustomBibleFiles}
             />
           )}
 
@@ -1262,7 +1293,7 @@ export function App() {
               onSetFontSize={(sz) => setFontSize(Math.min(24, Math.max(12, sz)))}
               onToggleSerif={() => setUseSerif((v) => !v)}
               onSetPrimaryTranslation={setPrimaryTranslation}
-              onImportCustomBibleJson={handleImportCustomBibleJson}
+              onImportCustomBibleFiles={handleImportCustomBibleFiles}
               onDeleteCustomBible={handleDeleteCustomBible}
               onSetColorScheme={applyColorScheme}
               onUpdateAIConfig={setAiConfig}

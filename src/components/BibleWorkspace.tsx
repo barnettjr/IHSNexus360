@@ -60,7 +60,7 @@ interface Props {
   onOpenTimelineEvent: (eventId: string) => void;
   onPinVerseToTimeline: (canonicalId: string, verseText: string) => void;
   onGenerateFullStudySynthesis: (canonicalId: string) => void;
-  onImportCustomBibleJson: (file: File) => void;
+  onImportCustomBibleFiles: (files: FileList | File[]) => Promise<string[]>;
 }
 
 const HIGHLIGHT_COLORS: Record<string, string> = {
@@ -97,7 +97,7 @@ export const BibleWorkspace: React.FC<Props> = ({
   onOpenTimelineEvent,
   onPinVerseToTimeline,
   onGenerateFullStudySynthesis,
-  onImportCustomBibleJson,
+  onImportCustomBibleFiles,
 }) => {
   const [verses, setVerses] = useState<string[]>([]);
   const [parallelVerses, setParallelVerses] = useState<string[] | null>(null);
@@ -344,11 +344,11 @@ export const BibleWorkspace: React.FC<Props> = ({
           Import JSON
           <input
             type="file"
+            multiple
             accept=".json"
             className="hidden"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) onImportCustomBibleJson(f);
+              if (e.target.files && e.target.files.length > 0) onImportCustomBibleFiles(e.target.files);
               e.target.value = '';
             }}
           />
