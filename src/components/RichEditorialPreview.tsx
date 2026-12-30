@@ -9,7 +9,9 @@ interface Props {
   onNavigateVerse?: (canonicalId: string) => void;
 }
 
-type Block =
+export type TableAlign = 'left' | 'center' | 'right';
+
+export type EditorialBlock =
   | { type: 'h1'; text: string }
   | { type: 'h2'; text: string }
   | { type: 'h3'; text: string }
@@ -17,11 +19,57 @@ type Block =
   | { type: 'bullet'; text: string }
   | { type: 'numbered'; num: string; text: string }
   | { type: 'divider'; text: string }
+  | { type: 'table'; headers: string[]; alignments: TableAlign[]; rows: string[][]; text: string }
   | { type: 'paragraph'; text: string };
 
-function parseBlocks(content: string): Block[] {
+function splitTableRow(line: string): string[] {
+  let trimmed = line.trim();
+  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith('|') && !trimmed.endsWith('\\|')) trimmed = trimmed.slice(0, -1);
+
+  const cells: string[] = [];
+  let cur = '';
+  let inCode = false;
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === '\\' && trimmed[i + 1] === '|') {
+      cur += '|';
+      i++;
+    } else if (ch === '`') {
+      inCode = !inCode;
+      cur += ch;
+    } else if (ch === '|' && !inCode) {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+function isTableSeparatorLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|') || !trimmed.includes('-')) return false;
+  const cells = splitTableRow(trimmed);
+  if (cells.length === 0) return false;
+  return cells.every((c) => /^:?-{1,}:?$/.test(c.trim()));
+}
+
+function parseTableAlignments(line: string, colCount: number): TableAlign[] {
+  const cells = splitTableRow(line);
+  return Array.from({ length: colCount }, (_, i) => {
+    const cell = (cells[i] || '').trim();
+    if (cell.startsWith(':') && cell.endsWith(':')) return 'center';
+    if (cell.endsWith(':')) return 'right';
+    return 'left';
+  });
+}
+
+export function parseEditorialBlocks(content: string): EditorialBlock[] {
   const lines = content.replace(/\r\n/g, '\n').split('\n');
-  const out: Block[] = [];
+  const out: EditorialBlock[] = [];
   let paraBuf: string[] = [];
 
   const flush = () => {
@@ -30,12 +78,34 @@ function parseBlocks(content: string): Block[] {
     paraBuf = [];
   };
 
-  for (const rawLine of lines) {
-    const t = rawLine.trim();
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
     if (!t) {
       flush();
       continue;
     }
+
+    // GFM Markdown Table: header row containing '|' followed by a valid separator row (e.g. |---|---|)
+    if (t.includes('|') && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1])) {
+      flush();
+      const headers = splitTableRow(t);
+      const alignments = parseTableAlignments(lines[i + 1], headers.length);
+      const rows: string[][] = [];
+      let j = i + 2;
+      while (j < lines.length) {
+        const rowLine = lines[j].trim();
+        if (!rowLine || !rowLine.includes('|') || isTableSeparatorLine(rowLine)) break;
+        const rawCells = splitTableRow(rowLine);
+        const normalized = Array.from({ length: headers.length }, (_, col) => rawCells[col] ?? '');
+        rows.push(normalized);
+        j++;
+      }
+      const flatText = [headers.join(' '), ...rows.map((r) => r.join(' '))].join(' ');
+      out.push({ type: 'table', headers, alignments, rows, text: flatText });
+      i = j - 1;
+      continue;
+    }
+
     if (t === '---' || t === '***' || t === '___') {
       flush();
       out.push({ type: 'divider', text: '' });
@@ -151,6 +221,12 @@ function renderInline(
   return parts;
 }
 
+const ALIGN_CLASS: Record<TableAlign, string> = {
+  left: 'text-left',
+  center: 'text-center',
+  right: 'text-right',
+};
+
 export const RichEditorialPreview: React.FC<Props> = ({
   content,
   fontSize = 15,
@@ -159,7 +235,7 @@ export const RichEditorialPreview: React.FC<Props> = ({
   onNavigateVerse,
 }) => {
   const q = highlightQuery.trim().toLowerCase();
-  const blocks = React.useMemo(() => parseBlocks(content), [content]);
+  const blocks = React.useMemo(() => parseEditorialBlocks(content), [content]);
   const visible = React.useMemo(
     () => (q && filterMatchesOnly ? blocks.filter((b) => b.text.toLowerCase().includes(q)) : blocks),
     [blocks, q, filterMatchesOnly]
@@ -229,6 +305,52 @@ export const RichEditorialPreview: React.FC<Props> = ({
               </div>
             )}
             {b.type === 'divider' && <hr className="border-[var(--border-warm)] my-3" />}
+            {b.type === 'table' && (
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label={b.headers.join(', ') || 'Study table'}
+                className="editorial-table-wrap my-2"
+              >
+                <table
+                  className={`editorial-table font-serif-editorial ${
+                    b.headers.length >= 3 ? 'editorial-table-stack' : ''
+                  }`}
+                  style={{ fontSize: Math.max(13, fontSize - 1) }}
+                >
+                  <thead>
+                    <tr>
+                      {b.headers.map((h, ci) => (
+                        <th key={ci} scope="col" className={ALIGN_CLASS[b.alignments[ci] || 'left']}>
+                          {renderInline(h, onNavigateVerse)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.rows.map((row, ri) => (
+                      <tr key={ri}>
+                        {row.map((cell, ci) =>
+                          ci === 0 ? (
+                            <th key={ci} scope="row" className={ALIGN_CLASS[b.alignments[ci] || 'left']}>
+                              {renderInline(cell, onNavigateVerse)}
+                            </th>
+                          ) : (
+                            <td
+                              key={ci}
+                              data-label={b.headers[ci] || ''}
+                              className={ALIGN_CLASS[b.alignments[ci] || 'left']}
+                            >
+                              {renderInline(cell, onNavigateVerse)}
+                            </td>
+                          )
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             {b.type === 'paragraph' && (
               <p className="font-serif-editorial leading-[1.72] text-[var(--ink-primary)]" style={{ fontSize }}>
                 {renderInline(b.text, onNavigateVerse)}

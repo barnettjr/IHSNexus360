@@ -95,6 +95,113 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* Responsive Markdown Preview Tables (Modern Web Guidance) */
+.editorial-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(520px, 72vh);
+  container-type: inline-size;
+  border: 1px solid var(--border-warm);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.editorial-table-wrap:focus-visible {
+  outline: 2px solid var(--bronze-btn);
+  outline-offset: 2px;
+}
+
+.editorial-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.editorial-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.editorial-table thead th {
+  background: var(--bg-toolbar);
+  color: var(--ink-primary);
+  font-weight: 700;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1.5px solid var(--border-selected);
+  white-space: normal;
+}
+
+.editorial-table tbody th,
+.editorial-table tbody td {
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-warm) 75%, transparent);
+  vertical-align: top;
+  color: var(--ink-primary);
+  line-height: 1.55;
+}
+
+.editorial-table tbody th {
+  font-weight: 600;
+  text-align: inherit;
+}
+
+.editorial-table tbody tr:last-child th,
+.editorial-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.editorial-table tbody tr:nth-child(even) th,
+.editorial-table tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--bg-insight) 55%, transparent);
+}
+
+/* Stack 3+ column tables into readable labeled cards on narrow mobile containers */
+@container (width < 480px) {
+  .editorial-table-stack,
+  .editorial-table-stack thead,
+  .editorial-table-stack tbody,
+  .editorial-table-stack tr,
+  .editorial-table-stack th,
+  .editorial-table-stack td {
+    display: block;
+    width: 100%;
+  }
+
+  .editorial-table-stack thead {
+    display: none;
+  }
+
+  .editorial-table-stack tbody tr {
+    border-bottom: 1px solid var(--border-warm);
+    padding: 0.45rem 0;
+  }
+
+  .editorial-table-stack tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .editorial-table-stack tbody th,
+  .editorial-table-stack tbody td {
+    border-bottom: none;
+    padding: 0.3rem 0.85rem;
+    text-align: left !important;
+  }
+
+  .editorial-table-stack tbody th {
+    background: var(--bg-toolbar) !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--border-warm) 75%, transparent);
+    padding: 0.45rem 0.85rem;
+  }
+
+  .editorial-table-stack tbody td::before {
+    content: attr(data-label) ": ";
+    font-weight: 700;
+    color: var(--bronze-btn);
+  }
+}
+
 /* Subtle custom scrollbars */
 ::-webkit-scrollbar {
   width: 8px;

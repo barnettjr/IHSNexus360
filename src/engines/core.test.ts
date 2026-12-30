@@ -8,6 +8,7 @@ import {
 } from '../data/books';
 import { assertNoCloudAI, isLoopbackUrl } from './privacyGuard';
 import { findMatchingTopic, normalizeTopicKey } from './topicChainEngine';
+import { parseEditorialBlocks } from '../components/RichEditorialPreview';
 import {
   buildLexiconSearchIndex,
   compileSearchQuery,
@@ -155,5 +156,38 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     expect(matched).toEqual(['t-end', 't-sc']);
     expect(matched).not.toContain('t-ader');
     expect(matched).not.toContain('t-adin');
+  });
+
+  it('parses GFM Markdown tables (headers, alignments, rows, and inline cells) for Preview mode', () => {
+    const md = [
+      '## Daniel 2 Statue',
+      '| Material | Traditional Interpretation |',
+      '|---|---|',
+      '| Gold | Babylon |',
+      '| Silver | Medo-Persia |',
+      '| Bronze | Greece |',
+      '| Iron | Rome |',
+      '| Iron mixed with clay | A divided or unstable final phase |',
+    ].join('\n');
+
+    const blocks = parseEditorialBlocks(md);
+    expect(blocks.length).toBe(2);
+    expect(blocks[0]).toEqual({ type: 'h2', text: 'Daniel 2 Statue' });
+    expect(blocks[1].type).toBe('table');
+    if (blocks[1].type === 'table') {
+      expect(blocks[1].headers).toEqual(['Material', 'Traditional Interpretation']);
+      expect(blocks[1].alignments).toEqual(['left', 'left']);
+      expect(blocks[1].rows.length).toBe(5);
+      expect(blocks[1].rows[0]).toEqual(['Gold', 'Babylon']);
+      expect(blocks[1].rows[4]).toEqual(['Iron mixed with clay', 'A divided or unstable final phase']);
+    }
+
+    // Also supports explicit alignments and pipe tables without outer pipes
+    const aligned = parseEditorialBlocks('Book | Chapter | Count\n:--- | :---: | ---:\nDaniel | Daniel 2:31 | 12');
+    expect(aligned.length).toBe(1);
+    if (aligned[0].type === 'table') {
+      expect(aligned[0].alignments).toEqual(['left', 'center', 'right']);
+      expect(aligned[0].rows[0]).toEqual(['Daniel', 'Daniel 2:31', '12']);
+    }
   });
 });
