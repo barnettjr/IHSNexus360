@@ -40,6 +40,7 @@ import { BOOK_CHRONOLOGY, BOOKS, extractScriptureReferences, formatCanonicalRef,
 import { loadBibleTranslation, loadTopics } from './engines/dataLoader';
 import { askLocalStudyAssistant, generateFullVerseStudySynthesis } from './engines/localAIEngine';
 import { ingestLocalBrowserDocument } from './engines/searchAndOcrEngine';
+import { matchRelevantTopicsForDocument } from './engines/searchRanking';
 import { buildLocalTopicConnections, findMatchingTopic } from './engines/topicChainEngine';
 import {
   disconnectPersonalGoogleDrive,
@@ -479,6 +480,8 @@ export function App() {
     links?: { linkedTopicIds?: string[]; linkedEntityIds?: string[] }
   ) => {
     const refs = extractScriptureReferences(`${title}\n${initialContent}`);
+    const autoTopics = matchRelevantTopicsForDocument(title, initialContent, refs, topics, 10);
+    const mergedTopics = Array.from(new Set([...(links?.linkedTopicIds || []), ...autoTopics])).slice(0, 12);
     const note: PersonalNote = {
       id: safeRandomId('note'),
       title,
@@ -486,7 +489,7 @@ export function App() {
       content: initialContent,
       tags: [],
       linkedRefs: refs,
-      linkedTopicIds: links?.linkedTopicIds || [],
+      linkedTopicIds: mergedTopics,
       linkedEntityIds: links?.linkedEntityIds || [],
       revision: 1,
       createdAt: new Date().toISOString(),

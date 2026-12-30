@@ -1,5 +1,5 @@
 import React from 'react';
-import { extractScriptureReferences, formatCanonicalRef } from '../data/books';
+import { findScriptureRefSpans, formatCanonicalRef } from '../data/books';
 
 interface Props {
   content: string;
@@ -67,25 +67,76 @@ function parseBlocks(content: string): Block[] {
 }
 
 /**
- * Pure-React inline Markdown formatter (bold, italic, inline code) — zero raw innerHTML!
+ * Turns canonical Scripture references directly inside plain text spans into crisp inline clickable chips.
  */
-function renderInline(text: string): React.ReactNode[] {
+function linkifyScriptureText(
+  text: string,
+  keyPrefix: string,
+  onNavigateVerse?: (canonicalId: string) => void
+): React.ReactNode[] {
+  if (!onNavigateVerse || !text || !/\d:\d/.test(text)) return [text];
+  const spans = findScriptureRefSpans(text);
+  if (spans.length === 0) return [text];
+
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  for (let i = 0; i < spans.length; i++) {
+    const sp = spans[i];
+    if (sp.start > last) out.push(text.slice(last, sp.start));
+    out.push(
+      <button
+        key={`${keyPrefix}-r${i}`}
+        type="button"
+        title={`Open ${formatCanonicalRef(sp.canonicalId)} in Bible Reader`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onNavigateVerse(sp.canonicalId);
+        }}
+        className="inline-flex items-baseline px-1.5 py-0 mx-0.5 rounded-md bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:bg-[var(--bronze-btn)] hover:text-white hover:border-[var(--bronze-btn)] font-semibold not-italic cursor-pointer transition-colors align-baseline"
+        style={{ fontSize: '0.9em', lineHeight: 1.35 }}
+      >
+        {sp.raw}
+      </button>
+    );
+    last = sp.end;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+/**
+ * Pure-React inline Markdown formatter (bold, italic, inline code, AND inline clickable Scripture links) — zero raw innerHTML!
+ */
+function renderInline(
+  text: string,
+  onNavigateVerse?: (canonicalId: string) => void
+): React.ReactNode[] {
   const parts: React.ReactNode[] = [];
   const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let key = 0;
   while ((m = regex.exec(text)) !== null) {
-    if (m.index > last) parts.push(text.slice(last, m.index));
+    if (m.index > last) {
+      parts.push(...linkifyScriptureText(text.slice(last, m.index), `p${key++}`, onNavigateVerse));
+    }
     const tok = m[0];
     if (tok.startsWith('**') && tok.endsWith('**')) {
-      parts.push(<strong key={key++} className="font-semibold">{tok.slice(2, -2)}</strong>);
+      parts.push(
+        <strong key={`b${key++}`} className="font-semibold">
+          {linkifyScriptureText(tok.slice(2, -2), `bi${key}`, onNavigateVerse)}
+        </strong>
+      );
     } else if (tok.startsWith('*') && tok.endsWith('*')) {
-      parts.push(<em key={key++} className="italic">{tok.slice(1, -1)}</em>);
+      parts.push(
+        <em key={`i${key++}`} className="italic">
+          {linkifyScriptureText(tok.slice(1, -1), `ii${key}`, onNavigateVerse)}
+        </em>
+      );
     } else if (tok.startsWith('`') && tok.endsWith('`')) {
       parts.push(
         <code
-          key={key++}
+          key={`c${key++}`}
           className="px-1.5 py-0.5 rounded text-[0.88em] font-mono bg-[var(--bg-insight)] text-[var(--bronze-btn)]"
         >
           {tok.slice(1, -1)}
@@ -94,7 +145,9 @@ function renderInline(text: string): React.ReactNode[] {
     }
     last = m.index + tok.length;
   }
-  if (last < text.length) parts.push(text.slice(last));
+  if (last < text.length) {
+    parts.push(...linkifyScriptureText(text.slice(last), `t${key++}`, onNavigateVerse));
+  }
   return parts;
 }
 
@@ -124,7 +177,6 @@ export const RichEditorialPreview: React.FC<Props> = ({
     <div className="w-full min-w-0 max-w-[840px] space-y-3.5 select-text break-words [overflow-wrap:anywhere]">
       {visible.map((b, idx) => {
         const isMatch = Boolean(q && b.text.toLowerCase().includes(q));
-        const refs = onNavigateVerse && b.text ? extractScriptureReferences(b.text).slice(0, 6) : [];
 
         return (
           <div
@@ -138,20 +190,20 @@ export const RichEditorialPreview: React.FC<Props> = ({
             {b.type === 'h1' && (
               <div className="pt-2 pb-1 border-b border-[var(--gold-accent)]/40">
                 <h1 className="font-serif-editorial font-bold text-[var(--ink-primary)]" style={{ fontSize: fontSize + 10 }}>
-                  {renderInline(b.text)}
+                  {renderInline(b.text, onNavigateVerse)}
                 </h1>
               </div>
             )}
             {b.type === 'h2' && (
               <div className="pt-3 pb-1 border-b border-[var(--border-warm)]">
                 <h2 className="font-serif-editorial font-bold text-[var(--ink-primary)]" style={{ fontSize: fontSize + 5 }}>
-                  {renderInline(b.text)}
+                  {renderInline(b.text, onNavigateVerse)}
                 </h2>
               </div>
             )}
             {b.type === 'h3' && (
               <h3 className="pt-2 font-serif-editorial font-bold text-[var(--bronze-btn)]" style={{ fontSize: fontSize + 2 }}>
-                {renderInline(b.text)}
+                {renderInline(b.text, onNavigateVerse)}
               </h3>
             )}
             {b.type === 'quote' && (
@@ -159,13 +211,13 @@ export const RichEditorialPreview: React.FC<Props> = ({
                 className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-4 py-2.5 rounded-r-lg italic font-serif-editorial text-[var(--ink-primary)] leading-relaxed"
                 style={{ fontSize }}
               >
-                {renderInline(b.text)}
+                {renderInline(b.text, onNavigateVerse)}
               </blockquote>
             )}
             {b.type === 'bullet' && (
               <div className="flex items-start gap-2.5 pl-1 sm:pl-2 font-serif-editorial leading-relaxed min-w-0" style={{ fontSize }}>
                 <span className="mt-2.5 w-1.5 h-1.5 rounded-full bg-[var(--bronze-btn)] shrink-0" />
-                <div className="min-w-0 flex-1">{renderInline(b.text)}</div>
+                <div className="min-w-0 flex-1">{renderInline(b.text, onNavigateVerse)}</div>
               </div>
             )}
             {b.type === 'numbered' && (
@@ -173,29 +225,14 @@ export const RichEditorialPreview: React.FC<Props> = ({
                 <span className="font-mono font-bold text-[var(--bronze-btn)] min-w-[24px] text-right shrink-0">
                   {b.num}
                 </span>
-                <div className="min-w-0 flex-1">{renderInline(b.text)}</div>
+                <div className="min-w-0 flex-1">{renderInline(b.text, onNavigateVerse)}</div>
               </div>
             )}
             {b.type === 'divider' && <hr className="border-[var(--border-warm)] my-3" />}
             {b.type === 'paragraph' && (
               <p className="font-serif-editorial leading-[1.72] text-[var(--ink-primary)]" style={{ fontSize }}>
-                {renderInline(b.text)}
+                {renderInline(b.text, onNavigateVerse)}
               </p>
-            )}
-
-            {refs.length > 0 && onNavigateVerse && (
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {refs.map((cid) => (
-                  <button
-                    key={cid}
-                    type="button"
-                    onClick={() => onNavigateVerse(cid)}
-                    className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
-                  >
-                    {formatCanonicalRef(cid)} →
-                  </button>
-                ))}
-              </div>
             )}
           </div>
         );

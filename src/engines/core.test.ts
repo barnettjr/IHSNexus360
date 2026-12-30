@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractScriptureReferences,
+  findScriptureRefSpans,
   formatCanonicalRef,
   parseVerseEmbeddedReferences,
   validateScriptureReferences,
@@ -10,6 +11,7 @@ import { findMatchingTopic, normalizeTopicKey } from './topicChainEngine';
 import {
   buildLexiconSearchIndex,
   compileSearchQuery,
+  matchRelevantTopicsForDocument,
   scoreIndexedLexiconWord,
   scorePerson,
   scorePlace,
@@ -129,5 +131,29 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     const davidScore = scorePerson({ id: 'p-david', name: 'David', bio: 'King of Israel', vc: 950, rels: [] }, qDavid);
     const aaronScore = scorePerson({ id: 'p-other', name: 'Abiathar', bio: 'Priest loyal to David', vc: 30, rels: [] }, qDavid);
     expect(davidScore).toBeGreaterThan(aaronScore);
+  });
+
+  it('finds inline Scripture spans accurately and prevents false-positive substring topic links like Ader/Adin', () => {
+    const spans = findScriptureRefSpans('See Genesis 3:15 and Revelation 21:1-4 (time is 3:15).');
+    expect(spans.map((s) => ({ raw: s.raw, cid: s.canonicalId }))).toEqual([
+      { raw: 'Genesis 3:15', cid: 'GEN.3.15' },
+      { raw: 'Revelation 21:1-4', cid: 'REV.21.1' },
+    ]);
+
+    const matched = matchRelevantTopicsForDocument(
+      'End Times - Deep Study',
+      'A careful reader and leader studying Revelation 21:1, Matthew 24:30, and Daniel 12:1.',
+      ['REV.21.1', 'MAT.24.30', 'DAN.12.1'],
+      [
+        { id: 't-ader', chainNumber: 95, name: 'Ader', category: 'People', description: '', keyVerses: [], relatedTopics: [] },
+        { id: 't-adin', chainNumber: 97, name: 'Adin', category: 'People', description: '', keyVerses: [], relatedTopics: [] },
+        { id: 't-end', chainNumber: 5334, name: 'End Times', category: 'Prophecy', description: '', keyVerses: ['REV.21.1', 'MAT.24.30'], relatedTopics: [] },
+        { id: 't-sc', chainNumber: 3200, name: 'Second Coming', category: 'Prophecy', description: '', keyVerses: ['MAT.24.30', 'REV.21.1', 'DAN.12.1'], relatedTopics: [] },
+      ],
+      10
+    );
+    expect(matched).toEqual(['t-end', 't-sc']);
+    expect(matched).not.toContain('t-ader');
+    expect(matched).not.toContain('t-adin');
   });
 });

@@ -470,3 +470,63 @@ export function scorePlace(place: BiblicalPlace, q: CompiledSearchQuery): number
   const vc = place.vc ?? place.verses?.length ?? 0;
   return best + Math.min(35, Math.log10(vc + 1) * 14);
 }
+
+/**
+ * Matches the most relevant Thompson Chain topics for a Personal Note or Research Library document
+ * using whole-word boundaries (preventing false positives like "#95 Ader" inside "leader" or
+ * "#97 Adin" inside "reading") and ranking by title match, body mentions, and shared Scripture verses.
+ */
+export function matchRelevantTopicsForDocument(
+  title: string,
+  content: string,
+  linkedRefs: string[],
+  topics: BiblicalTopic[],
+  limit = 10
+): string[] {
+  const foldedTitle = foldSearchText(title);
+  const foldedBody = foldSearchText(content);
+  const refSet = new Set(linkedRefs);
+  const scored: Array<{ score: number; sharedVerses: number; id: string }> = [];
+
+  for (const tp of topics) {
+    const nameFolded = foldSearchText(tp.name);
+    if (nameFolded.length < 3) continue;
+
+    let score = 0;
+    let sharedVerses = 0;
+
+    // 1. Canonical Scripture overlap (strongest objective link!)
+    if (refSet.size > 0 && tp.keyVerses.length > 0) {
+      for (const v of tp.keyVerses) {
+        if (refSet.has(v)) sharedVerses++;
+      }
+      if (sharedVerses > 0) {
+        score += sharedVerses * 28;
+      }
+    }
+
+    // 2. Whole-word title & body match (strictly requires non-letter boundaries!)
+    const inTitleSub = foldedTitle.includes(nameFolded);
+    const inBodySub = nameFolded.length >= 4 && foldedBody.includes(nameFolded);
+    if (inTitleSub || inBodySub) {
+      const rx = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegex(nameFolded)}(?:$|[^\\p{L}\\p{N}])`, 'u');
+      if (inTitleSub && rx.test(foldedTitle)) {
+        score += 140;
+      }
+      if (inBodySub && rx.test(foldedBody)) {
+        // Longer/multi-word topic names are more specific than short 4-char words
+        score += nameFolded.includes(' ') ? 70 : nameFolded.length >= 6 ? 48 : 34;
+      }
+    }
+
+    // Require either a whole-word name match or at least 2 shared verses (or 1 shared verse on small notes)
+    const minThreshold = refSet.size >= 15 ? 48 : 28;
+    if (score >= minThreshold) {
+      scored.push({ score, sharedVerses, id: tp.id });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || b.sharedVerses - a.sharedVerses);
+  return scored.slice(0, limit).map((x) => x.id);
+}
+

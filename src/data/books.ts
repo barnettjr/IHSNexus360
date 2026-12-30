@@ -116,22 +116,54 @@ const REF_REGEX = new RegExp(`\\b(${BOOK_PATTERN})\\.?\\s+(\\d{1,3}):(\\d{1,3})(
 export function extractScriptureReferences(text: string): string[] {
   const found: string[] = [];
   const seen = new Set<string>();
+  for (const span of findScriptureRefSpans(text)) {
+    if (!seen.has(span.canonicalId)) {
+      seen.add(span.canonicalId);
+      found.push(span.canonicalId);
+    }
+  }
+  return found;
+}
+
+export interface ScriptureRefSpan {
+  start: number;
+  end: number;
+  raw: string;
+  canonicalId: string;
+}
+
+const SPAN_REF_REGEX = new RegExp(
+  `\\b(${BOOK_PATTERN})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:[a-c]|ff?)?(?:[-–](?:(\\d{1,3}):)?(\\d{1,3})(?:[a-c]|ff?)?)?\\b`,
+  'gi'
+);
+const LOWERCASE_AMBIGUOUS_ALIASES = new Set(['is', 'am', 're']);
+
+/**
+ * Locates exact start/end character spans of valid canonical Scripture references in prose
+ * (e.g. "Genesis 3:15", "1 Corinthians 15:24-28", "Rev 21:1") for inline clickable link rendering.
+ */
+export function findScriptureRefSpans(text: string): ScriptureRefSpan[] {
+  if (!text || !/\d:\d/.test(text)) return [];
+  const spans: ScriptureRefSpan[] = [];
   let match: RegExpExecArray | null;
-  REF_REGEX.lastIndex = 0;
-  while ((match = REF_REGEX.exec(text)) !== null) {
-    const rawBook = match[1].toLowerCase().replace(/\s+/g, ' ').trim();
+  SPAN_REF_REGEX.lastIndex = 0;
+  while ((match = SPAN_REF_REGEX.exec(text)) !== null) {
+    const rawBookToken = match[1];
+    const rawBook = rawBookToken.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (LOWERCASE_AMBIGUOUS_ALIASES.has(rawBook) && rawBookToken === rawBook) continue;
     const book = ALIAS_TO_BOOK[rawBook];
     if (!book) continue;
     const ch = parseInt(match[2], 10);
     const vs = parseInt(match[3], 10);
     if (ch < 1 || ch > book.chapters || vs < 1 || vs > 176) continue;
-    const cid = `${book.id}.${ch}.${vs}`;
-    if (!seen.has(cid)) {
-      seen.add(cid);
-      found.push(cid);
-    }
+    spans.push({
+      start: match.index,
+      end: match.index + match[0].length,
+      raw: match[0],
+      canonicalId: `${book.id}.${ch}.${vs}`,
+    });
   }
-  return found;
+  return spans;
 }
 
 export function validateScriptureReferences(text: string): { valid: string[]; invalidRaw: string[] } {

@@ -46,12 +46,14 @@ import {
   buildLexiconSearchIndex,
   compileSearchQuery,
   foldSearchText,
+  matchRelevantTopicsForDocument,
   scoreFoldedField,
   scoreIndexedLexiconWord,
   scoreTextField,
 } from '../engines/searchRanking';
 import { findMatchingTopic } from '../engines/topicChainEngine';
 import { userDb } from '../db/storage';
+import { CollapsibleLinksBar } from './CollapsibleLinksBar';
 import { RichEditorialPreview } from './RichEditorialPreview';
 
 // ============================================================================
@@ -649,21 +651,12 @@ export const StudyAssistantView: React.FC<{
 
                 {res.citedRefs.length > 0 && (
                   <div className="pt-2 border-t border-[var(--border-warm)]">
-                    <div className="text-xs font-bold text-[var(--ink-secondary)] mb-1.5">
-                      Verified Supporting Scriptures ({res.citedRefs.length})
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {res.citedRefs.slice(0, 18).map((cid) => (
-                        <button
-                          key={cid}
-                          type="button"
-                          onClick={() => onNavigateVerse(cid)}
-                          className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
-                        >
-                          {formatCanonicalRef(cid)}
-                        </button>
-                      ))}
-                    </div>
+                    <CollapsibleLinksBar
+                      refs={res.citedRefs}
+                      resetKey={res.id}
+                      refsLabel="Verified Scriptures"
+                      onNavigateVerse={onNavigateVerse}
+                    />
                   </div>
                 )}
               </div>
@@ -768,17 +761,13 @@ export const PersonalNotesView: React.FC<{
     }
   }, [active?.id]);
 
-  // Auto-save with bidirectional Scripture & Topic linking
+  // Auto-save with accurate whole-word & verse-overlap Scripture & Topic linking
   useEffect(() => {
     if (!active) return;
     if (title === active.title && folder === active.folder && content === active.content) return;
     const t = setTimeout(() => {
       const refs = extractScriptureReferences(`${title}\n${content}`);
-      const low = `${title}\n${content}`.toLowerCase();
-      const linkedTopicIds = topics
-        .filter((tp) => tp.name.length >= 4 && (low.includes(tp.name.toLowerCase()) || refs.some((r) => tp.keyVerses.includes(r))))
-        .slice(0, 8)
-        .map((tp) => tp.id);
+      const linkedTopicIds = matchRelevantTopicsForDocument(title, content, refs, topics, 10);
       onSaveNote({
         ...active,
         title: title || 'Untitled Note',
@@ -793,7 +782,29 @@ export const PersonalNotesView: React.FC<{
     return () => clearTimeout(t);
   }, [title, folder, content]);
 
-  const activeLinkedTopics = active ? topics.filter((t) => active.linkedTopicIds.includes(t.id)) : [];
+  const topicById = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics]);
+  const activeLinkedTopics = useMemo(
+    () =>
+      active
+        ? active.linkedTopicIds
+            .map((id) => topicById.get(id))
+            .filter((t): t is BiblicalTopic => Boolean(t))
+        : [],
+    [active, topicById]
+  );
+
+  const handleRefreshNoteTopics = () => {
+    if (!active) return;
+    const refs = extractScriptureReferences(`${title}\n${content}`);
+    const linkedTopicIds = matchRelevantTopicsForDocument(title, content, refs, topics, 10);
+    onSaveNote({
+      ...active,
+      linkedRefs: refs,
+      linkedTopicIds,
+      revision: (active.revision || 1) + 1,
+      updatedAt: new Date().toISOString(),
+    });
+  };
 
   return (
     <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
@@ -938,28 +949,14 @@ export const PersonalNotesView: React.FC<{
               </div>
 
               {(active.linkedRefs.length > 0 || activeLinkedTopics.length > 0) && (
-                <div className="flex flex-wrap gap-1.5">
-                  {active.linkedRefs.map((cid) => (
-                    <button
-                      key={cid}
-                      type="button"
-                      onClick={() => onNavigateVerse(cid)}
-                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
-                    >
-                      {formatCanonicalRef(cid)}
-                    </button>
-                  ))}
-                  {activeLinkedTopics.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => onOpenTopic(t.id)}
-                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-800 dark:text-purple-300 border border-purple-500/25 cursor-pointer"
-                    >
-                      #{t.chainNumber} {t.name}
-                    </button>
-                  ))}
-                </div>
+                <CollapsibleLinksBar
+                  refs={active.linkedRefs}
+                  topics={activeLinkedTopics}
+                  resetKey={active.id}
+                  onNavigateVerse={onNavigateVerse}
+                  onOpenTopic={onOpenTopic}
+                  onRefreshTopics={handleRefreshNoteTopics}
+                />
               )}
             </div>
 
@@ -1194,32 +1191,16 @@ export const ResearchLibraryView: React.FC<{
                 </div>
               </div>
 
-              {active.linkedRefs.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {active.linkedRefs.slice(0, 20).map((cid) => (
-                    <button
-                      key={cid}
-                      type="button"
-                      onClick={() => onNavigateVerse(cid)}
-                      className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
-                    >
-                      {formatCanonicalRef(cid)}
-                    </button>
-                  ))}
-                  {topics
-                    .filter((t) => active.linkedTopicIds.includes(t.id))
-                    .slice(0, 8)
-                    .map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => onOpenTopic(t.id)}
-                        className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-800 dark:text-purple-300 cursor-pointer"
-                      >
-                        #{t.chainNumber} {t.name}
-                      </button>
-                    ))}
-                </div>
+              {(active.linkedRefs.length > 0 || active.linkedTopicIds.length > 0) && (
+                <CollapsibleLinksBar
+                  refs={active.linkedRefs}
+                  topics={active.linkedTopicIds
+                    .map((id) => topics.find((t) => t.id === id))
+                    .filter((t): t is BiblicalTopic => Boolean(t))}
+                  resetKey={active.id}
+                  onNavigateVerse={onNavigateVerse}
+                  onOpenTopic={onOpenTopic}
+                />
               )}
 
               {/* Enhanced Document Reader + Find in Document */}
@@ -2304,22 +2285,31 @@ export const SermonsView: React.FC<{
               {(active.refs.length > 0 || active.topics.length > 0) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {active.refs.length > 0 && (
-                    <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0">
                       <div className="text-xs font-bold text-[var(--ink-secondary)]">
                         Scripture Passages ({active.refs.length})
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {active.refs.map((cid) => (
-                          <button
-                            key={cid}
-                            type="button"
-                            onClick={() => onNavigateVerse(cid)}
-                            className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
-                          >
-                            {formatCanonicalRef(cid)} →
-                          </button>
-                        ))}
-                      </div>
+                      {active.refs.length > 12 ? (
+                        <CollapsibleLinksBar
+                          refs={active.refs}
+                          resetKey={active.id}
+                          refsLabel="Passages"
+                          onNavigateVerse={onNavigateVerse}
+                        />
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {active.refs.map((cid) => (
+                            <button
+                              key={cid}
+                              type="button"
+                              onClick={() => onNavigateVerse(cid)}
+                              className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                            >
+                              {formatCanonicalRef(cid)} →
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                   {active.topics.length > 0 && (

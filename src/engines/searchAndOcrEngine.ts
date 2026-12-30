@@ -12,6 +12,7 @@ import {
   compileSearchQuery,
   escapeRegex,
   foldSearchText,
+  matchRelevantTopicsForDocument,
   scoreIndexedLexiconWord,
   scorePerson,
   scorePlace,
@@ -427,15 +428,7 @@ export async function ingestLocalBrowserDocument(
   onProgress?.(0.88, 'Auto-linking Scripture references & Thompson Chain topics...');
   const linkedRefs = extractScriptureReferences(extractedText);
   const topics = await loadTopics();
-  const refSet = new Set(linkedRefs);
-  const lowText = `${title}\n${extractedText}`.toLowerCase();
-  const linkedTopicIds = topics
-    .filter((t) => {
-      if (refSet.size > 0 && t.keyVerses.some((v) => refSet.has(v))) return true;
-      return t.name.length >= 5 && lowText.includes(t.name.toLowerCase());
-    })
-    .slice(0, 15)
-    .map((t) => t.id);
+  const linkedTopicIds = matchRelevantTopicsForDocument(title, extractedText, linkedRefs, topics, 12);
 
   const doc: LibraryDocument = {
     id: `doc-${crypto.randomUUID().slice(0, 8)}`,
