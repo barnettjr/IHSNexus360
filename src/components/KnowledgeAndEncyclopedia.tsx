@@ -12,6 +12,7 @@ import {
   HardDrive,
   Lock,
   MapPin,
+  Mic,
   Minus,
   Navigation,
   Plus,
@@ -38,6 +39,7 @@ import type {
   LocalAIConfig,
   LocalAIProvider,
   PersonalNote,
+  SermonItem,
 } from '../types/models';
 import {
   findVersesMentioningName,
@@ -46,9 +48,11 @@ import {
   loadBibleTranslation,
   loadPeople,
   loadPlaces,
+  loadSermons,
   loadStepBibleInterlinear,
   loadTimelineEvents,
 } from '../engines/dataLoader';
+import { normalizeTopicKey } from '../engines/topicChainEngine';
 import { testLocalLLMConnection } from '../engines/localAIEngine';
 import { exportUserSnapshot, mergeUserSnapshot, userDb, type CustomTranslationRecord, type UserBackupPayload } from '../db/storage';
 import { decryptPayload, encryptPayload, type EncryptedEnvelope } from '../engines/cryptoAndDriveSync';
@@ -63,9 +67,11 @@ export const TopicsView: React.FC<{
   notes: PersonalNote[];
   mobileInitialDetail?: boolean;
   onSelectTopic: (id: string) => void;
-  onCreateTopic: (name: string, category: string, description: string) => void;
+  onCreateTopic: (name: string, category: string, description: string) => Promise<void>;
+  onRebuildTopicConnections: (topic: BiblicalTopic) => Promise<void>;
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
+  onOpenSermon: (sermonId: string) => void;
   onAddNoteForTopic: (topic: BiblicalTopic) => void;
   onAskLocalAI: (prompt: string) => void;
 }> = ({
@@ -76,8 +82,10 @@ export const TopicsView: React.FC<{
   mobileInitialDetail = false,
   onSelectTopic,
   onCreateTopic,
+  onRebuildTopicConnections,
   onNavigateVerse,
   onOpenNote,
+  onOpenSermon,
   onAddNoteForTopic,
   onAskLocalAI,
 }) => {
@@ -86,7 +94,14 @@ export const TopicsView: React.FC<{
   const [newCategory, setNewCategory] = useState('Theology');
   const [newDesc, setNewDesc] = useState('');
   const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
+  const [creatingTopic, setCreatingTopic] = useState(false);
+  const [rebuilding, setRebuilding] = useState(false);
+  const [sermons, setSermons] = useState<SermonItem[]>([]);
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    loadSermons().then(setSermons);
+  }, []);
 
   useEffect(() => {
     if (mobileInitialDetail) setMobileShowDetail(true);
@@ -134,6 +149,23 @@ export const TopicsView: React.FC<{
     const set = new Set(active.relatedTopics);
     return topics.filter((t) => set.has(t.id));
   }, [topics, active]);
+
+  const linkedSermons = useMemo(() => {
+    if (!active || sermons.length === 0) return [];
+    const norm = normalizeTopicKey(active.name);
+    const verseSet = new Set(active.keyVerses);
+    const scored: Array<{ s: SermonItem; score: number }> = [];
+    for (const s of sermons) {
+      let score = 0;
+      if (s.topics.some((t) => normalizeTopicKey(t) === norm)) score += 100;
+      else if (s.topics.some((t) => normalizeTopicKey(t).includes(norm) || (norm.length >= 5 && norm.includes(normalizeTopicKey(t))))) score += 60;
+      else if (normalizeTopicKey(s.title).includes(norm)) score += 45;
+      const sharedV = s.refs.filter((r) => verseSet.has(r)).length;
+      if (sharedV > 0) score += sharedV * 20;
+      if (score >= 40) scored.push({ s, score });
+    }
+    return scored.sort((a, b) => b.score - a.score).slice(0, 8).map((x) => x.s);
+  }, [active, sermons]);
 
   return (
     <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
@@ -243,6 +275,23 @@ export const TopicsView: React.FC<{
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
+                      disabled={rebuilding}
+                      onClick={async () => {
+                        setRebuilding(true);
+                        try {
+                          await onRebuildTopicConnections(active);
+                        } finally {
+                          setRebuilding(false);
+                        }
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--bronze-btn)] bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer disabled:opacity-55"
+                      title="Automatically discover & link Scriptures, related Thompson topics, notes, and sermons locally"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${rebuilding ? 'animate-spin' : ''}`} />
+                      {rebuilding ? 'Building Chain...' : active.keyVerses.length === 0 ? 'Auto-Build Chain' : 'Expand Chain'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onAddNoteForTopic(active)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
                     >
@@ -315,35 +364,88 @@ export const TopicsView: React.FC<{
                 </div>
               )}
 
+              {linkedSermons.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                    Related Sermons ({linkedSermons.length})
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {linkedSermons.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => onOpenSermon(s.id)}
+                        className="text-left p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer flex items-start gap-2.5 min-w-0"
+                      >
+                        <Mic className="w-4 h-4 text-[var(--bronze-btn)] shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[var(--ink-primary)] truncate">{s.title}</div>
+                          <div className="text-xs text-[var(--ink-secondary)] truncate">
+                            {s.speaker} {s.duration ? `· ${s.duration}` : ''}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2.5">
                 <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
                   Canonical Scripture Chain ({active.keyVerses.length} verses)
                 </h3>
-                {active.keyVerses.map((cid, idx) => (
-                  <button
-                    key={`${cid}-${idx}`}
-                    type="button"
-                    onClick={() => onNavigateVerse(cid)}
-                    className="w-full text-left p-3.5 sm:p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer flex items-start gap-3 min-w-0 overflow-hidden"
-                  >
-                    <span className="w-6 h-6 rounded-full bg-[var(--gold-accent)] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      {idx + 1}
-                    </span>
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="text-xs font-bold text-sky-800 dark:text-sky-300">{formatCanonicalRef(cid)}</span>
-                        {idx + 1 < active.keyVerses.length && (
-                          <span className="text-xs text-[var(--ink-secondary)]">
-                            Next → {formatCanonicalRef(active.keyVerses[idx + 1])}
-                          </span>
-                        )}
+                {active.keyVerses.length === 0 ? (
+                  <div className="p-5 rounded-2xl bg-[var(--bg-insight)] border border-[var(--border-selected)] text-center space-y-3">
+                    <p className="text-sm text-[var(--ink-primary)] font-semibold">
+                      No verses linked to &ldquo;{active.name}&rdquo; yet.
+                    </p>
+                    <p className="text-xs text-[var(--ink-secondary)]">
+                      Click below to automatically scan your local Bible, 5,333 Thompson Topics, Sermons, and Notes to build this topic&apos;s Scripture chain.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={rebuilding}
+                      onClick={async () => {
+                        setRebuilding(true);
+                        try {
+                          await onRebuildTopicConnections(active);
+                        } finally {
+                          setRebuilding(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer disabled:opacity-55"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${rebuilding ? 'animate-spin' : ''}`} />
+                      {rebuilding ? 'Building Chain...' : 'Auto-Build Scripture & Topic Chain'}
+                    </button>
+                  </div>
+                ) : (
+                  active.keyVerses.map((cid, idx) => (
+                    <button
+                      key={`${cid}-${idx}`}
+                      type="button"
+                      onClick={() => onNavigateVerse(cid)}
+                      className="w-full text-left p-3.5 sm:p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer flex items-start gap-3 min-w-0 overflow-hidden"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-[var(--gold-accent)] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="text-xs font-bold text-sky-800 dark:text-sky-300">{formatCanonicalRef(cid)}</span>
+                          {idx + 1 < active.keyVerses.length && (
+                            <span className="text-xs text-[var(--ink-secondary)]">
+                              Next → {formatCanonicalRef(active.keyVerses[idx + 1])}
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-serif-editorial text-sm text-[var(--ink-primary)] break-words">
+                          &ldquo;{getVerseTextSync(primaryTranslation, cid) || 'Open verse in Bible Reader'}&rdquo;
+                        </p>
                       </div>
-                      <p className="font-serif-editorial text-sm text-[var(--ink-primary)] break-words">
-                        &ldquo;{getVerseTextSync(primaryTranslation, cid) || 'Open verse in Bible Reader'}&rdquo;
-                      </p>
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -433,14 +535,20 @@ export const TopicsView: React.FC<{
             </button>
             <button
               type="button"
-              disabled={!newName.trim() || Boolean(duplicateTopic)}
-              onClick={() => {
-                onCreateTopic(newName.trim(), newCategory.trim() || 'Theology', newDesc.trim());
-                dialogRef.current?.close();
+              disabled={!newName.trim() || Boolean(duplicateTopic) || creatingTopic}
+              onClick={async () => {
+                setCreatingTopic(true);
+                try {
+                  await onCreateTopic(newName.trim(), newCategory.trim() || 'Theology', newDesc.trim());
+                  setMobileShowDetail(true);
+                  dialogRef.current?.close();
+                } finally {
+                  setCreatingTopic(false);
+                }
               }}
               className="px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer disabled:opacity-45"
             >
-              Create Topic
+              {creatingTopic ? 'Building Topic Chain...' : 'Create & Build Chain'}
             </button>
           </div>
         </div>

@@ -41,6 +41,7 @@ import {
   loadStrongsOccurrences,
 } from '../engines/dataLoader';
 import { runUnifiedLocalSearch, type UnifiedSearchHit } from '../engines/searchAndOcrEngine';
+import { findMatchingTopic } from '../engines/topicChainEngine';
 import { userDb } from '../db/storage';
 import { RichEditorialPreview } from './RichEditorialPreview';
 
@@ -1636,24 +1637,51 @@ export const JobsView: React.FC<{
 // ============================================================================
 export const SermonsView: React.FC<{
   selectedVerseId: string;
+  selectedSermonId?: string;
+  topics: BiblicalTopic[];
   fontSize: number;
+  mobileInitialDetail?: boolean;
+  onSelectSermon?: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
+  onOpenTopic: (topicId: string) => void;
+  onCreateAndOpenTopic: (name: string, seedVerses: string[]) => Promise<void>;
   onJournalSermon: (s: SermonItem) => void;
   onAskLocalAI: (prompt: string) => void;
-}> = ({ selectedVerseId, fontSize, onNavigateVerse, onJournalSermon, onAskLocalAI }) => {
+}> = ({
+  selectedVerseId,
+  selectedSermonId,
+  topics,
+  fontSize,
+  mobileInitialDetail = false,
+  onSelectSermon,
+  onNavigateVerse,
+  onOpenTopic,
+  onCreateAndOpenTopic,
+  onJournalSermon,
+  onAskLocalAI,
+}) => {
   const [sermons, setSermons] = useState<SermonItem[]>([]);
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState<'all' | 'passage'>('all');
-  const [selectedId, setSelectedId] = useState<string>('');
+  const [selectedId, setSelectedId] = useState<string>(selectedSermonId || '');
   const [transcript, setTranscript] = useState<string>('');
   const [loadingTranscript, setLoadingTranscript] = useState<boolean>(false);
   const [transcriptSearch, setTranscriptSearch] = useState<string>('');
-  const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
+  const [buildingTag, setBuildingTag] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedSermonId) setSelectedId(selectedSermonId);
+  }, [selectedSermonId]);
+
+  useEffect(() => {
+    if (mobileInitialDetail) setMobileShowDetail(true);
+  }, [mobileInitialDetail, selectedSermonId]);
 
   useEffect(() => {
     loadSermons().then((list) => {
       setSermons(list);
-      if (list.length > 0 && !selectedId) setSelectedId(list[0].id);
+      if (list.length > 0 && !selectedId && !selectedSermonId) setSelectedId(list[0].id);
     });
   }, []);
 
@@ -1761,6 +1789,7 @@ export const SermonsView: React.FC<{
                 type="button"
                 onClick={() => {
                   setSelectedId(s.id);
+                  onSelectSermon?.(s.id);
                   setMobileShowDetail(true);
                 }}
                 className={`w-full text-left p-3 rounded-xl border cursor-pointer space-y-1 ${
@@ -1842,11 +1871,40 @@ export const SermonsView: React.FC<{
                       {formatCanonicalRef(cid)} →
                     </button>
                   ))}
-                  {active.topics.map((t) => (
-                    <span key={t} className="text-xs px-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-warm)] text-[var(--ink-secondary)]">
-                      #{t}
-                    </span>
-                  ))}
+                  {active.topics.map((t) => {
+                    const matched = findMatchingTopic(t, topics);
+                    const isBuilding = buildingTag === t;
+                    return matched ? (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => onOpenTopic(matched.id)}
+                        title={`Open Thompson Chain #${matched.chainNumber}: ${matched.name}`}
+                        className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/12 text-purple-800 dark:text-purple-300 border border-purple-500/35 hover:border-[var(--bronze-btn)] cursor-pointer"
+                      >
+                        <span className="font-mono mr-1">#{matched.chainNumber}</span>
+                        {t} →
+                      </button>
+                    ) : (
+                      <button
+                        key={t}
+                        type="button"
+                        disabled={Boolean(buildingTag)}
+                        onClick={async () => {
+                          setBuildingTag(t);
+                          try {
+                            await onCreateAndOpenTopic(t, active.refs);
+                          } finally {
+                            setBuildingTag(null);
+                          }
+                        }}
+                        title={`Create topic '${t}' & auto-build Scripture + Topic chain`}
+                        className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-dashed border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-[var(--ink-secondary)] hover:text-[var(--bronze-btn)] cursor-pointer disabled:opacity-60"
+                      >
+                        {isBuilding ? `Building #${t}...` : `#${t} +`}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 

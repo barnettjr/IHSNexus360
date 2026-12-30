@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extractScriptureReferences, formatCanonicalRef, validateScriptureReferences } from '../data/books';
 import { assertNoCloudAI, isLoopbackUrl } from './privacyGuard';
+import { findMatchingTopic, normalizeTopicKey } from './topicChainEngine';
 
 describe('IHS Nexus 360 Web Core Engines', () => {
   it('extracts and validates canonical Scripture references accurately', () => {
@@ -20,5 +21,21 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     expect(isLoopbackUrl('http://127.0.0.1:11434/api/chat')).toBe(true);
     expect(isLoopbackUrl('http://localhost:1234/v1/chat/completions')).toBe(true);
     expect(isLoopbackUrl('https://example.com')).toBe(false);
+  });
+
+  it('matches sermon topic tags case-insensitively to custom and built-in Thompson topics', () => {
+    expect(normalizeTopicKey('#End-Times')).toBe('end times');
+    const matched = findMatchingTopic('End Times', [
+      {
+        id: 't-user-1',
+        chainNumber: 5334,
+        name: 'End times',
+        category: 'Custom Topic',
+        description: '',
+        keyVerses: [],
+        relatedTopics: [],
+      },
+    ]);
+    expect(matched?.id).toBe('t-user-1');
   });
 });

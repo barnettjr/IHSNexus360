@@ -40,6 +40,7 @@ import { BOOK_CHRONOLOGY, BOOKS, extractScriptureReferences, formatCanonicalRef,
 import { loadBibleTranslation, loadTopics } from './engines/dataLoader';
 import { askLocalStudyAssistant, generateFullVerseStudySynthesis } from './engines/localAIEngine';
 import { ingestLocalBrowserDocument } from './engines/searchAndOcrEngine';
+import { buildLocalTopicConnections, findMatchingTopic } from './engines/topicChainEngine';
 import {
   disconnectPersonalGoogleDrive,
   requestPersonalGoogleDriveToken,
@@ -144,6 +145,7 @@ export function App() {
   const [selectedStrongs, setSelectedStrongs] = useState<string>('G2962');
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [selectedLibraryDocId, setSelectedLibraryDocId] = useState<string | null>(null);
+  const [selectedSermonId, setSelectedSermonId] = useState<string>('');
   const [selectedTimelineEventId, setSelectedTimelineEventId] = useState<string>('ev-creation');
 
   // Sequential FIFO Background Job Queue (pure imperative queue ref — zero side effects inside setState!)
@@ -627,6 +629,63 @@ export function App() {
     await reloadUserData();
   };
 
+  // Create a new Thompson Chain topic AND automatically populate Scriptures, Related Topics, Notes & Sermons locally!
+  const handleCreateAndBuildTopic = async (
+    name: string,
+    category: string,
+    description: string,
+    seedVerses: string[] = []
+  ): Promise<BiblicalTopic> => {
+    const existing = findMatchingTopic(name, topics);
+    if (existing) {
+      setSelectedTopicId(existing.id);
+      return existing;
+    }
+    const maxNum = topics.reduce((m, t) => Math.max(m, t.chainNumber), 5333);
+    const id = safeRandomId('t-user');
+    const built = await buildLocalTopicConnections(id, name, description, topics, primaryTranslation, seedVerses);
+    const newTopic: BiblicalTopic = {
+      id,
+      chainNumber: maxNum + 1,
+      name,
+      category: category || 'Theology',
+      description: built.generatedDescription,
+      keyVerses: built.keyVerses,
+      relatedTopics: built.relatedTopics,
+      isUserCreated: true,
+    };
+    await userDb.customTopics.put(newTopic);
+    await reloadUserData();
+    setSelectedTopicId(newTopic.id);
+    return newTopic;
+  };
+
+  // Rebuild / expand an existing topic's Scripture chain, related topics, notes & sermons (great for existing custom topics!)
+  const handleRebuildTopicConnections = async (topic: BiblicalTopic): Promise<void> => {
+    const built = await buildLocalTopicConnections(
+      topic.id,
+      topic.name,
+      topic.description === 'Personal Thompson Chain study topic.' ? '' : topic.description,
+      topics,
+      primaryTranslation,
+      topic.keyVerses
+    );
+    const mergedVerses = Array.from(new Set([...topic.keyVerses, ...built.keyVerses]));
+    const mergedRelated = Array.from(new Set([...topic.relatedTopics, ...built.relatedTopics])).slice(0, 14);
+    const updated: BiblicalTopic = {
+      ...topic,
+      description:
+        !topic.description || topic.description === 'Personal Thompson Chain study topic.'
+          ? built.generatedDescription
+          : topic.description,
+      keyVerses: mergedVerses,
+      relatedTopics: mergedRelated,
+    };
+    await userDb.customTopics.put(updated);
+    await reloadUserData();
+    setSelectedTopicId(updated.id);
+  };
+
   const runningJob = jobs.find((j) => j.status === 'running');
   const queuedCount = jobs.filter((j) => j.status === 'queued').length;
   const activeJobsCount = (runningJob ? 1 : 0) + queuedCount;
@@ -1061,8 +1120,23 @@ export function App() {
           {section === 'sermons' && (
             <SermonsView
               selectedVerseId={selectedVerseId}
+              selectedSermonId={selectedSermonId}
+              topics={topics}
               fontSize={fontSize}
+              mobileInitialDetail={mobileDeepLink}
+              onSelectSermon={setSelectedSermonId}
               onNavigateVerse={navigateToVerse}
+              onOpenTopic={(topicId) => {
+                setSelectedTopicId(topicId);
+                setMobileDeepLink(true);
+                setSection('topics');
+              }}
+              onCreateAndOpenTopic={async (tagName, seedVerses) => {
+                const created = await handleCreateAndBuildTopic(tagName, 'Sermon Topic', '', seedVerses);
+                setSelectedTopicId(created.id);
+                setMobileDeepLink(true);
+                setSection('topics');
+              }}
               onJournalSermon={(s) =>
                 createNote(
                   `Sermon: ${s.title}`,
@@ -1141,26 +1215,19 @@ export function App() {
               mobileInitialDetail={mobileDeepLink}
               onSelectTopic={setSelectedTopicId}
               onCreateTopic={async (name, category, description) => {
-                const maxNum = topics.reduce((m, t) => Math.max(m, t.chainNumber), 5333);
-                const newTopic: BiblicalTopic = {
-                  id: safeRandomId('t-user'),
-                  chainNumber: maxNum + 1,
-                  name,
-                  category,
-                  description: description || 'Personal Thompson Chain study topic.',
-                  keyVerses: [],
-                  relatedTopics: [],
-                  isUserCreated: true,
-                };
-                await userDb.customTopics.put(newTopic);
-                await reloadUserData();
-                setSelectedTopicId(newTopic.id);
+                await handleCreateAndBuildTopic(name, category, description);
               }}
+              onRebuildTopicConnections={handleRebuildTopicConnections}
               onNavigateVerse={navigateToVerse}
               onOpenNote={(id) => {
                 setSelectedNoteId(id);
                 setMobileDeepLink(true);
                 setSection('notes');
+              }}
+              onOpenSermon={(sermonId) => {
+                setSelectedSermonId(sermonId);
+                setMobileDeepLink(true);
+                setSection('sermons');
               }}
               onAddNoteForTopic={(t) =>
                 createNote(
