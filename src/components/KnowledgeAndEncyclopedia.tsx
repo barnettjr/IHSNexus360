@@ -157,14 +157,23 @@ export const TopicsView: React.FC<{
     const scored: Array<{ s: SermonItem; score: number }> = [];
     for (const s of sermons) {
       let score = 0;
-      if (s.topics.some((t) => normalizeTopicKey(t) === norm)) score += 100;
-      else if (s.topics.some((t) => normalizeTopicKey(t).includes(norm) || (norm.length >= 5 && norm.includes(normalizeTopicKey(t))))) score += 60;
-      else if (normalizeTopicKey(s.title).includes(norm)) score += 45;
-      const sharedV = s.refs.filter((r) => verseSet.has(r)).length;
-      if (sharedV > 0) score += sharedV * 20;
-      if (score >= 40) scored.push({ s, score });
+      for (const t of s.topics) {
+        const tl = t.toLowerCase();
+        if (tl === norm) { score += 100; break; }
+        if (tl.includes(norm) || (norm.length >= 5 && norm.includes(tl))) { score += 60; break; }
+      }
+      if (score === 0 && s.title.toLowerCase().includes(norm)) score += 45;
+      if (verseSet.size > 0 && s.refs.length > 0) {
+        let shared = 0;
+        for (const r of s.refs) if (verseSet.has(r)) shared++;
+        if (shared > 0) score += shared * 20;
+      }
+      if (score >= 40) {
+        scored.push({ s, score });
+        if (scored.length >= 80 && score >= 100) break;
+      }
     }
-    return scored.sort((a, b) => b.score - a.score).slice(0, 8).map((x) => x.s);
+    return scored.sort((a, b) => b.score - a.score).slice(0, 10).map((x) => x.s);
   }, [active, sermons]);
 
   return (

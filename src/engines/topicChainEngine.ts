@@ -234,26 +234,27 @@ export async function buildLocalTopicConnections(
     userDb.notes.toArray().catch(() => []),
   ]);
 
-  // 3. Match related sermons (exact tag match OR title/summary match) & harvest their verses!
+  // 3. Match related sermons across all 70,418 sermons (fast lower-case pass) & harvest their verses!
   const matchedSermons: SermonItem[] = [];
   for (const s of sermons) {
-    const exactTag = s.topics.some((t) => normalizeTopicKey(t) === normName);
-    const partialTag =
-      !exactTag &&
-      s.topics.some((t) => {
-        const nt = normalizeTopicKey(t);
-        return nt.includes(normName) || (normName.length >= 5 && normName.includes(nt));
-      });
+    let exactTag = false;
+    let partialTag = false;
+    for (const t of s.topics) {
+      const tl = t.toLowerCase();
+      if (tl === normName) { exactTag = true; break; }
+      if (tl.includes(normName) || (normName.length >= 5 && normName.includes(tl))) partialTag = true;
+    }
+    const tLow = !exactTag && !partialTag ? s.title.toLowerCase() : '';
     const titleHit =
-      !exactTag &&
-      !partialTag &&
-      (normalizeTopicKey(s.title).includes(normName) ||
-        (rawTokens.length >= 2 && rawTokens.every((tk) => normalizeTopicKey(s.title).includes(tk))));
+      Boolean(tLow) &&
+      (tLow.includes(normName) || (rawTokens.length >= 2 && rawTokens.every((tk) => tLow.includes(tk))));
 
     if (exactTag || partialTag || titleHit) {
       matchedSermons.push(s);
-      for (const r of s.refs) {
-        addVerse(r, exactTag ? 75 : 45);
+      if (matchedSermons.length <= 60) {
+        for (const r of s.refs) {
+          addVerse(r, exactTag ? 75 : 45);
+        }
       }
     }
   }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -33,10 +33,11 @@ import type {
   SermonItem,
 } from '../types/models';
 import {
+  getSermonArchiveStats,
   getVerseTextSync,
   loadDevotionals,
+  loadFullSermonDetail,
   loadSermons,
-  loadSermonTranscript,
   loadStrongsLexicon,
   loadStrongsOccurrences,
 } from '../engines/dataLoader';
@@ -1633,7 +1634,7 @@ export const JobsView: React.FC<{
 };
 
 // ============================================================================
-// 8. SERMONS LIBRARY (SermonIndex Classic Archive + Audio Player + Passage Links)
+// 8. SERMONS ARCHIVE (Full 70,418 Sermons · 2,202 Speakers · Passage / Topics / Speakers)
 // ============================================================================
 export const SermonsView: React.FC<{
   selectedVerseId: string;
@@ -1661,17 +1662,28 @@ export const SermonsView: React.FC<{
   onAskLocalAI,
 }) => {
   const [sermons, setSermons] = useState<SermonItem[]>([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [search, setSearch] = useState('');
-  const [mode, setMode] = useState<'all' | 'passage'>('all');
+  const [mode, setMode] = useState<'passage' | 'topics' | 'speakers' | 'all'>('passage');
+  const [selectedTopicFilter, setSelectedTopicFilter] = useState<string | null>(null);
+  const [selectedSpeakerFilter, setSelectedSpeakerFilter] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>(selectedSermonId || '');
+  const [hydratedSermon, setHydratedSermon] = useState<SermonItem | null>(null);
+  const [detailSource, setDetailSource] = useState<'offline_bundle' | 'cached_local' | 'sermonindex_v2' | 'catalog_only'>('offline_bundle');
   const [transcript, setTranscript] = useState<string>('');
-  const [loadingTranscript, setLoadingTranscript] = useState<boolean>(false);
+  const [showTranscript, setShowTranscript] = useState<boolean>(true);
+  const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
   const [transcriptSearch, setTranscriptSearch] = useState<string>('');
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
   const [buildingTag, setBuildingTag] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
-    if (selectedSermonId) setSelectedId(selectedSermonId);
+    if (selectedSermonId) {
+      setSelectedId(selectedSermonId);
+      setMode('all');
+    }
   }, [selectedSermonId]);
 
   useEffect(() => {
@@ -1679,93 +1691,180 @@ export const SermonsView: React.FC<{
   }, [mobileInitialDetail, selectedSermonId]);
 
   useEffect(() => {
-    loadSermons().then((list) => {
-      setSermons(list);
-      if (list.length > 0 && !selectedId && !selectedSermonId) setSelectedId(list[0].id);
-    });
-  }, []);
-
-  const currentBookPrefix = selectedVerseId.split('.')[0] + '.';
-  const currentChapPrefix = selectedVerseId.split('.').slice(0, 2).join('.') + '.';
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return sermons
-      .filter((s) => {
-        if (mode === 'passage') {
-          const matchesPassage = s.refs.some(
-            (r) => r === selectedVerseId || r.startsWith(currentChapPrefix) || r.startsWith(currentBookPrefix)
-          );
-          if (!matchesPassage) return false;
-        }
-        if (!q) return true;
-        return (
-          s.title.toLowerCase().includes(q) ||
-          s.speaker.toLowerCase().includes(q) ||
-          s.summary.toLowerCase().includes(q) ||
-          s.topics.some((t) => t.toLowerCase().includes(q)) ||
-          s.refs.some((r) => formatCanonicalRef(r).toLowerCase().includes(q))
-        );
-      })
-      .slice(0, 200);
-  }, [sermons, search, mode, selectedVerseId, currentChapPrefix, currentBookPrefix]);
-
-  const active = sermons.find((s) => s.id === selectedId) || filtered[0] || null;
-
-  useEffect(() => {
-    if (!active) {
-      setTranscript('');
-      return;
-    }
     let cancelled = false;
-    setLoadingTranscript(true);
-    setTranscriptSearch('');
-    loadSermonTranscript(active.id, active.transcriptBucket).then((tr) => {
-      if (!cancelled) {
-        setTranscript(tr);
-        setLoadingTranscript(false);
-      }
+    setLoadingCatalog(true);
+    loadSermons().then((list) => {
+      if (cancelled) return;
+      setSermons(list);
+      setLoadingCatalog(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [active?.id, active?.transcriptBucket]);
+  }, []);
+
+  const currentBookPrefix = selectedVerseId.split('.')[0] + '.';
+  const currentChapPrefix = selectedVerseId.split('.').slice(0, 2).join('.') + '.';
+  const currentRefLabel = formatCanonicalRef(selectedVerseId);
+
+  // Aggregate 2,202 speakers & 14,971 sermon topics with counts
+  const speakerDirectory = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of sermons) counts.set(s.speaker, (counts.get(s.speaker) || 0) + 1);
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [sermons]);
+
+  const topicDirectory = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of sermons) {
+      for (const t of s.topics) counts.set(t, (counts.get(t) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [sermons]);
+
+  const passageMatches = useMemo(() => {
+    const exact: SermonItem[] = [];
+    const chap: SermonItem[] = [];
+    const book: SermonItem[] = [];
+    for (const s of sermons) {
+      let tier = 0;
+      for (const r of s.refs) {
+        if (r === selectedVerseId) { tier = 3; break; }
+        if (tier < 2 && r.startsWith(currentChapPrefix)) tier = 2;
+        else if (tier < 1 && r.startsWith(currentBookPrefix)) tier = 1;
+      }
+      if (tier === 3) exact.push(s);
+      else if (tier === 2) chap.push(s);
+      else if (tier === 1) book.push(s);
+    }
+    return { exact, all: [...exact, ...chap, ...book] };
+  }, [sermons, selectedVerseId, currentChapPrefix, currentBookPrefix]);
+
+  const filteredDirectorySpeakers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return speakerDirectory.slice(0, 200);
+    return speakerDirectory.filter((sp) => sp.name.toLowerCase().includes(q)).slice(0, 200);
+  }, [speakerDirectory, search]);
+
+  const filteredDirectoryTopics = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return topicDirectory.slice(0, 200);
+    return topicDirectory.filter((tp) => tp.name.toLowerCase().includes(q)).slice(0, 200);
+  }, [topicDirectory, search]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let pool: SermonItem[] = sermons;
+    if (mode === 'passage') {
+      pool = passageMatches.all;
+    } else if (mode === 'speakers' && selectedSpeakerFilter) {
+      pool = sermons.filter((s) => s.speaker === selectedSpeakerFilter);
+    } else if (mode === 'topics' && selectedTopicFilter) {
+      pool = sermons.filter((s) => s.topics.includes(selectedTopicFilter));
+    }
+
+    if (!q) return pool.slice(0, 200);
+
+    const out: SermonItem[] = [];
+    for (const s of pool) {
+      if (
+        s.title.toLowerCase().includes(q) ||
+        s.speaker.toLowerCase().includes(q) ||
+        s.topics.some((t) => t.toLowerCase().includes(q)) ||
+        s.refs.some((r) => formatCanonicalRef(r).toLowerCase().includes(q))
+      ) {
+        out.push(s);
+        if (out.length >= 200) break;
+      }
+    }
+    return out;
+  }, [sermons, passageMatches, search, mode, selectedSpeakerFilter, selectedTopicFilter]);
+
+  const baseActive = useMemo(() => {
+    if (selectedId) {
+      const found = sermons.find((s) => s.id === selectedId);
+      if (found) return found;
+    }
+    return filtered[0] || null;
+  }, [sermons, selectedId, filtered]);
+
+  const active = hydratedSermon && baseActive && hydratedSermon.id === baseActive.id ? hydratedSermon : baseActive;
+
+  useEffect(() => {
+    if (!baseActive) {
+      setHydratedSermon(null);
+      setTranscript('');
+      return;
+    }
+    let cancelled = false;
+    setLoadingDetail(true);
+    setTranscriptSearch('');
+    loadFullSermonDetail(baseActive).then((res) => {
+      if (cancelled) return;
+      setHydratedSermon(res.sermon);
+      setTranscript(res.transcript);
+      setDetailSource(res.source);
+      setLoadingDetail(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [baseActive?.id]);
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.playbackRate = playbackRate;
+  }, [playbackRate, active?.mp3Url]);
+
+  const archiveStats = getSermonArchiveStats();
+  const speakerCount = archiveStats.speakers || speakerDirectory.length;
 
   return (
     <div className="flex flex-col md:flex-row h-full min-w-0 overflow-hidden">
       <aside
         className={`${
           mobileShowDetail ? 'hidden' : 'flex'
-        } md:flex w-full md:w-[320px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 min-w-0 overflow-hidden`}
+        } md:flex w-full md:w-[330px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-2.5 min-w-0 overflow-hidden`}
       >
         <div>
           <h2 className="font-serif-editorial text-lg font-bold flex items-center gap-2">
-            <Mic className="w-4 h-4 text-[var(--bronze-btn)]" /> Sermons Library
+            <Mic className="w-4 h-4 text-[var(--bronze-btn)]" /> Sermons Archive
           </h2>
-          <p className="text-[11px] text-[var(--ink-secondary)]">
-            {sermons.length.toLocaleString()} classic SermonIndex messages · Audio + Outlines
+          <p className="text-xs text-[var(--ink-secondary)]">
+            {loadingCatalog
+              ? 'Loading 70,418-sermon archive...'
+              : `${sermons.length.toLocaleString()} sermons · ${speakerCount.toLocaleString()} speakers · v2`}
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setMode('all')}
-            className={`py-1.5 rounded-lg cursor-pointer border ${
-              mode === 'all' ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
-            }`}
-          >
-            All Sermons
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('passage')}
-            className={`py-1.5 rounded-lg cursor-pointer border truncate px-2 ${
-              mode === 'passage' ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
-            }`}
-          >
-            {formatCanonicalRef(selectedVerseId).split(':')[0]}
-          </button>
+        {/* 4 Browse Modes matching Mac App: Passage, Topics, Speakers, All */}
+        <div className="grid grid-cols-4 gap-1 text-xs font-semibold">
+          {(
+            [
+              ['passage', 'Passage'],
+              ['topics', 'Topics'],
+              ['speakers', 'Speakers'],
+              ['all', 'All'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setMode(id);
+                if (id !== 'topics') setSelectedTopicFilter(null);
+                if (id !== 'speakers') setSelectedSpeakerFilter(null);
+              }}
+              className={`py-1.5 rounded-lg cursor-pointer border ${
+                mode === id ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         <div className="relative">
@@ -1774,13 +1873,94 @@ export const SermonsView: React.FC<{
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search Spurgeon, Tozer, Romans, faith..."
+            placeholder={
+              mode === 'speakers' && !selectedSpeakerFilter
+                ? 'Search 2,202 speakers (Tozer, Spurgeon, Ravenhill...)'
+                : mode === 'topics' && !selectedTopicFilter
+                  ? 'Search 14,971 sermon topics...'
+                  : 'Search John 3:16, prayer, grace, Ravenhill...'
+            }
             className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs"
           />
         </div>
 
+        {/* Contextual sub-header */}
+        {mode === 'passage' && (
+          <div className="flex items-center justify-between text-xs px-0.5">
+            <span className="font-semibold text-[var(--ink-secondary)] truncate">
+              {currentRefLabel} ({passageMatches.exact.length > 0 ? passageMatches.exact.length : passageMatches.all.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="font-bold text-[var(--bronze-btn)] cursor-pointer shrink-0"
+            >
+              Current Verse
+            </button>
+          </div>
+        )}
+
+        {mode === 'speakers' && selectedSpeakerFilter && (
+          <button
+            type="button"
+            onClick={() => setSelectedSpeakerFilter(null)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-selected)] text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> {selectedSpeakerFilter} · All Speakers
+          </button>
+        )}
+
+        {mode === 'topics' && selectedTopicFilter && (
+          <button
+            type="button"
+            onClick={() => setSelectedTopicFilter(null)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-selected)] text-xs font-bold text-[var(--bronze-btn)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> #{selectedTopicFilter} · All Sermon Topics
+          </button>
+        )}
+
+        {/* Directory List (Speakers / Topics) OR Sermon Rows */}
         <div className="flex-1 overflow-y-auto space-y-1.5 safe-bottom-scroll">
-          {filtered.length === 0 ? (
+          {loadingCatalog ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-xs text-[var(--ink-secondary)]">
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)]" /> Indexing 70,418 sermons...
+            </div>
+          ) : mode === 'speakers' && !selectedSpeakerFilter ? (
+            filteredDirectorySpeakers.map((sp) => (
+              <button
+                key={sp.name}
+                type="button"
+                onClick={() => {
+                  setSelectedSpeakerFilter(sp.name);
+                  setSearch('');
+                }}
+                className="w-full text-left px-3 py-2.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] cursor-pointer flex items-center justify-between gap-2"
+              >
+                <span className="text-xs font-bold truncate">{sp.name}</span>
+                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] shrink-0">
+                  {sp.count.toLocaleString()}
+                </span>
+              </button>
+            ))
+          ) : mode === 'topics' && !selectedTopicFilter ? (
+            filteredDirectoryTopics.map((tp) => (
+              <button
+                key={tp.name}
+                type="button"
+                onClick={() => {
+                  setSelectedTopicFilter(tp.name);
+                  setSearch('');
+                }}
+                className="w-full text-left px-3 py-2.5 rounded-xl border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] cursor-pointer flex items-center justify-between gap-2"
+              >
+                <span className="text-xs font-bold truncate">#{tp.name}</span>
+                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] shrink-0">
+                  {tp.count.toLocaleString()}
+                </span>
+              </button>
+            ))
+          ) : filtered.length === 0 ? (
             <p className="text-xs text-[var(--ink-secondary)] p-3 text-center">No sermons match this filter.</p>
           ) : (
             filtered.map((s) => (
@@ -1799,9 +1979,16 @@ export const SermonsView: React.FC<{
                 }`}
               >
                 <div className="text-xs font-bold text-[var(--ink-primary)] line-clamp-2">{s.title}</div>
-                <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)]">
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
                   <span className="font-semibold text-[var(--bronze-btn)] truncate">{s.speaker}</span>
-                  {s.duration && <span className="font-mono shrink-0 ml-2">{s.duration}</span>}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {s.duration && <span className="font-mono text-[11px]">{s.duration}</span>}
+                    {s.hasTranscript && (
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--bg-insight)] border border-[var(--border-warm)] text-[10px] font-mono font-bold text-[var(--bronze-btn)]">
+                        TXT
+                      </span>
+                    )}
+                  </div>
                 </div>
               </button>
             ))
@@ -1824,10 +2011,23 @@ export const SermonsView: React.FC<{
           {active ? (
             <div className="max-w-4xl mx-auto space-y-5 min-w-0">
               <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--border-warm)] min-w-0">
-                <div className="space-y-1 min-w-0 flex-1">
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold">
-                    {active.speaker} {active.duration ? `· ${active.duration}` : ''}
-                  </span>
+                <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] text-xs font-bold">
+                      {active.speaker} {active.duration ? `· ${active.duration}` : ''}
+                    </span>
+                    {!loadingDetail && (
+                      <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+                        {detailSource === 'offline_bundle'
+                          ? '● Full Offline Bundle'
+                          : detailSource === 'cached_local'
+                            ? '● Saved Offline'
+                            : detailSource === 'sermonindex_v2'
+                              ? '● SermonIndex v2 · Cached Offline'
+                              : 'Catalog Preview (Offline)'}
+                      </span>
+                    )}
+                  </div>
                   <h1 className="font-serif-editorial text-2xl sm:text-3xl font-bold break-words">{active.title}</h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1842,7 +2042,7 @@ export const SermonsView: React.FC<{
                     type="button"
                     onClick={() =>
                       onAskLocalAI(
-                        `Synthesize the biblical message of the sermon '${active.title}' by ${active.speaker}. Summary: ${active.summary}. Key verses: ${active.refs.map(formatCanonicalRef).join(', ')}.`
+                        `Synthesize the biblical message of the sermon '${active.title}' by ${active.speaker}. Summary: ${active.summary || active.description || 'N/A'}. Key verses: ${active.refs.map(formatCanonicalRef).join(', ')}.${transcript ? ` Transcript excerpt: ${transcript.slice(0, 900)}` : ''}`
                       )
                     }
                     className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
@@ -1852,140 +2052,210 @@ export const SermonsView: React.FC<{
                 </div>
               </div>
 
+              {loadingDetail && (
+                <div className="p-4 rounded-xl bg-[var(--bg-insight)] border border-[var(--border-warm)] flex items-center gap-2 text-xs font-semibold text-[var(--bronze-btn)]">
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  Loading full sermon summary, outline, audio &amp; transcript from SermonIndex v2 (will be saved offline)...
+                </div>
+              )}
+
               {active.mp3Url && (
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 overflow-hidden">
-                  <div className="text-xs font-bold text-[var(--bronze-btn)]">Audio Sermon Player (SermonIndex)</div>
-                  <audio controls preload="none" src={active.mp3Url} className="w-full max-w-full" />
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0 overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[var(--bronze-btn)]">Audio Sermon Player (SermonIndex)</span>
+                    <div className="flex items-center gap-1 text-xs font-bold">
+                      {[1, 1.2, 1.5, 2].map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setPlaybackRate(r)}
+                          className={`px-2 py-0.5 rounded-md cursor-pointer border ${
+                            playbackRate === r
+                              ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+                              : 'bg-[var(--bg-paper)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
+                          }`}
+                        >
+                          {r}x
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <audio ref={audioRef} controls preload="none" src={active.mp3Url} className="w-full max-w-full" />
                 </div>
               )}
 
               {(active.refs.length > 0 || active.topics.length > 0) && (
-                <div className="flex flex-wrap gap-1.5">
-                  {active.refs.map((cid) => (
-                    <button
-                      key={cid}
-                      type="button"
-                      onClick={() => onNavigateVerse(cid)}
-                      className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
-                    >
-                      {formatCanonicalRef(cid)} →
-                    </button>
-                  ))}
-                  {active.topics.map((t) => {
-                    const matched = findMatchingTopic(t, topics);
-                    const isBuilding = buildingTag === t;
-                    return matched ? (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => onOpenTopic(matched.id)}
-                        title={`Open Thompson Chain #${matched.chainNumber}: ${matched.name}`}
-                        className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/12 text-purple-800 dark:text-purple-300 border border-purple-500/35 hover:border-[var(--bronze-btn)] cursor-pointer"
-                      >
-                        <span className="font-mono mr-1">#{matched.chainNumber}</span>
-                        {t} →
-                      </button>
-                    ) : (
-                      <button
-                        key={t}
-                        type="button"
-                        disabled={Boolean(buildingTag)}
-                        onClick={async () => {
-                          setBuildingTag(t);
-                          try {
-                            await onCreateAndOpenTopic(t, active.refs);
-                          } finally {
-                            setBuildingTag(null);
-                          }
-                        }}
-                        title={`Create topic '${t}' & auto-build Scripture + Topic chain`}
-                        className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-dashed border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-[var(--ink-secondary)] hover:text-[var(--bronze-btn)] cursor-pointer disabled:opacity-60"
-                      >
-                        {isBuilding ? `Building #${t}...` : `#${t} +`}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {active.summary && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 break-words">
-                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Summary</h3>
-                  <p className="font-serif-editorial text-sm leading-relaxed">{active.summary}</p>
-                </div>
-              )}
-
-              {active.outline.length > 0 && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 break-words">
-                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Outline</h3>
-                  {active.outline.map((sec, idx) => (
-                    <div key={idx} className="space-y-1">
-                      <div className="font-serif-editorial font-bold text-sm text-[var(--bronze-btn)]">{sec.heading}</div>
-                      <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--ink-primary)]">
-                        {sec.points.map((pt, i) => (
-                          <li key={i}>{pt}</li>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {active.refs.length > 0 && (
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                      <div className="text-xs font-bold text-[var(--ink-secondary)]">
+                        Scripture Passages ({active.refs.length})
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {active.refs.map((cid) => (
+                          <button
+                            key={cid}
+                            type="button"
+                            onClick={() => onNavigateVerse(cid)}
+                            className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
+                          >
+                            {formatCanonicalRef(cid)} →
+                          </button>
                         ))}
-                      </ul>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
-
-              {active.quotes.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Key Quotes</h3>
-                  {active.quotes.map((q, i) => (
-                    <blockquote key={i} className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-4 py-2.5 rounded-r-xl italic font-serif-editorial text-sm break-words">
-                      &ldquo;{q}&rdquo;
-                    </blockquote>
-                  ))}
-                </div>
-              )}
-
-              {active.applicationPoints.length > 0 && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 break-words">
-                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Application Points</h3>
-                  <ul className="list-disc pl-5 space-y-1.5 text-sm font-serif-editorial">
-                    {active.applicationPoints.map((pt, i) => (
-                      <li key={i}>{pt}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Full Offline Sermon Transcript */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-warm)]">
-                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
-                    Full Sermon Transcript {transcript ? `(${transcript.length.toLocaleString()} chars)` : ''}
-                  </h3>
-                  {transcript && (
-                    <div className="relative w-full sm:w-44">
-                      <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
-                      <input
-                        type="search"
-                        value={transcriptSearch}
-                        onChange={(e) => setTranscriptSearch(e.target.value)}
-                        placeholder="Find in transcript..."
-                        className="pl-7 pr-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs w-full"
-                      />
+                  )}
+                  {active.topics.length > 0 && (
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                      <div className="text-xs font-bold text-[var(--ink-secondary)]">
+                        Sermon Topics ({active.topics.length})
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {active.topics.map((t) => {
+                          const matched = findMatchingTopic(t, topics);
+                          const isBuilding = buildingTag === t;
+                          return matched ? (
+                            <button
+                              key={t}
+                              type="button"
+                              onClick={() => onOpenTopic(matched.id)}
+                              title={`Open Thompson Chain #${matched.chainNumber}: ${matched.name}`}
+                              className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-500/12 text-purple-800 dark:text-purple-300 border border-purple-500/35 hover:border-[var(--bronze-btn)] cursor-pointer"
+                            >
+                              <span className="font-mono mr-1">#{matched.chainNumber}</span>
+                              {t} →
+                            </button>
+                          ) : (
+                            <button
+                              key={t}
+                              type="button"
+                              disabled={Boolean(buildingTag)}
+                              onClick={async () => {
+                                setBuildingTag(t);
+                                try {
+                                  await onCreateAndOpenTopic(t, active.refs);
+                                } finally {
+                                  setBuildingTag(null);
+                                }
+                              }}
+                              title={`Create topic '${t}' & auto-build Scripture + Topic chain`}
+                              className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-paper)] border border-dashed border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-[var(--ink-secondary)] hover:text-[var(--bronze-btn)] cursor-pointer disabled:opacity-60"
+                            >
+                              {isBuilding ? `Building #${t}...` : `#${t} +`}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
-                {loadingTranscript ? (
+              )}
+
+              {(active.summary || active.description) && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 break-words">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Summary</h3>
+                  {active.summary && <p className="font-serif-editorial text-sm font-semibold leading-relaxed">{active.summary}</p>}
+                  {active.description && active.description !== active.summary && (
+                    <p className="font-serif-editorial text-sm leading-relaxed text-[var(--ink-secondary)]">{active.description}</p>
+                  )}
+                </div>
+              )}
+
+              {(active.outline.length > 0 || active.quotes.length > 0 || active.applicationPoints.length > 0) && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {active.outline.length > 0 && (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 break-words">
+                      <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Sermon Outline</h3>
+                      {active.outline.map((sec, idx) => (
+                        <div key={idx} className="space-y-1">
+                          <div className="font-serif-editorial font-bold text-sm text-[var(--bronze-btn)]">{sec.heading}</div>
+                          {sec.points.length > 0 && (
+                            <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--ink-primary)]">
+                              {sec.points.map((pt, i) => (
+                                <li key={i}>{pt}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(active.quotes.length > 0 || active.applicationPoints.length > 0) && (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-4 min-w-0 break-words">
+                      {active.quotes.length > 0 && (
+                        <div className="space-y-2">
+                          <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">Notable Quotes</h3>
+                          {active.quotes.map((q, i) => (
+                            <blockquote key={i} className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-3.5 py-2 rounded-r-xl italic font-serif-editorial text-sm break-words">
+                              &ldquo;{q}&rdquo;
+                            </blockquote>
+                          ))}
+                        </div>
+                      )}
+                      {active.applicationPoints.length > 0 && (
+                        <div className="space-y-2">
+                          <h3 className="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-400">Application</h3>
+                          <ul className="list-disc pl-5 space-y-1.5 text-sm font-serif-editorial">
+                            {active.applicationPoints.map((pt, i) => (
+                              <li key={i}>{pt}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Full Transcript */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-warm)]">
+                  <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                    Full Transcript {transcript ? `(${transcript.length.toLocaleString()} chars)` : ''}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    {transcript && showTranscript && (
+                      <div className="relative flex-1 sm:flex-none sm:w-44">
+                        <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
+                        <input
+                          type="search"
+                          value={transcriptSearch}
+                          onChange={(e) => setTranscriptSearch(e.target.value)}
+                          placeholder="Find in transcript..."
+                          className="pl-7 pr-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs w-full"
+                        />
+                      </div>
+                    )}
+                    {transcript && (
+                      <button
+                        type="button"
+                        onClick={() => setShowTranscript((v) => !v)}
+                        className="px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs font-semibold cursor-pointer shrink-0"
+                      >
+                        {showTranscript ? 'Hide Transcript' : 'Show Transcript'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {loadingDetail ? (
                   <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] py-4">
-                    <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)]" /> Loading offline transcript...
+                    <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)]" /> Loading sermon transcript...
                   </div>
                 ) : transcript ? (
-                  <RichEditorialPreview
-                    content={transcript}
-                    fontSize={fontSize}
-                    highlightQuery={transcriptSearch}
-                    onNavigateVerse={onNavigateVerse}
-                  />
+                  showTranscript && (
+                    <RichEditorialPreview
+                      content={transcript}
+                      fontSize={fontSize}
+                      highlightQuery={transcriptSearch}
+                      onNavigateVerse={onNavigateVerse}
+                    />
+                  )
                 ) : (
                   <p className="text-xs text-[var(--ink-secondary)]">
-                    No written transcript available for this audio recording.
+                    {detailSource === 'catalog_only'
+                      ? 'Connect to the internet briefly to fetch this sermon’s full transcript from SermonIndex v2 (it will be cached offline afterward).'
+                      : 'No written transcript available for this recording.'}
                   </p>
                 )}
               </div>

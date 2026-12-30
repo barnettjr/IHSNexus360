@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ihs-nexus-360-v1.5.5';
+const CACHE_NAME = 'ihs-nexus-360-v1.6.0';
 const APP_SHELL = ['./manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -20,12 +20,15 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Never intercept local loopback LLM servers or Google OAuth/Drive APIs
+  // Never intercept local loopback LLM servers, Google OAuth/Drive APIs, or SermonIndex streaming/v2 API
   if (
     url.hostname === '127.0.0.1' ||
     url.hostname === 'localhost' ||
     url.hostname.endsWith('googleapis.com') ||
-    url.hostname.endsWith('google.com')
+    url.hostname.endsWith('google.com') ||
+    url.hostname.endsWith('sermonindex.net') ||
+    url.hostname.endsWith('b-cdn.net') ||
+    url.hostname.endsWith('archive.org')
   ) {
     return;
   }

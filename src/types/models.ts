@@ -129,13 +129,17 @@ export interface SermonItem {
   speaker: string;
   duration: string;
   summary: string;
+  description?: string;
   mp3Url: string;
+  sermonUrl?: string;
   refs: string[];
   topics: string[];
   outline: Array<{ heading: string; points: string[] }>;
   quotes: string[];
   applicationPoints: string[];
+  hasAudio?: boolean;
   hasTranscript?: boolean;
+  isOfflineBundled?: boolean;
   transcriptBucket?: number;
 }
 

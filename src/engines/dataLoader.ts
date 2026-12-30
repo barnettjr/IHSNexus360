@@ -30,6 +30,9 @@ let crossRefsCache: Record<string, string[]> | null = null;
 let curatedConnsCache: ScriptureConnection[] | null = null;
 let devotionalsCache: Record<string, DailyDevotional> | null = null;
 let sermonsCache: SermonItem[] | null = null;
+let offlineSermonsByIdCache: Map<string, SermonItem> | null = null;
+let sermonsSpeakerCountCache = 0;
+let sermonsTopicCountCache = 0;
 const sermonTranscriptBucketCache = new Map<number, Record<string, string>>();
 
 async function fetchJson<T>(relativePath: string): Promise<T> {
@@ -263,15 +266,72 @@ export async function loadDevotionals(): Promise<Record<string, DailyDevotional>
   return devotionalsCache;
 }
 
+interface CompactSermonCatalog {
+  sp: string[];
+  tp: string[];
+  // [id, title, speakerIdx, duration, flags(1=audio,2=transcript,4=offlineBundled), refs, topicIdxs]
+  rows: Array<[string, string, number, string, number, string[], number[]]>;
+}
+
 export async function loadSermons(): Promise<SermonItem[]> {
-  if (!sermonsCache) {
-    try {
-      sermonsCache = await fetchJson<SermonItem[]>('sermons.json');
-    } catch {
-      sermonsCache = [];
-    }
+  if (sermonsCache) return sermonsCache;
+
+  // Load compact 70,418-sermon catalog AND pre-bundled 1,800 offline sermons in parallel
+  const [catalog, offlineList] = await Promise.all([
+    fetchJson<CompactSermonCatalog>('sermons_catalog.json').catch(() => null),
+    fetchJson<SermonItem[]>('sermons.json').catch(() => [] as SermonItem[]),
+  ]);
+
+  const offlineMap = new Map<string, SermonItem>();
+  for (const s of offlineList) {
+    offlineMap.set(s.id, { ...s, hasAudio: Boolean(s.mp3Url), isOfflineBundled: true });
   }
+  offlineSermonsByIdCache = offlineMap;
+
+  if (catalog && Array.isArray(catalog.rows) && catalog.rows.length > 0) {
+    sermonsSpeakerCountCache = catalog.sp.length;
+    sermonsTopicCountCache = catalog.tp.length;
+    sermonsCache = catalog.rows.map((row) => {
+      const [id, title, spIdx, duration, flags, refs, tpIdxs] = row;
+      const bundled = offlineMap.get(id);
+      if (bundled) {
+        return {
+          ...bundled,
+          refs: refs.length > bundled.refs.length ? refs : bundled.refs,
+          topics: tpIdxs.length > bundled.topics.length ? tpIdxs.map((i) => catalog.tp[i]).filter(Boolean) : bundled.topics,
+          hasAudio: Boolean((flags & 1) || bundled.mp3Url),
+          hasTranscript: Boolean((flags & 2) || bundled.hasTranscript),
+          isOfflineBundled: true,
+        };
+      }
+      return {
+        id,
+        title,
+        speaker: catalog.sp[spIdx] || 'Unknown',
+        duration: duration || '',
+        summary: '',
+        mp3Url: '',
+        refs: refs || [],
+        topics: (tpIdxs || []).map((i) => catalog.tp[i]).filter(Boolean),
+        outline: [],
+        quotes: [],
+        applicationPoints: [],
+        hasAudio: Boolean(flags & 1),
+        hasTranscript: Boolean(flags & 2),
+        isOfflineBundled: false,
+      };
+    });
+    return sermonsCache;
+  }
+
+  // Fallback if catalog wasn't found
+  sermonsCache = Array.from(offlineMap.values());
+  sermonsSpeakerCountCache = new Set(sermonsCache.map((s) => s.speaker)).size;
   return sermonsCache;
+}
+
+export function getSermonArchiveStats(): { speakers: number; topics: number } {
+  return { speakers: sermonsSpeakerCountCache, topics: sermonsTopicCountCache };
 }
 
 export async function loadSermonTranscript(sermonId: string, bucket?: number): Promise<string> {
@@ -286,6 +346,153 @@ export async function loadSermonTranscript(sermonId: string, bucket?: number): P
     }
   }
   return bMap[sermonId] || '';
+}
+
+function normalizeSermonOutline(raw: unknown): Array<{ heading: string; points: string[] }> {
+  if (!Array.isArray(raw)) return [];
+  const out: Array<{ heading: string; points: string[] }> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as { heading?: unknown; points?: unknown };
+    let heading = typeof obj.heading === 'string' ? obj.heading.trim() : '';
+    let points: string[] = Array.isArray(obj.points)
+      ? obj.points.map((p) => String(p).trim()).filter(Boolean)
+      : [];
+
+    // Handle SermonIndex v2 inline format: "I points: - Point A - Point B"
+    if (points.length === 0 && /\bpoints:\s*/i.test(heading)) {
+      const [hPart, pPart] = heading.split(/\bpoints:\s*/i);
+      heading = (hPart || '').trim();
+      if (pPart) {
+        points = pPart
+          .split(/\s+-\s+|^-\s+/)
+          .map((s) => s.replace(/^-\s*/, '').trim())
+          .filter(Boolean);
+      }
+    }
+    if (heading || points.length > 0) {
+      out.push({ heading: heading || 'Key Points', points });
+    }
+  }
+  return out;
+}
+
+export interface HydratedSermonResult {
+  sermon: SermonItem;
+  transcript: string;
+  source: 'offline_bundle' | 'cached_local' | 'sermonindex_v2' | 'catalog_only';
+}
+
+/**
+ * Hybrid Sermon Detail & Transcript Loader for all 70,418 sermons:
+ *  1) Instant 100% offline bundle for the 1,800 pre-packaged sermons
+ *  2) Instant local IndexedDB cache for any previously opened sermon
+ *  3) Live CORS-enabled SermonIndex v2 public API fetch -> permanently cached in IndexedDB!
+ */
+export async function loadFullSermonDetail(base: SermonItem): Promise<HydratedSermonResult> {
+  // 1. Pre-bundled offline sermon
+  const bundled = offlineSermonsByIdCache?.get(base.id);
+  if (bundled && (bundled.summary || bundled.transcriptBucket !== undefined)) {
+    const tr = await loadSermonTranscript(bundled.id, bundled.transcriptBucket);
+    return {
+      sermon: { ...base, ...bundled, refs: base.refs.length > bundled.refs.length ? base.refs : bundled.refs },
+      transcript: tr,
+      source: 'offline_bundle',
+    };
+  }
+
+  // 2. IndexedDB permanent local cache
+  const cacheKey = `sermon_v2:${base.id}`;
+  try {
+    const cached = await userDb.kv.get(cacheKey);
+    if (cached?.value) {
+      const parsed = JSON.parse(cached.value) as { sermon: SermonItem; transcript: string };
+      if (parsed?.sermon) {
+        return { sermon: { ...base, ...parsed.sermon }, transcript: parsed.transcript || '', source: 'cached_local' };
+      }
+    }
+  } catch {
+    // Ignore cache parse issues
+  }
+
+  // 3. On-demand fetch from official CORS-enabled SermonIndex v2 API (no AI, zero auth)
+  const urls = [
+    `https://api.sermonindex.net/v2/sermons/${encodeURIComponent(base.id)}.json`,
+    `https://api.sermonindex.net/v2/sermons/${encodeURIComponent(base.id)}`,
+  ];
+
+  for (const url of urls) {
+    const controller = new AbortController();
+    const timer = globalThis.setTimeout(() => controller.abort(), 14000);
+    try {
+      const resp = await fetch(url, { signal: controller.signal });
+      if (!resp.ok) continue;
+      const raw = (await resp.json()) as Record<string, unknown>;
+      const refs: string[] = [];
+      const seenR = new Set<string>();
+      if (Array.isArray(raw.scripture)) {
+        for (const r of raw.scripture as Array<Record<string, unknown>>) {
+          const bk = String(r.bookId || '').trim();
+          const ch = Number(r.chapter);
+          const vs = Number(r.verse) || 1;
+          if (bk && ch >= 1) {
+            const cid = `${bk}.${ch}.${vs}`;
+            if (!seenR.has(cid)) {
+              seenR.add(cid);
+              refs.push(cid);
+            }
+          }
+        }
+      }
+      const topics: string[] = Array.isArray(raw.topics)
+        ? (raw.topics as Array<unknown>)
+            .map((t) => (typeof t === 'object' && t && 'name' in t ? String((t as { name: unknown }).name) : String(t)))
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : base.topics;
+
+      const mp3Url = String(raw.cdnMp3Url || raw.mp3Url || raw.archiveAudioUrl || base.mp3Url || '').trim();
+      const rawTranscript =
+        typeof raw.transcript === 'string' && raw.transcript.trim()
+          ? raw.transcript.trim()
+          : typeof raw.transcriptHtml === 'string' && raw.transcriptHtml.trim()
+            ? raw.transcriptHtml.replace(/<[^>]+>/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+            : '';
+
+      const hydrated: SermonItem = {
+        ...base,
+        title: String(raw.title || base.title),
+        speaker: String(raw.speaker || base.speaker),
+        duration: String(raw.duration || base.duration || ''),
+        summary: String(raw.summary || ''),
+        description: String(raw.description || ''),
+        mp3Url,
+        sermonUrl: String(raw.url || ''),
+        refs: refs.length > 0 ? refs : base.refs,
+        topics: topics.length > 0 ? topics : base.topics,
+        outline: normalizeSermonOutline(raw.outline),
+        quotes: Array.isArray(raw.quotes) ? raw.quotes.map((q) => String(q).trim()).filter(Boolean) : [],
+        applicationPoints: Array.isArray(raw.applicationPoints)
+          ? raw.applicationPoints.map((a) => String(a).trim()).filter(Boolean)
+          : [],
+        hasAudio: Boolean(mp3Url || raw.hasAudio || base.hasAudio),
+        hasTranscript: Boolean(rawTranscript || raw.hasTranscript || base.hasTranscript),
+      };
+
+      // Persist in local IndexedDB so this sermon is permanently available offline!
+      await userDb.kv
+        .put({ key: cacheKey, value: JSON.stringify({ sermon: hydrated, transcript: rawTranscript }) })
+        .catch(() => {});
+
+      return { sermon: hydrated, transcript: rawTranscript, source: 'sermonindex_v2' };
+    } catch {
+      // Try next URL or fall back cleanly
+    } finally {
+      globalThis.clearTimeout(timer);
+    }
+  }
+
+  return { sermon: base, transcript: '', source: 'catalog_only' };
 }
 
 export async function findVersesMentioningName(
