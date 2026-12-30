@@ -15,7 +15,14 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { BOOK_BY_ID, BOOK_CHRONOLOGY, BOOKS, formatCanonicalRef } from '../data/books';
+import {
+  BOOK_BY_ID,
+  BOOK_CHRONOLOGY,
+  BOOKS,
+  extractScriptureReferences,
+  formatCanonicalRef,
+  parseVerseEmbeddedReferences,
+} from '../data/books';
 import type {
   BiblicalEvent,
   BiblicalTopic,
@@ -71,6 +78,59 @@ const HIGHLIGHT_COLORS: Record<string, string> = {
   rose: 'rgba(244, 114, 182, 0.24)',
 };
 
+interface VerseTextProps {
+  text: string;
+  bookId: string;
+  chapter: number;
+  fontSize: number;
+  useSerif: boolean;
+  isSelected: boolean;
+  onNavigateVerse: (canonicalId: string) => void;
+}
+
+const VerseTextWithRefChips: React.FC<VerseTextProps> = React.memo(
+  ({ text, bookId, chapter, fontSize, useSerif, isSelected, onNavigateVerse }) => {
+    const parsed = React.useMemo(
+      () => parseVerseEmbeddedReferences(text, bookId, chapter),
+      [text, bookId, chapter]
+    );
+
+    return (
+      <>
+        <p
+          className={`${useSerif ? 'font-serif-editorial' : ''} leading-[1.7] text-[var(--ink-primary)] break-words`}
+          style={{ fontSize }}
+        >
+          {parsed.displayText}
+        </p>
+        {parsed.refs.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {parsed.refs.map((r) => (
+              <button
+                key={r.canonicalId}
+                type="button"
+                title={`Jump to ${r.label}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onNavigateVerse(r.canonicalId);
+                }}
+                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-[var(--bg-card)] text-[var(--bronze-btn)] border-[var(--border-selected)]/70 hover:bg-[var(--bronze-btn)] hover:text-white hover:border-[var(--bronze-btn)]'
+                    : 'bg-[var(--bg-insight)] text-[var(--bronze-btn)] border-[var(--border-warm)] hover:border-[var(--bronze-btn)]'
+                }`}
+              >
+                {r.label} →
+              </button>
+            ))}
+          </div>
+        )}
+      </>
+    );
+  }
+);
+VerseTextWithRefChips.displayName = 'VerseTextWithRefChips';
+
 export const BibleWorkspace: React.FC<Props> = ({
   activeBookId,
   activeChapter,
@@ -113,9 +173,24 @@ export const BibleWorkspace: React.FC<Props> = ({
   const [testamentFilter, setTestamentFilter] = useState<'ALL' | 'OT' | 'NT'>('ALL');
   const [copiedToast, setCopiedToast] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
+  const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
 
   const book = BOOK_BY_ID[activeBookId] || BOOKS[0];
   const eraCtx = BOOK_CHRONOLOGY[activeBookId];
+
+  // Auto-scroll to the selected verse when navigating via a clickable reference chip or jump link
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || verses.length === 0) return;
+    const el = container.querySelector<HTMLElement>(`[data-verse-id="${selectedVerseId}"]`);
+    if (!el) return;
+    const cRect = container.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    const isVisible = eRect.top >= cRect.top + 16 && eRect.bottom <= cRect.bottom - 16;
+    if (!isVisible) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [selectedVerseId, verses]);
 
   // Load chapter text
   useEffect(() => {
@@ -412,7 +487,7 @@ export const BibleWorkspace: React.FC<Props> = ({
       {/* Main Split: Full-Width Scripture Reader + Desktop Side Inspector / Mobile Slide-Over Inspector */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 min-w-0 overflow-hidden relative">
         {/* Center Scripture Column */}
-        <div className="flex-1 min-w-0 overflow-y-auto px-3.5 sm:px-6 md:px-10 pt-4 sm:pt-5 safe-bottom-scroll">
+        <div ref={scrollContainerRef} className="flex-1 min-w-0 overflow-y-auto px-3.5 sm:px-6 md:px-10 pt-4 sm:pt-5 safe-bottom-scroll">
           <div className="max-w-4xl mx-auto min-w-0">
             <div className="flex flex-wrap items-end justify-between gap-2 pb-4 mb-5 border-b border-[var(--border-warm)]">
               <div className="min-w-0">
@@ -454,6 +529,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                 return (
                   <div
                     key={cid}
+                    data-verse-id={cid}
                     onClick={() => onSelectVerse(cid)}
                     className={`rounded-xl px-3.5 py-2.5 transition-colors cursor-pointer border ${
                       isSelected
@@ -477,12 +553,15 @@ export const BibleWorkspace: React.FC<Props> = ({
 
                       <div className={`flex-1 min-w-0 grid ${parText ? 'grid-cols-1 md:grid-cols-2 gap-4' : 'grid-cols-1'}`}>
                         <div className="min-w-0">
-                          <p
-                            className={`${useSerif ? 'font-serif-editorial' : ''} leading-[1.7] text-[var(--ink-primary)] break-words`}
-                            style={{ fontSize }}
-                          >
-                            {text}
-                          </p>
+                          <VerseTextWithRefChips
+                            text={text}
+                            bookId={activeBookId}
+                            chapter={activeChapter}
+                            fontSize={fontSize}
+                            useSerif={useSerif}
+                            isSelected={isSelected}
+                            onNavigateVerse={onNavigateVerse}
+                          />
 
                           {/* STEPBible-Grade Word-by-Word Interlinear Ribbon when Lexicon Tab is Active */}
                           {isSelected && inspectorTab === 'lexicon' && interlinear.length > 0 && (
@@ -532,16 +611,19 @@ export const BibleWorkspace: React.FC<Props> = ({
                         </div>
 
                         {parText && (
-                          <div className="border-l border-[var(--border-warm)] pl-4">
+                          <div className="border-l border-[var(--border-warm)] pl-4 min-w-0">
                             <span className="text-[10px] font-bold uppercase text-[var(--ink-secondary)]">
                               {parallelTranslation}
                             </span>
-                            <p
-                              className={`${useSerif ? 'font-serif-editorial' : ''} leading-[1.7] text-[var(--ink-primary)]`}
-                              style={{ fontSize }}
-                            >
-                              {parText}
-                            </p>
+                            <VerseTextWithRefChips
+                              text={parText}
+                              bookId={activeBookId}
+                              chapter={activeChapter}
+                              fontSize={fontSize}
+                              useSerif={useSerif}
+                              isSelected={isSelected}
+                              onNavigateVerse={onNavigateVerse}
+                            />
                           </div>
                         )}
                       </div>
@@ -799,6 +881,27 @@ export const BibleWorkspace: React.FC<Props> = ({
                       <p className="font-serif-editorial text-sm leading-relaxed text-[var(--ink-primary)] whitespace-pre-line">
                         {entry.text}
                       </p>
+                      {(() => {
+                        const commRefs = extractScriptureReferences(entry.text).slice(0, 12);
+                        if (commRefs.length === 0) return null;
+                        return (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {commRefs.map((refCid) => (
+                              <button
+                                key={refCid}
+                                type="button"
+                                onClick={() => {
+                                  setMobileInspectorOpen(false);
+                                  onNavigateVerse(refCid);
+                                }}
+                                className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+                              >
+                                {formatCanonicalRef(refCid)} →
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   ))
                 )}
@@ -925,7 +1028,8 @@ export const BibleWorkspace: React.FC<Props> = ({
 
                 {selectedVerseText && (
                   <div className="p-3 rounded-xl bg-[var(--bg-insight)] border border-[var(--border-warm)] text-center italic font-serif-editorial text-sm text-[var(--ink-secondary)]">
-                    &ldquo;{selectedVerseText}&rdquo; — {formatCanonicalRef(selectedVerseId)}
+                    &ldquo;{parseVerseEmbeddedReferences(selectedVerseText, activeBookId, activeChapter).displayText}&rdquo; —{' '}
+                    {formatCanonicalRef(selectedVerseId)}
                   </div>
                 )}
               </div>

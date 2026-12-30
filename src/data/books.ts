@@ -7,14 +7,14 @@ export const BOOKS: BibleBook[] = [
   { id: 'NUM', name: 'Numbers', testament: 'OT', category: 'Pentateuch', chapters: 36, aliases: ['num', 'nu', 'nm', 'nb', 'numbers'] },
   { id: 'DEU', name: 'Deuteronomy', testament: 'OT', category: 'Pentateuch', chapters: 34, aliases: ['deu', 'deut', 'dt', 'deuteronomy'] },
   { id: 'JOS', name: 'Joshua', testament: 'OT', category: 'History', chapters: 24, aliases: ['jos', 'josh', 'joshua'] },
-  { id: 'JDG', name: 'Judges', testament: 'OT', category: 'History', chapters: 21, aliases: ['jdg', 'judg', 'jg', 'judges'] },
+  { id: 'JDG', name: 'Judges', testament: 'OT', category: 'History', chapters: 21, aliases: ['jdg', 'judg', 'jdgs', 'jg', 'judges'] },
   { id: 'RUT', name: 'Ruth', testament: 'OT', category: 'History', chapters: 4, aliases: ['rut', 'ru', 'ruth'] },
-  { id: '1SA', name: '1 Samuel', testament: 'OT', category: 'History', chapters: 31, aliases: ['1sa', '1sam', '1 sam', '1 samuel', 'i samuel'] },
-  { id: '2SA', name: '2 Samuel', testament: 'OT', category: 'History', chapters: 24, aliases: ['2sa', '2sam', '2 sam', '2 samuel', 'ii samuel'] },
-  { id: '1KI', name: '1 Kings', testament: 'OT', category: 'History', chapters: 22, aliases: ['1ki', '1kgs', '1 kgs', '1 kings', 'i kings'] },
-  { id: '2KI', name: '2 Kings', testament: 'OT', category: 'History', chapters: 25, aliases: ['2ki', '2kgs', '2 kgs', '2 kings', 'ii kings'] },
-  { id: '1CH', name: '1 Chronicles', testament: 'OT', category: 'History', chapters: 29, aliases: ['1ch', '1chr', '1 chr', '1 chronicles', 'i chronicles'] },
-  { id: '2CH', name: '2 Chronicles', testament: 'OT', category: 'History', chapters: 36, aliases: ['2ch', '2chr', '2 chr', '2 chronicles', 'ii chronicles'] },
+  { id: '1SA', name: '1 Samuel', testament: 'OT', category: 'History', chapters: 31, aliases: ['1sa', '1 sa', '1sam', '1 sam', '1 samuel', 'i sam', 'i samuel'] },
+  { id: '2SA', name: '2 Samuel', testament: 'OT', category: 'History', chapters: 24, aliases: ['2sa', '2 sa', '2sam', '2 sam', '2 samuel', 'ii sam', 'ii samuel'] },
+  { id: '1KI', name: '1 Kings', testament: 'OT', category: 'History', chapters: 22, aliases: ['1ki', '1 ki', '1 kin', '1 king', '1kgs', '1 kgs', '1 kings', 'i ki', 'i kgs', 'i kings'] },
+  { id: '2KI', name: '2 Kings', testament: 'OT', category: 'History', chapters: 25, aliases: ['2ki', '2 ki', '2 kin', '2 king', '2kgs', '2 kgs', '2 kings', 'ii ki', 'ii kgs', 'ii kings'] },
+  { id: '1CH', name: '1 Chronicles', testament: 'OT', category: 'History', chapters: 29, aliases: ['1ch', '1 ch', '1chr', '1 chr', '1chron', '1 chron', '1 chronicles', 'i chr', 'i chron', 'i chronicles'] },
+  { id: '2CH', name: '2 Chronicles', testament: 'OT', category: 'History', chapters: 36, aliases: ['2ch', '2 ch', '2chr', '2 chr', '2chron', '2 chron', '2 chronicles', 'ii chr', 'ii chron', 'ii chronicles'] },
   { id: 'EZR', name: 'Ezra', testament: 'OT', category: 'History', chapters: 10, aliases: ['ezr', 'ezra'] },
   { id: 'NEH', name: 'Nehemiah', testament: 'OT', category: 'History', chapters: 13, aliases: ['neh', 'nehemiah'] },
   { id: 'EST', name: 'Esther', testament: 'OT', category: 'History', chapters: 10, aliases: ['est', 'esth', 'esther'] },
@@ -22,7 +22,7 @@ export const BOOKS: BibleBook[] = [
   { id: 'PSA', name: 'Psalms', testament: 'OT', category: 'Wisdom', chapters: 150, aliases: ['psa', 'ps', 'psalm', 'psalms', 'pss'] },
   { id: 'PRO', name: 'Proverbs', testament: 'OT', category: 'Wisdom', chapters: 31, aliases: ['pro', 'prov', 'pr', 'proverbs'] },
   { id: 'ECC', name: 'Ecclesiastes', testament: 'OT', category: 'Wisdom', chapters: 12, aliases: ['ecc', 'eccl', 'eccles', 'ecclesiastes'] },
-  { id: 'SNG', name: 'Song of Solomon', testament: 'OT', category: 'Wisdom', chapters: 8, aliases: ['sng', 'song', 'sos', 'cant', 'song of solomon', 'song of songs'] },
+  { id: 'SNG', name: 'Song of Solomon', testament: 'OT', category: 'Wisdom', chapters: 8, aliases: ['sng', 'song', 'sos', 'cant', 'canticles', 'song of sol', 's of s', 's. of s', 'song of solomon', 'song of songs'] },
   { id: 'ISA', name: 'Isaiah', testament: 'OT', category: 'Major Prophets', chapters: 66, aliases: ['isa', 'is', 'isaiah'] },
   { id: 'JER', name: 'Jeremiah', testament: 'OT', category: 'Major Prophets', chapters: 52, aliases: ['jer', 'je', 'jr', 'jeremiah'] },
   { id: 'LAM', name: 'Lamentations', testament: 'OT', category: 'Major Prophets', chapters: 5, aliases: ['lam', 'la', 'lamentations'] },
@@ -46,25 +46,25 @@ export const BOOKS: BibleBook[] = [
   { id: 'JHN', name: 'John', testament: 'NT', category: 'Gospels', chapters: 21, aliases: ['jhn', 'jn', 'joh', 'john'] },
   { id: 'ACT', name: 'Acts', testament: 'NT', category: 'History', chapters: 28, aliases: ['act', 'ac', 'acts'] },
   { id: 'ROM', name: 'Romans', testament: 'NT', category: 'Pauline Epistles', chapters: 16, aliases: ['rom', 'ro', 'rm', 'romans'] },
-  { id: '1CO', name: '1 Corinthians', testament: 'NT', category: 'Pauline Epistles', chapters: 16, aliases: ['1co', '1cor', '1 cor', '1 corinthians', 'i corinthians'] },
-  { id: '2CO', name: '2 Corinthians', testament: 'NT', category: 'Pauline Epistles', chapters: 13, aliases: ['2co', '2cor', '2 cor', '2 corinthians', 'ii corinthians'] },
+  { id: '1CO', name: '1 Corinthians', testament: 'NT', category: 'Pauline Epistles', chapters: 16, aliases: ['1co', '1 co', '1cor', '1 cor', '1 corinthians', 'i cor', 'i corinthians'] },
+  { id: '2CO', name: '2 Corinthians', testament: 'NT', category: 'Pauline Epistles', chapters: 13, aliases: ['2co', '2 co', '2cor', '2 cor', '2 corinthians', 'ii cor', 'ii corinthians'] },
   { id: 'GAL', name: 'Galatians', testament: 'NT', category: 'Pauline Epistles', chapters: 6, aliases: ['gal', 'ga', 'galatians'] },
   { id: 'EPH', name: 'Ephesians', testament: 'NT', category: 'Pauline Epistles', chapters: 6, aliases: ['eph', 'ephes', 'ephesians'] },
   { id: 'PHP', name: 'Philippians', testament: 'NT', category: 'Pauline Epistles', chapters: 4, aliases: ['php', 'phil', 'pp', 'philippians'] },
   { id: 'COL', name: 'Colossians', testament: 'NT', category: 'Pauline Epistles', chapters: 4, aliases: ['col', 'colossians'] },
-  { id: '1TH', name: '1 Thessalonians', testament: 'NT', category: 'Pauline Epistles', chapters: 5, aliases: ['1th', '1thess', '1 thess', '1 thessalonians'] },
-  { id: '2TH', name: '2 Thessalonians', testament: 'NT', category: 'Pauline Epistles', chapters: 3, aliases: ['2th', '2thess', '2 thess', '2 thessalonians'] },
-  { id: '1TI', name: '1 Timothy', testament: 'NT', category: 'Pauline Epistles', chapters: 6, aliases: ['1ti', '1tim', '1 tim', '1 timothy'] },
-  { id: '2TI', name: '2 Timothy', testament: 'NT', category: 'Pauline Epistles', chapters: 4, aliases: ['2ti', '2tim', '2 tim', '2 timothy'] },
+  { id: '1TH', name: '1 Thessalonians', testament: 'NT', category: 'Pauline Epistles', chapters: 5, aliases: ['1th', '1 th', '1thes', '1 thes', '1thess', '1 thess', '1 thessalonians', 'i thess', 'i thessalonians'] },
+  { id: '2TH', name: '2 Thessalonians', testament: 'NT', category: 'Pauline Epistles', chapters: 3, aliases: ['2th', '2 th', '2thes', '2 thes', '2thess', '2 thess', '2 thessalonians', 'ii thess', 'ii thessalonians'] },
+  { id: '1TI', name: '1 Timothy', testament: 'NT', category: 'Pauline Epistles', chapters: 6, aliases: ['1ti', '1 ti', '1tim', '1 tim', '1 timothy', 'i tim', 'i timothy'] },
+  { id: '2TI', name: '2 Timothy', testament: 'NT', category: 'Pauline Epistles', chapters: 4, aliases: ['2ti', '2 ti', '2tim', '2 tim', '2 timothy', 'ii tim', 'ii timothy'] },
   { id: 'TIT', name: 'Titus', testament: 'NT', category: 'Pauline Epistles', chapters: 3, aliases: ['tit', 'ti', 'titus'] },
-  { id: 'PHM', name: 'Philemon', testament: 'NT', category: 'Pauline Epistles', chapters: 1, aliases: ['phm', 'phlm', 'philemon'] },
+  { id: 'PHM', name: 'Philemon', testament: 'NT', category: 'Pauline Epistles', chapters: 1, aliases: ['phm', 'phlm', 'phile', 'philem', 'philemon'] },
   { id: 'HEB', name: 'Hebrews', testament: 'NT', category: 'General Epistles', chapters: 13, aliases: ['heb', 'hebrews'] },
   { id: 'JAS', name: 'James', testament: 'NT', category: 'General Epistles', chapters: 5, aliases: ['jas', 'jam', 'jm', 'james'] },
-  { id: '1PE', name: '1 Peter', testament: 'NT', category: 'General Epistles', chapters: 5, aliases: ['1pe', '1pet', '1 pet', '1 peter'] },
-  { id: '2PE', name: '2 Peter', testament: 'NT', category: 'General Epistles', chapters: 3, aliases: ['2pe', '2pet', '2 pet', '2 peter'] },
-  { id: '1JN', name: '1 John', testament: 'NT', category: 'General Epistles', chapters: 5, aliases: ['1jn', '1john', '1 john'] },
-  { id: '2JN', name: '2 John', testament: 'NT', category: 'General Epistles', chapters: 1, aliases: ['2jn', '2john', '2 john'] },
-  { id: '3JN', name: '3 John', testament: 'NT', category: 'General Epistles', chapters: 1, aliases: ['3jn', '3john', '3 john'] },
+  { id: '1PE', name: '1 Peter', testament: 'NT', category: 'General Epistles', chapters: 5, aliases: ['1pe', '1 pe', '1pet', '1 pet', '1 peter', 'i pet', 'i peter'] },
+  { id: '2PE', name: '2 Peter', testament: 'NT', category: 'General Epistles', chapters: 3, aliases: ['2pe', '2 pe', '2pet', '2 pet', '2 peter', 'ii pet', 'ii peter'] },
+  { id: '1JN', name: '1 John', testament: 'NT', category: 'General Epistles', chapters: 5, aliases: ['1jn', '1 jn', '1john', '1 john', 'i jn', 'i john'] },
+  { id: '2JN', name: '2 John', testament: 'NT', category: 'General Epistles', chapters: 1, aliases: ['2jn', '2 jn', '2john', '2 john', 'ii jn', 'ii john'] },
+  { id: '3JN', name: '3 John', testament: 'NT', category: 'General Epistles', chapters: 1, aliases: ['3jn', '3 jn', '3john', '3 john', 'iii jn', 'iii john'] },
   { id: 'JUD', name: 'Jude', testament: 'NT', category: 'General Epistles', chapters: 1, aliases: ['jud', 'jude'] },
   { id: 'REV', name: 'Revelation', testament: 'NT', category: 'Apocalyptic', chapters: 22, aliases: ['rev', 're', 'revelation', 'revelations'] },
 ];
@@ -156,6 +156,258 @@ export function validateScriptureReferences(text: string): { valid: string[]; in
     }
   }
   return { valid, invalidRaw };
+}
+
+export interface EmbeddedVerseRef {
+  canonicalId: string;
+  label: string;
+}
+
+export interface ParsedVerseText {
+  displayText: string;
+  refs: EmbeddedVerseRef[];
+}
+
+const SINGLE_CHAPTER_BOOK_IDS = new Set(['OBA', 'PHM', '2JN', '3JN', 'JUD']);
+const CHAPTER_ONLY_EXCLUDED = new Set([
+  'is', 'am', 're', 'in', 'no', 'so', 'at', 'to', 'as', 'or', 'he', 'me', 'us', 'do', 'go', 'be', 'by', 'up', 'an',
+  'if', 'of', 'on', 'my', 'we', 'jb', 'pr', 'la', 'ho', 'da', 'ti', 'ru', 'le', 'ge', 'ex', 'nu', 'ga', 'ac', 'ro',
+]);
+const CAPITALIZED_BOOK_RE = /^(?:[1-3]\s*|[IV]{1,3}\s+)?[A-Z]/;
+const CITATION_PREFIX_RE = /^(?:cf\.?|see(?:\s+also)?|also|comp\.?|compare|and|or|e\.g\.?|i\.e\.?|refs?\.?)\s+/i;
+const FULL_BOOK_CH_VS_RE = new RegExp(
+  `^(${BOOK_PATTERN})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:[a-c]|ff?)?(?:[-–](?:(\\d{1,3}):)?(\\d{1,3})(?:[a-c]|ff?)?)?$`,
+  'i'
+);
+const BOOK_NUM_ONLY_RE = new RegExp(
+  `^(${BOOK_PATTERN})\\.?\\s+(\\d{1,3})(?:[a-c]|ff?)?(?:[-–](\\d{1,3})(?:[a-c]|ff?)?)?$`,
+  'i'
+);
+const CONTINUATION_CH_VS_RE = /^(\d{1,3}):(\d{1,3})(?:[a-c]|ff?)?(?:[-–](?:(\d{1,3}):)?(\d{1,3})(?:[a-c]|ff?)?)?$/;
+const CONTINUATION_NUM_RE = /^(\d{1,3})(?:[a-c]|ff?)?(?:[-–](\d{1,3})(?:[a-c]|ff?)?)?$/;
+const RELATIVE_VERSE_RE = /^vv?\.?\s*(\d{1,3})(?:[a-c]|ff?)?(?:[-–](\d{1,3})(?:[a-c]|ff?)?)?$/i;
+const INLINE_VERSE_REF_RE = new RegExp(
+  `\\b(${BOOK_PATTERN})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:[a-c]|ff?)?(?:[-–](?:(\\d{1,3}):)?(\\d{1,3})(?:[a-c]|ff?)?)?\\b`,
+  'gi'
+);
+const BRACKET_GROUP_RE = /(\[[^[\]]+\]|\([^()]+\))/g;
+
+function formatEmbeddedRangeLabel(
+  bookName: string,
+  ch: number,
+  vs: number,
+  endCh?: string,
+  endVs?: string
+): string {
+  if (endCh && endVs) return `${bookName} ${ch}:${vs}–${endCh}:${endVs}`;
+  if (endVs) return `${bookName} ${ch}:${vs}–${endVs}`;
+  return `${bookName} ${ch}:${vs}`;
+}
+
+function parseReferenceBracketInner(
+  inner: string,
+  contextBookId?: string,
+  contextChapter?: number
+): { refs: EmbeddedVerseRef[]; isPureRefBlock: boolean } {
+  if (!/\d/.test(inner)) return { refs: [], isPureRefBlock: false };
+
+  const rawParts = inner.split(/(?:[;,]+|\s+(?:and|or)\s+)/i);
+  const definiteRefs: EmbeddedVerseRef[] = [];
+  const chapterOnlyRefs: EmbeddedVerseRef[] = [];
+  let hasNonRefPart = false;
+  let lastBook: BibleBook | null = null;
+  let lastChapter: number | null = null;
+
+  for (const rawPart of rawParts) {
+    let part = rawPart.trim().replace(/\.$/, '').trim();
+    if (!part) continue;
+
+    // Strip leading cross-reference connector keywords (e.g., "cf.", "see also", "comp.")
+    while (CITATION_PREFIX_RE.test(part)) {
+      part = part.replace(CITATION_PREFIX_RE, '').trim();
+    }
+    if (!part) continue;
+
+    // 1. Explicit Book Chapter:Verse (with optional range)
+    const fullMatch = FULL_BOOK_CH_VS_RE.exec(part);
+    if (fullMatch && CAPITALIZED_BOOK_RE.test(fullMatch[1])) {
+      const book = ALIAS_TO_BOOK[fullMatch[1].toLowerCase().replace(/\s+/g, ' ').trim()];
+      const ch = parseInt(fullMatch[2], 10);
+      const vs = parseInt(fullMatch[3], 10);
+      if (book && ch >= 1 && ch <= book.chapters && vs >= 1 && vs <= 176) {
+        lastBook = book;
+        lastChapter = ch;
+        definiteRefs.push({
+          canonicalId: `${book.id}.${ch}.${vs}`,
+          label: formatEmbeddedRangeLabel(book.name, ch, vs, fullMatch[4], fullMatch[5]),
+        });
+        continue;
+      }
+    }
+
+    // 2. Same-book continuation Chapter:Verse (e.g., "Ps 110:1; 118:22")
+    const contChVs = lastBook ? CONTINUATION_CH_VS_RE.exec(part) : null;
+    if (contChVs && lastBook) {
+      const ch = parseInt(contChVs[1], 10);
+      const vs = parseInt(contChVs[2], 10);
+      if (ch >= 1 && ch <= lastBook.chapters && vs >= 1 && vs <= 176) {
+        lastChapter = ch;
+        definiteRefs.push({
+          canonicalId: `${lastBook.id}.${ch}.${vs}`,
+          label: formatEmbeddedRangeLabel(lastBook.name, ch, vs, contChVs[3], contChVs[4]),
+        });
+        continue;
+      }
+    }
+
+    // 3. Relative verse marker ("v. 14", "vv. 3-5") using active bracket book/chapter or current chapter context
+    const relMatch = RELATIVE_VERSE_RE.exec(part);
+    if (relMatch) {
+      const targetBook: BibleBook | null = lastBook || (contextBookId ? BOOK_BY_ID[contextBookId] ?? null : null);
+      const targetCh: number | null = lastBook ? lastChapter : (contextChapter ?? null);
+      const vs = parseInt(relMatch[1], 10);
+      if (targetBook && targetCh && targetCh >= 1 && targetCh <= targetBook.chapters && vs >= 1 && vs <= 176) {
+        lastBook = targetBook;
+        lastChapter = targetCh;
+        definiteRefs.push({
+          canonicalId: `${targetBook.id}.${targetCh}.${vs}`,
+          label: formatEmbeddedRangeLabel(targetBook.name, targetCh, vs, undefined, relMatch[2]),
+        });
+        continue;
+      }
+    }
+
+    // 4. Book + single number: either single-chapter book verse ("Jude 9") or chapter-only ref ("Isa 53")
+    const bookNumMatch = BOOK_NUM_ONLY_RE.exec(part);
+    if (bookNumMatch && CAPITALIZED_BOOK_RE.test(bookNumMatch[1])) {
+      const rawKey = bookNumMatch[1].toLowerCase().replace(/\s+/g, ' ').trim();
+      const book = ALIAS_TO_BOOK[rawKey];
+      const num = parseInt(bookNumMatch[2], 10);
+      if (book && !CHAPTER_ONLY_EXCLUDED.has(rawKey)) {
+        if (SINGLE_CHAPTER_BOOK_IDS.has(book.id) && rawKey.length >= 3 && num >= 1 && num <= 176) {
+          lastBook = book;
+          lastChapter = 1;
+          definiteRefs.push({
+            canonicalId: `${book.id}.1.${num}`,
+            label: formatEmbeddedRangeLabel(book.name, 1, num, undefined, bookNumMatch[3]),
+          });
+          continue;
+        }
+        if (!SINGLE_CHAPTER_BOOK_IDS.has(book.id) && num >= 1 && num <= book.chapters) {
+          lastBook = book;
+          lastChapter = null;
+          const endCh = bookNumMatch[3];
+          chapterOnlyRefs.push({
+            canonicalId: `${book.id}.${num}.1`,
+            label: endCh ? `${book.name} ${num}–${endCh}` : `${book.name} ${num}`,
+          });
+          continue;
+        }
+      }
+    }
+
+    // 5. Bare verse or chapter continuation after a prior book in the same bracket ("Ps 110:1, 4" or "Ps 110, 118")
+    const bareNum = lastBook ? CONTINUATION_NUM_RE.exec(part) : null;
+    if (bareNum && lastBook) {
+      const num = parseInt(bareNum[1], 10);
+      if (lastChapter !== null && num >= 1 && num <= 176) {
+        definiteRefs.push({
+          canonicalId: `${lastBook.id}.${lastChapter}.${num}`,
+          label: formatEmbeddedRangeLabel(lastBook.name, lastChapter, num, undefined, bareNum[2]),
+        });
+        continue;
+      }
+      if (lastChapter === null && num >= 1 && num <= lastBook.chapters) {
+        chapterOnlyRefs.push({
+          canonicalId: `${lastBook.id}.${num}.1`,
+          label: bareNum[2] ? `${lastBook.name} ${num}–${bareNum[2]}` : `${lastBook.name} ${num}`,
+        });
+        continue;
+      }
+    }
+
+    // Unrecognized prose segment: keep the bracket intact, but still harvest any explicit Book ch:vs inside it
+    hasNonRefPart = true;
+    let inlineMatch: RegExpExecArray | null;
+    INLINE_VERSE_REF_RE.lastIndex = 0;
+    while ((inlineMatch = INLINE_VERSE_REF_RE.exec(part)) !== null) {
+      if (!CAPITALIZED_BOOK_RE.test(inlineMatch[1])) continue;
+      const book = ALIAS_TO_BOOK[inlineMatch[1].toLowerCase().replace(/\s+/g, ' ').trim()];
+      const ch = parseInt(inlineMatch[2], 10);
+      const vs = parseInt(inlineMatch[3], 10);
+      if (book && ch >= 1 && ch <= book.chapters && vs >= 1 && vs <= 176) {
+        lastBook = book;
+        lastChapter = ch;
+        definiteRefs.push({
+          canonicalId: `${book.id}.${ch}.${vs}`,
+          label: formatEmbeddedRangeLabel(book.name, ch, vs, inlineMatch[4], inlineMatch[5]),
+        });
+      }
+    }
+  }
+
+  const allRefs = hasNonRefPart ? definiteRefs : [...definiteRefs, ...chapterOnlyRefs];
+  const isPureRefBlock = !hasNonRefPart && allRefs.length > 0;
+  return { refs: allRefs, isPureRefBlock };
+}
+
+/**
+ * Extracts embedded cross-references from Bible verse text (e.g., AMP bracketed reference blocks like
+ * "[Josh 10:24; Matt 26:64; Acts 2:34; 1 Cor 15:25; Col 3:1; Heb 12:2]") so they can be rendered as
+ * clickable link chips matching the rest of the application, while preserving textual amplifications
+ * like "[subjugating them into complete submission]" cleanly inline.
+ */
+export function parseVerseEmbeddedReferences(
+  verseText: string,
+  contextBookId?: string,
+  contextChapter?: number
+): ParsedVerseText {
+  if (!verseText || !/\d/.test(verseText)) {
+    return { displayText: verseText, refs: [] };
+  }
+
+  const refs: EmbeddedVerseRef[] = [];
+  const seen = new Set<string>();
+  const addRef = (ref: EmbeddedVerseRef) => {
+    if (!seen.has(ref.canonicalId)) {
+      seen.add(ref.canonicalId);
+      refs.push(ref);
+    }
+  };
+
+  BRACKET_GROUP_RE.lastIndex = 0;
+  let displayText = verseText.replace(BRACKET_GROUP_RE, (fullMatch) => {
+    const inner = fullMatch.slice(1, -1);
+    const parsed = parseReferenceBracketInner(inner, contextBookId, contextChapter);
+    for (const r of parsed.refs) addRef(r);
+    return parsed.isPureRefBlock ? '' : fullMatch;
+  });
+
+  // Also detect any standalone Book ch:vs references left in prose outside brackets (keep prose intact)
+  INLINE_VERSE_REF_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = INLINE_VERSE_REF_RE.exec(displayText)) !== null) {
+    if (!CAPITALIZED_BOOK_RE.test(m[1])) continue;
+    const book = ALIAS_TO_BOOK[m[1].toLowerCase().replace(/\s+/g, ' ').trim()];
+    const ch = parseInt(m[2], 10);
+    const vs = parseInt(m[3], 10);
+    if (book && ch >= 1 && ch <= book.chapters && vs >= 1 && vs <= 176) {
+      addRef({
+        canonicalId: `${book.id}.${ch}.${vs}`,
+        label: formatEmbeddedRangeLabel(book.name, ch, vs, m[4], m[5]),
+      });
+    }
+  }
+
+  if (displayText !== verseText) {
+    displayText = displayText
+      .replace(/\s{2,}/g, ' ')
+      .replace(/\s+([.,;:!?\]\)])/g, '$1')
+      .replace(/\s+"(?=\s|$|[.,;:!?])/g, '"')
+      .trim();
+  }
+
+  return { displayText, refs };
 }
 
 export const BOOK_CHRONOLOGY: Record<string, BookTimelineContext> = {
