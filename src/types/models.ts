@@ -144,6 +144,40 @@ export interface SermonItem {
   transcriptBucket?: number;
 }
 
+export type SynchronologyStreamId =
+  | 'covenant'
+  | 'patriarchs'
+  | 'israel_judah'
+  | 'northern_israel'
+  | 'prophets'
+  | 'egypt_canaan'
+  | 'mesopotamia_assyria'
+  | 'babylon_persia'
+  | 'greece_rome'
+  | 'personal';
+
+export interface SynchronologyEntry {
+  id: string;
+  title: string;
+  subtitle?: string;
+  stream: SynchronologyStreamId;
+  era: string;
+  ussherStart: number;
+  ussherEnd: number;
+  historicalStart: number;
+  historicalEnd: number;
+  dateBasis: 'explicit_scripture' | 'ussher_chronology' | 'estimated_historical';
+  dateNote: string;
+  description: string;
+  danielKingdom?: 'Gold · Babylon' | 'Silver · Medo-Persia' | 'Bronze · Greece' | 'Iron · Rome' | 'Stone · Kingdom of God';
+  lifespanYears?: number;
+  keyVerses: string[];
+  people: string[];
+  places: string[];
+  topicKeywords?: string[];
+  isUserCreated?: boolean;
+}
+
 export interface BiblicalEvent {
   id: string;
   title: string;
@@ -151,6 +185,8 @@ export interface BiblicalEvent {
   description: string;
   dateDisplay: string;
   yearNumeric: number;
+  endYearNumeric?: number;
+  stream?: SynchronologyStreamId;
   dateBasis: 'explicit_scripture' | 'estimated_historical' | string;
   dateExplanation: string;
   keyVerses: string[];

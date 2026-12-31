@@ -157,6 +157,12 @@ export function App() {
   }, []);
   const [selectedSermonId, setSelectedSermonId] = useState<string>('');
   const [selectedTimelineEventId, setSelectedTimelineEventId] = useState<string>('ev-creation');
+  const [timelineFocusYear, setTimelineFocusYear] = useState<number | null>(null);
+
+  const openTimelineAtYear = useCallback((year: number) => {
+    setTimelineFocusYear(year);
+    setSection('timeline');
+  }, []);
 
   // Sequential FIFO Background Job Queue (pure imperative queue ref — zero side effects inside setState!)
   const [jobs, setJobs] = useState<AppJob[]>([]);
@@ -999,16 +1005,19 @@ export function App() {
                 setSelectedTimelineEventId(id);
                 setSection('timeline');
               }}
+              onOpenTimelineAtYear={openTimelineAtYear}
               onPinVerseToTimeline={async (cid, txt) => {
                 const bk = cid.split('.')[0];
                 const era = BOOK_CHRONOLOGY[bk];
+                const anchorY = era?.anchorYear ?? -586;
                 const ev: BiblicalEvent = {
                   id: safeRandomId('ev-user'),
-                  title: `Study Event: ${formatCanonicalRef(cid)}`,
+                  title: `Study Pin: ${formatCanonicalRef(cid)}`,
                   category: era?.category || 'Personal',
                   description: `${formatCanonicalRef(cid)} — "${txt}"`,
                   dateDisplay: era?.dateRange || 'Personal Study',
-                  yearNumeric: era?.anchorYear ?? -586,
+                  yearNumeric: anchorY,
+                  stream: 'personal',
                   dateBasis: 'estimated_historical',
                   dateExplanation: 'Pinned from Bible Reader.',
                   keyVerses: [cid],
@@ -1016,6 +1025,7 @@ export function App() {
                 };
                 await userDb.customTimelineEvents.put(ev);
                 setSelectedTimelineEventId(ev.id);
+                setTimelineFocusYear(anchorY);
                 setSection('timeline');
               }}
               onGenerateFullStudySynthesis={handleGenerateFullStudySynthesis}
@@ -1186,6 +1196,7 @@ export function App() {
                 setMobileDeepLink(true);
                 setSection('wordStudies');
               }}
+              onOpenTimelineAtYear={openTimelineAtYear}
             />
           )}
 
@@ -1327,6 +1338,7 @@ export function App() {
                 setMobileDeepLink(true);
                 setSection('notes');
               }}
+              onOpenTimelineAtYear={openTimelineAtYear}
               onAddNoteForPerson={(p, sampleRefs) =>
                 createNote(
                   `Person Study: ${p.name}`,
@@ -1352,6 +1364,7 @@ export function App() {
                 setMobileDeepLink(true);
                 setSection('notes');
               }}
+              onOpenTimelineAtYear={openTimelineAtYear}
               onAddNoteForPlace={(pl, sampleRefs) =>
                 createNote(
                   `Place Study: ${pl.name}`,
@@ -1367,8 +1380,31 @@ export function App() {
           {section === 'timeline' && (
             <TimelineView
               selectedEventId={selectedTimelineEventId}
+              initialFocusYear={timelineFocusYear}
+              notes={notes}
+              topics={topics}
               onSelectEvent={setSelectedTimelineEventId}
               onNavigateVerse={navigateToVerse}
+              onOpenPerson={(id) => {
+                setSelectedPersonId(id);
+                setMobileDeepLink(true);
+                setSection('people');
+              }}
+              onOpenPlace={(id) => {
+                setSelectedPlaceId(id);
+                setMobileDeepLink(true);
+                setSection('places');
+              }}
+              onOpenNote={(id) => {
+                setSelectedNoteId(id);
+                setMobileDeepLink(true);
+                setSection('notes');
+              }}
+              onOpenTopic={(id) => {
+                setSelectedTopicId(id);
+                setMobileDeepLink(true);
+                setSection('topics');
+              }}
               onCreateEvent={async (ev) => {
                 const created: BiblicalEvent = {
                   ...ev,
@@ -1377,6 +1413,9 @@ export function App() {
                 };
                 await userDb.customTimelineEvents.put(created);
                 setSelectedTimelineEventId(created.id);
+              }}
+              onDeleteEvent={async (id) => {
+                await userDb.customTimelineEvents.delete(id);
               }}
               onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />

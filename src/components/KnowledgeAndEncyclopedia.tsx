@@ -3,8 +3,7 @@ import L from 'leaflet';
 import {
   ArrowLeft,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
+  Clock,
   Cloud,
   Cpu,
   Download,
@@ -30,7 +29,6 @@ import {
 } from 'lucide-react';
 import { findStrongsRefSpans, formatCanonicalRef } from '../data/books';
 import type {
-  BiblicalEvent,
   BiblicalPerson,
   BiblicalPlace,
   BiblicalTopic,
@@ -41,6 +39,7 @@ import type {
   LocalAIProvider,
   PersonalNote,
   SermonItem,
+  SynchronologyEntry,
 } from '../types/models';
 import {
   findVersesMentioningName,
@@ -53,9 +52,18 @@ import {
   loadStepBibleInterlinear,
   loadStrongsLexicon,
   loadStrongsOccurrences,
-  loadTimelineEvents,
 } from '../engines/dataLoader';
+import {
+  DANIEL_KINGDOM_STYLE,
+  STREAM_BY_ID,
+  formatYearRange,
+  getContemporariesForPerson,
+  getHistoricalEmpiresForPlace,
+  getSynchronologyForVerse,
+  loadSynchronologyEntries,
+} from '../engines/synchronologyEngine';
 import { printStudyDocument } from '../engines/printHelper';
+export { TimelineView } from './TimelineWorkspace';
 import { normalizeTopicKey } from '../engines/topicChainEngine';
 import {
   compileSearchQuery,
@@ -603,6 +611,7 @@ export const PeopleView: React.FC<{
   onSelectPerson: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
+  onOpenTimelineAtYear?: (year: number) => void;
   onAddNoteForPerson: (person: BiblicalPerson, sampleRefs: string[]) => void;
   onAskLocalAI: (prompt: string) => void;
 }> = ({
@@ -613,10 +622,12 @@ export const PeopleView: React.FC<{
   onSelectPerson,
   onNavigateVerse,
   onOpenNote,
+  onOpenTimelineAtYear,
   onAddNoteForPerson,
   onAskLocalAI,
 }) => {
   const [people, setPeople] = useState<BiblicalPerson[]>([]);
+  const [syncEntries, setSyncEntries] = useState<SynchronologyEntry[]>([]);
   const [search, setSearch] = useState('');
   const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
   const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
@@ -627,6 +638,7 @@ export const PeopleView: React.FC<{
 
   useEffect(() => {
     loadPeople().then(setPeople);
+    loadSynchronologyEntries().then(setSyncEntries).catch(() => {});
   }, []);
 
   const filtered = useMemo(() => {
@@ -807,6 +819,126 @@ export const PeopleView: React.FC<{
                 </div>
               )}
 
+              {/* Adams Synchronology, Ruling Empires & Biblical Contemporaries */}
+              {(() => {
+                const sync = getContemporariesForPerson(active.name, syncEntries, 'historical');
+                if (sync.matchedEntries.length === 0) return null;
+                return (
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="flex items-center gap-1.5 text-xs font-bold uppercase text-[var(--bronze-btn)]">
+                          <Clock className="w-3.5 h-3.5" /> Adams Synchronology &amp; Contemporaries
+                        </span>
+                        {sync.lifespanYears != null && (
+                          <span className="px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-800 dark:text-teal-300 text-[11px] font-bold">
+                            Lifespan: {sync.lifespanYears} yrs
+                          </span>
+                        )}
+                      </div>
+                      {onOpenTimelineAtYear && sync.anchorYear !== null && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenTimelineAtYear(sync.anchorYear!)}
+                          className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+                        >
+                          View on Stream of Time →
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs">
+                      {sync.historicalSpan && (
+                        <span>
+                          <strong className="text-[var(--ink-secondary)]">Historical:</strong>{' '}
+                          <span className="font-mono font-bold">
+                            {formatYearRange(sync.historicalSpan.start, sync.historicalSpan.end)}
+                          </span>
+                        </span>
+                      )}
+                      {sync.ussherSpan && (
+                        <span>
+                          <strong className="text-[var(--ink-secondary)]">Adams / Ussher:</strong>{' '}
+                          <span className="font-mono font-bold text-[var(--bronze-btn)]">
+                            {formatYearRange(sync.ussherSpan.start, sync.ussherSpan.end)}
+                          </span>
+                        </span>
+                      )}
+                      {sync.danielKingdoms.map((dk) => (
+                        <span
+                          key={dk}
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                          style={{
+                            backgroundColor: DANIEL_KINGDOM_STYLE[dk].bg,
+                            color: DANIEL_KINGDOM_STYLE[dk].fg,
+                            borderColor: DANIEL_KINGDOM_STYLE[dk].border,
+                          }}
+                        >
+                          {DANIEL_KINGDOM_STYLE[dk].short}
+                        </span>
+                      ))}
+                    </div>
+
+                    {sync.rulingEmpires.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase text-[var(--ink-secondary)]">
+                          Parallel World Empires During Lifetime
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {sync.rulingEmpires.slice(0, 6).map((emp) => (
+                            <button
+                              key={emp.id}
+                              type="button"
+                              onClick={() => onOpenTimelineAtYear?.(Math.round((emp.historicalStart + emp.historicalEnd) / 2))}
+                              className="text-xs px-2.5 py-1 rounded-lg bg-[var(--bg-paper)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer text-left"
+                              style={{ borderLeftWidth: 3, borderLeftColor: STREAM_BY_ID[emp.stream].color }}
+                            >
+                              <span className="font-bold">{emp.title.split('(')[0].trim()}</span>
+                              <span className="text-[10px] font-mono text-[var(--ink-secondary)] ml-1.5">
+                                ({formatYearRange(emp.historicalStart, emp.historicalEnd)})
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {sync.contemporaries.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase text-[var(--ink-secondary)]">
+                          Contemporaries Alive in the Same Era ({sync.contemporaries.length})
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {sync.contemporaries.slice(0, 18).map((c) => {
+                            const target = people.find((p) => p.name.split('(')[0].trim().toLowerCase() === c.name.toLowerCase());
+                            return (
+                              <button
+                                key={`${c.name}-${c.stream}`}
+                                type="button"
+                                disabled={!target}
+                                onClick={() => target && onSelectPerson(target.id)}
+                                title={`${c.entryTitle} (${c.yearRange})`}
+                                className={`text-xs px-2.5 py-1 rounded-full border ${
+                                  target
+                                    ? 'bg-[var(--bg-insight)] border-[var(--border-warm)] hover:border-[var(--bronze-btn)] font-semibold cursor-pointer'
+                                    : 'bg-[var(--bg-paper)] border-[var(--border-warm)] text-[var(--ink-secondary)] cursor-default'
+                                }`}
+                              >
+                                <span
+                                  className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle"
+                                  style={{ backgroundColor: STREAM_BY_ID[c.stream].color }}
+                                />
+                                {c.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {(active.rels || []).length > 0 && (
                 <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
@@ -866,6 +998,7 @@ export const PlacesView: React.FC<{
   onSelectPlace: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
+  onOpenTimelineAtYear?: (year: number) => void;
   onAddNoteForPlace: (place: BiblicalPlace, sampleRefs: string[]) => void;
   onAskLocalAI: (prompt: string) => void;
 }> = ({
@@ -876,10 +1009,12 @@ export const PlacesView: React.FC<{
   onSelectPlace,
   onNavigateVerse,
   onOpenNote,
+  onOpenTimelineAtYear,
   onAddNoteForPlace,
   onAskLocalAI,
 }) => {
   const [places, setPlaces] = useState<BiblicalPlace[]>([]);
+  const [syncEntries, setSyncEntries] = useState<SynchronologyEntry[]>([]);
   const [search, setSearch] = useState('');
   const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
   const [mapStyle, setMapStyle] = useState<'english' | 'satellite'>('english');
@@ -897,6 +1032,7 @@ export const PlacesView: React.FC<{
 
   useEffect(() => {
     loadPlaces().then(setPlaces);
+    loadSynchronologyEntries().then(setSyncEntries).catch(() => {});
   }, []);
 
   const filtered = useMemo(() => {
@@ -1271,6 +1407,73 @@ export const PlacesView: React.FC<{
                     {active.desc}
                   </div>
                 )}
+
+                {/* Historical Empires & Stream of Time Chronology for this Place */}
+                {(() => {
+                  const placeSync = getHistoricalEmpiresForPlace(active.name, syncEntries, 'historical');
+                  if (placeSync.entries.length === 0) return null;
+                  return (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 text-xs font-bold uppercase text-[var(--bronze-btn)]">
+                          <Clock className="w-3.5 h-3.5" /> Historical Empires &amp; Timeline Eras ({placeSync.entries.length})
+                        </span>
+                        {onOpenTimelineAtYear && placeSync.earliestYear !== null && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenTimelineAtYear(placeSync.earliestYear!)}
+                            className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+                          >
+                            View on Stream of Time →
+                          </button>
+                        )}
+                      </div>
+
+                      {placeSync.danielKingdoms.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {placeSync.danielKingdoms.map((dk) => (
+                            <span
+                              key={dk}
+                              className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                              style={{
+                                backgroundColor: DANIEL_KINGDOM_STYLE[dk].bg,
+                                color: DANIEL_KINGDOM_STYLE[dk].fg,
+                                borderColor: DANIEL_KINGDOM_STYLE[dk].border,
+                              }}
+                            >
+                              {DANIEL_KINGDOM_STYLE[dk].short}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {placeSync.entries.slice(0, 12).map((item) => {
+                          const st = STREAM_BY_ID[item.stream];
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => onOpenTimelineAtYear?.(Math.round((item.historicalStart + item.historicalEnd) / 2))}
+                              className="text-left p-2.5 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer min-w-0"
+                              style={{ borderLeftWidth: 3.5, borderLeftColor: st.color }}
+                            >
+                              <div className="flex items-center justify-between gap-2 text-[10px]">
+                                <span className="font-bold uppercase" style={{ color: st.color }}>
+                                  {st.shortLabel}
+                                </span>
+                                <span className="font-mono font-semibold text-[var(--ink-secondary)] shrink-0">
+                                  {formatYearRange(item.historicalStart, item.historicalEnd)}
+                                </span>
+                              </div>
+                              <div className="text-xs font-bold text-[var(--ink-primary)] truncate mt-0.5">{item.title}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
                     Scripture Passages ({(active.vc ?? matchedVerses.length).toLocaleString()} mentions · showing {matchedVerses.length})
@@ -1297,7 +1500,7 @@ export const PlacesView: React.FC<{
 };
 
 // ============================================================================
-// 4. INTERACTIVE KNOWLEDGE GRAPH (All 7 Categories: Scriptures, Topics, Notes, Library, People, Places & Lexicon!)
+// 4. INTERACTIVE KNOWLEDGE GRAPH (All 8 Categories: Scriptures, Topics, Notes, Library, People, Places, Lexicon & Synchronology Eras!)
 // ============================================================================
 export const KnowledgeGraphView: React.FC<{
   anchorVerseId: string;
@@ -1312,6 +1515,7 @@ export const KnowledgeGraphView: React.FC<{
   onOpenPerson: (id: string) => void;
   onOpenPlace: (id: string) => void;
   onOpenWordStudy: (strongs: string) => void;
+  onOpenTimelineAtYear?: (year: number) => void;
 }> = ({
   anchorVerseId,
   primaryTranslation,
@@ -1325,14 +1529,16 @@ export const KnowledgeGraphView: React.FC<{
   onOpenPerson,
   onOpenPlace,
   onOpenWordStudy,
+  onOpenTimelineAtYear,
 }) => {
-  type GraphKind = 'verse' | 'topic' | 'note' | 'library' | 'person' | 'place' | 'lexicon';
+  type GraphKind = 'verse' | 'topic' | 'note' | 'library' | 'person' | 'place' | 'lexicon' | 'era';
   interface FocusedNode {
     kind: GraphKind;
     targetId: string;
     label: string;
     sub: string;
     color: string;
+    yearHint?: number;
   }
   interface GraphItem {
     id: string;
@@ -1341,6 +1547,7 @@ export const KnowledgeGraphView: React.FC<{
     label: string;
     sub: string;
     color: string;
+    yearHint?: number;
   }
 
   const KIND_META: Record<GraphKind, { color: string; badge: string }> = {
@@ -1351,6 +1558,7 @@ export const KnowledgeGraphView: React.FC<{
     person: { color: '#D97706', badge: 'PERSON' },
     place: { color: '#059669', badge: 'PLACE' },
     lexicon: { color: '#4F46E5', badge: 'LEXICON' },
+    era: { color: '#0F766E', badge: 'EMPIRE / ERA' },
   };
 
   const makeVerseFocus = (cid: string): FocusedNode => ({
@@ -1391,6 +1599,7 @@ export const KnowledgeGraphView: React.FC<{
       label: item.label,
       sub: item.sub,
       color: KIND_META[item.kind].color,
+      yearHint: item.yearHint,
     });
     setFilterKind('ALL');
     setSearch('');
@@ -1422,6 +1631,11 @@ export const KnowledgeGraphView: React.FC<{
       case 'lexicon':
         onOpenWordStudy(focused.targetId);
         break;
+      case 'era':
+        if (onOpenTimelineAtYear && focused.yearHint !== undefined) {
+          onOpenTimelineAtYear(focused.yearHint);
+        }
+        break;
     }
   };
 
@@ -1440,18 +1654,21 @@ export const KnowledgeGraphView: React.FC<{
         items.push(it);
       };
 
-      const [allPeople, allPlaces, bible, strongsData, occMap] = await Promise.all([
+      const [allPeople, allPlaces, bible, strongsData, occMap, allSync] = await Promise.all([
         loadPeople(),
         loadPlaces(),
         loadBibleTranslation(primaryTranslation),
         loadStrongsLexicon(),
         loadStrongsOccurrences(),
+        loadSynchronologyEntries().catch(() => [] as SynchronologyEntry[]),
       ]);
       if (cancelled) return;
 
       const stopNames = new Set(['God', 'Lord', 'Man', 'Son', 'King', 'City', 'Land', 'East', 'West', 'North', 'South', 'One', 'All', 'Dan', 'Gad', 'Ram', 'Sin', 'Ai', 'Ar']);
       const topicById = new Map(topics.map((t) => [t.id, t]));
       const personByName = new Map(allPeople.map((p) => [p.name.toLowerCase(), p]));
+      const placeByName = new Map(allPlaces.map((pl) => [pl.name.split('(')[0].trim().toLowerCase(), pl]));
+      const syncById = new Map(allSync.map((s) => [s.id, s]));
 
       const addVerseNode = (cid: string, sub: string) =>
         push({ id: `v:${cid}`, kind: 'verse', targetId: cid, label: formatCanonicalRef(cid), sub, color: '#2563EB' });
@@ -1465,6 +1682,16 @@ export const KnowledgeGraphView: React.FC<{
         push({ id: `p:${p.id}`, kind: 'person', targetId: p.id, label: p.name, sub: sub || `Person · ${(p.rels || []).length} rels`, color: '#D97706' });
       const addPlaceNode = (pl: BiblicalPlace, sub?: string) =>
         push({ id: `pl:${pl.id}`, kind: 'place', targetId: pl.id, label: pl.name, sub: sub || pl.type || 'Biblical Place', color: '#059669' });
+      const addEraNode = (entry: SynchronologyEntry, sub?: string) =>
+        push({
+          id: `e:${entry.id}`,
+          kind: 'era',
+          targetId: entry.id,
+          label: entry.title.split('(')[0].trim(),
+          sub: sub || `${STREAM_BY_ID[entry.stream].shortLabel} · ${formatYearRange(entry.historicalStart, entry.historicalEnd)}`,
+          color: '#0F766E',
+          yearHint: Math.round((entry.historicalStart + entry.historicalEnd) / 2),
+        });
       const addLexNode = (sn: string, orig?: string, gloss?: string) => {
         const w = strongsData.map.get(sn);
         push({
@@ -1524,6 +1751,13 @@ export const KnowledgeGraphView: React.FC<{
             if (++lexCnt >= 7) break;
           }
         }
+        if (allSync.length > 0) {
+          const vsync = getSynchronologyForVerse(cid, allSync, 'historical');
+          for (const emp of vsync.rulingEmpires.slice(0, 3)) {
+            addEraNode(emp, emp.danielKingdom || `World Empire · ${formatYearRange(emp.historicalStart, emp.historicalEnd)}`);
+          }
+          for (const dir of vsync.directEntries.slice(0, 2)) addEraNode(dir);
+        }
       } else if (focused.kind === 'topic') {
         const tp = topicById.get(focused.targetId);
         if (tp) {
@@ -1570,6 +1804,16 @@ export const KnowledgeGraphView: React.FC<{
               if (++plCnt >= 6) break;
             }
           }
+          if (allSync.length > 0) {
+            const pSync = getContemporariesForPerson(person.name, allSync, 'historical');
+            for (const c of pSync.contemporaries.slice(0, 6)) {
+              const cp = personByName.get(c.name.toLowerCase());
+              if (cp) addPersonNode(cp, `Contemporary · ${c.yearRange}`);
+            }
+            for (const emp of pSync.rulingEmpires.slice(0, 4)) {
+              addEraNode(emp, emp.danielKingdom || `Ruling Empire · ${formatYearRange(emp.historicalStart, emp.historicalEnd)}`);
+            }
+          }
         }
       } else if (focused.kind === 'place') {
         const place = allPlaces.find((pl) => pl.id === focused.targetId);
@@ -1599,6 +1843,10 @@ export const KnowledgeGraphView: React.FC<{
               addPersonNode(p);
               if (++pCnt >= 6) break;
             }
+          }
+          if (allSync.length > 0) {
+            const plSync = getHistoricalEmpiresForPlace(place.name, allSync, 'historical');
+            for (const er of plSync.entries.slice(0, 5)) addEraNode(er);
           }
         }
       } else if (focused.kind === 'note') {
@@ -1652,6 +1900,33 @@ export const KnowledgeGraphView: React.FC<{
         for (const n of notes.filter((n) => (n.linkedEntityIds || []).includes(sn) || n.content.includes(sn) || n.title.includes(sn)).slice(0, 6)) addNoteNode(n);
         if (w?.rootWord) {
           for (const sp of findStrongsRefSpans(w.rootWord).slice(0, 6)) addLexNode(sp.strongsNumber);
+        }
+      } else if (focused.kind === 'era') {
+        const entry = syncById.get(focused.targetId);
+        if (entry) {
+          for (const cid of entry.keyVerses.slice(0, 10)) addVerseNode(cid, 'Key Scripture');
+          for (const pname of entry.people.slice(0, 8)) {
+            const p = personByName.get(pname.toLowerCase());
+            if (p) addPersonNode(p, `In ${entry.title.split('(')[0].trim()}`);
+          }
+          for (const plname of entry.places.slice(0, 8)) {
+            const pl = placeByName.get(plname.toLowerCase());
+            if (pl) addPlaceNode(pl, 'Historical Location');
+          }
+          const vSet = new Set(entry.keyVerses);
+          for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 6)) addTopicNode(t);
+          for (const n of notes.filter((n) => n.linkedRefs.some((r) => vSet.has(r))).slice(0, 5)) addNoteNode(n);
+          // Overlapping parallel world empires / eras
+          const overlapping = allSync
+            .filter(
+              (o) =>
+                o.id !== entry.id &&
+                o.stream !== entry.stream &&
+                o.historicalStart <= entry.historicalEnd &&
+                o.historicalEnd >= entry.historicalStart
+            )
+            .slice(0, 5);
+          for (const o of overlapping) addEraNode(o, `Synchronized · ${STREAM_BY_ID[o.stream].shortLabel}`);
         }
       }
 
@@ -1732,6 +2007,7 @@ export const KnowledgeGraphView: React.FC<{
     { id: 'person', label: 'People', count: countByKind('person'), dot: '#D97706' },
     { id: 'place', label: 'Places', count: countByKind('place'), dot: '#059669' },
     { id: 'lexicon', label: 'Lexicon', count: countByKind('lexicon'), dot: '#4F46E5' },
+    { id: 'era', label: 'Empires & Eras', count: countByKind('era'), dot: '#0F766E' },
   ];
 
   return (
@@ -1964,513 +2240,7 @@ export const KnowledgeGraphView: React.FC<{
   );
 };
 
-// ============================================================================
-// 5. INTERACTIVE ZOOMABLE TIMELINE (Preserves Zoom When Clicking Any Event!)
-// ============================================================================
-export const TimelineView: React.FC<{
-  selectedEventId: string;
-  onSelectEvent: (id: string) => void;
-  onNavigateVerse: (cid: string) => void;
-  onCreateEvent: (ev: Omit<BiblicalEvent, 'id' | 'isUserCreated'>) => Promise<void>;
-  onAskLocalAI: (prompt: string) => void;
-}> = ({ selectedEventId, onSelectEvent, onNavigateVerse, onCreateEvent, onAskLocalAI }) => {
-  const [events, setEvents] = useState<BiblicalEvent[]>([]);
-  const [zoom, setZoom] = useState(1.8);
-  const [category, setCategory] = useState('ALL');
-  const [search, setSearch] = useState('');
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  const [newTitle, setNewTitle] = useState('');
-  const [newYear, setNewYear] = useState(-586);
-  const [newCat, setNewCat] = useState('Personal');
-  const [newDesc, setNewDesc] = useState('');
-
-  const reload = () => loadTimelineEvents().then(setEvents);
-  useEffect(() => {
-    reload();
-  }, []);
-
-  const categories = ['ALL', 'Creation', 'Patriarchs', 'Exodus', 'Judges', 'Kingdom', 'Prophecy', 'Exile', 'Intertestamental', 'Gospels', 'Early Church', 'Personal'];
-
-  const categoryColor = (cat: string): string => {
-    switch (cat) {
-      case 'Creation': return '#388570';
-      case 'Patriarchs': return '#B87A29';
-      case 'Exodus': return '#C75C33';
-      case 'Judges': return '#A37038';
-      case 'Kingdom': return '#8F52AD';
-      case 'Prophecy': return '#4275BD';
-      case 'Exile': return '#9E5747';
-      case 'Intertestamental': return '#736E61';
-      case 'Gospels': return '#C2801F';
-      case 'Early Church': return '#2E80AD';
-      case 'Personal': return '#29945C';
-      default: return '#8E622B';
-    }
-  };
-
-  const eraBands: Array<{ label: string; startY: number; endY: number; color: string }> = [
-    { label: 'Primeval', startY: -4100, endY: -2150, color: '#388570' },
-    { label: 'Patriarchs', startY: -2150, endY: -1500, color: '#B87A29' },
-    { label: 'Exodus & Judges', startY: -1500, endY: -1050, color: '#C75C33' },
-    { label: 'Kingdom & Prophets', startY: -1050, endY: -600, color: '#8F52AD' },
-    { label: 'Exile & Return', startY: -600, endY: -400, color: '#9E5747' },
-    { label: 'Intertestamental', startY: -400, endY: -10, color: '#736E61' },
-    { label: 'Gospels & Early Church', startY: -10, endY: 150, color: '#2E80AD' },
-  ];
-
-  const tickStep = zoom >= 7 ? 25 : zoom >= 4 ? 50 : zoom >= 2.2 ? 100 : zoom >= 1.2 ? 250 : 500;
-  const tickYears = useMemo(() => {
-    const arr: number[] = [];
-    for (let y = -4000; y <= 100; y += tickStep) arr.push(y);
-    return arr;
-  }, [tickStep]);
-
-  const { filtered, relevanceOrdered } = useMemo(() => {
-    const compiled = compileSearchQuery(search);
-    const catFiltered = events.filter((ev) => category === 'ALL' || ev.category.toLowerCase() === category.toLowerCase());
-    if (!compiled.folded) {
-      return { filtered: catFiltered, relevanceOrdered: catFiltered };
-    }
-    const scored: Array<{ score: number; ev: BiblicalEvent }> = [];
-    for (const ev of catFiltered) {
-      const titleSc = scoreTextField(ev.title, compiled);
-      const dateSc = scoreTextField(ev.dateDisplay, compiled, {
-        exact: 920,
-        startWord: 820,
-        prefix: 740,
-        word: 660,
-        wordPrefix: 500,
-        allTokens: 460,
-        substring: 260,
-      });
-      const descSc =
-        Math.max(titleSc, dateSc) < 660
-          ? scoreTextField(ev.description, compiled, {
-              exact: 480,
-              startWord: 420,
-              prefix: 360,
-              word: 320,
-              wordPrefix: 220,
-              allTokens: 240,
-              substring: 110,
-            })
-          : 0;
-      const best = Math.max(titleSc, dateSc, descSc);
-      if (best > 0) scored.push({ score: best, ev });
-    }
-    const rel = [...scored].sort((a, b) => b.score - a.score || a.ev.yearNumeric - b.ev.yearNumeric).map((x) => x.ev);
-    // Keep horizontal timeline track chronological while ordering the card grid & focus by relevance
-    const chrono = scored.map((x) => x.ev);
-    return { filtered: chrono, relevanceOrdered: rel };
-  }, [events, category, search]);
-
-  const active = filtered.find((e) => e.id === selectedEventId) || relevanceOrdered[0] || filtered[0];
-  const minYear = -4100;
-  const maxYear = 150;
-  const trackWidth = Math.max(1200, 1500 * zoom);
-  const xPos = (yr: number) => 80 + ((Math.min(maxYear, Math.max(minYear, yr)) - minYear) / (maxYear - minYear)) * (trackWidth - 160);
-
-  // Smoothly center the selected event WITHOUT changing zoom!
-  useEffect(() => {
-    if (!active || !scrollRef.current) return;
-    const x = xPos(active.yearNumeric);
-    const targetLeft = Math.max(0, x - scrollRef.current.clientWidth / 2);
-    scrollRef.current.scrollTo({ left: targetLeft, behavior: 'smooth' });
-  }, [active?.id, zoom]);
-
-  const activeIdx = active ? filtered.findIndex((e) => e.id === active.id) : -1;
-
-  return (
-    <div className="flex flex-col h-full min-w-0 overflow-hidden bg-[var(--bg-paper)]">
-      <div className="px-3.5 sm:px-5 py-3 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center gap-2.5 min-w-0">
-        <div className="min-w-0">
-          <h1 className="font-serif-editorial text-lg sm:text-xl font-bold">Interactive Biblical Timeline</h1>
-          <p className="text-xs text-[var(--ink-secondary)]">{filtered.length} chronological events · Click any event to center at current zoom</p>
-        </div>
-        <div className="hidden lg:block flex-1" />
-        <input
-          type="search"
-          autoComplete="off"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search events, years..."
-          className="px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs flex-1 sm:flex-none sm:w-44 min-w-[120px]"
-        />
-        <div className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs shrink-0">
-          <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.5).toFixed(1)))} className="p-1 cursor-pointer">
-            <Minus className="w-3.5 h-3.5" />
-          </button>
-          <input type="range" min={0.6} max={10} step={0.2} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-16 sm:w-24 accent-[var(--bronze-btn)]" />
-          <span className="font-mono font-bold w-10 text-center">{Math.round(zoom * 100)}%</span>
-          <button type="button" onClick={() => setZoom((z) => Math.min(10, +(z + 0.5).toFixed(1)))} className="p-1 cursor-pointer">
-            <Plus className="w-3.5 h-3.5" />
-          </button>
-          <button type="button" onClick={() => setZoom(1.2)} className="pl-2 border-l border-[var(--border-warm)] font-bold text-[var(--bronze-btn)] cursor-pointer">
-            Fit
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={() =>
-            printStudyDocument({
-              title: category === 'ALL' ? 'Biblical Chronological Timeline' : `Biblical Timeline — ${category}`,
-              subtitle: `${filtered.length} historical events${active ? ` · Highlighted: ${active.title} (${active.dateDisplay})` : ''}`,
-              sections: [
-                ...(active
-                  ? [
-                      {
-                        kind: 'meta' as const,
-                        heading: `Selected Event: ${active.title}`,
-                        items: [
-                          { label: 'Era', value: active.category },
-                          { label: 'Date', value: `${active.dateDisplay} (${active.dateBasis === 'explicit_scripture' ? 'Explicit Biblical Anchor' : 'Estimated Historical'})` },
-                          { label: 'Chronological Basis', value: active.dateExplanation },
-                          { label: 'Key Scriptures', value: active.keyVerses.map(formatCanonicalRef).join(', ') },
-                        ],
-                      },
-                      { kind: 'markdown' as const, content: active.description },
-                    ]
-                  : []),
-                {
-                  kind: 'list' as const,
-                  heading: `Chronological Events (${filtered.length})`,
-                  items: filtered.map(
-                    (ev) =>
-                      `${ev.dateDisplay} [${ev.category}] — ${ev.title}: ${ev.description}${
-                        ev.keyVerses.length ? ` (${ev.keyVerses.slice(0, 4).map(formatCanonicalRef).join(', ')})` : ''
-                      }`
-                  ),
-                },
-              ],
-            })
-          }
-          className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer shrink-0"
-        >
-          <Printer className="w-3.5 h-3.5" /> Print
-        </button>
-        <button
-          type="button"
-          onClick={() => dialogRef.current?.showModal()}
-          className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0"
-        >
-          + Post Event
-        </button>
-      </div>
-
-      {/* Color-Coded Era Filter Pills */}
-      <div className="flex gap-1.5 px-3.5 sm:px-5 py-2 overflow-x-auto bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] shrink-0">
-        {categories.map((c) => {
-          const isAct = category === c;
-          const col = c === 'ALL' ? '#8E622B' : categoryColor(c);
-          return (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setCategory(c)}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer border transition-colors"
-              style={
-                isAct
-                  ? { backgroundColor: col, color: '#FFFFFF', borderColor: col }
-                  : { backgroundColor: 'var(--bg-card)', color: 'var(--ink-primary)', borderColor: 'var(--border-warm)' }
-              }
-            >
-              {c !== 'ALL' && !isAct && (
-                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: col }} />
-              )}
-              {c === 'ALL' ? 'All Eras' : c}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Horizontal Zoomable Track with Era Bands, Ruler Ticks & Color-Coded Event Pins */}
-      <div ref={scrollRef} className="overflow-x-auto border-b border-[var(--border-warm)] bg-[var(--bg-paper)] shrink-0">
-        <div className="relative h-[300px]" style={{ width: trackWidth }}>
-          {/* Era Background Bands + Dashed Separators + Era Headers */}
-          {eraBands.map((band) => {
-            const x1 = xPos(band.startY);
-            const x2 = xPos(band.endY);
-            const w = Math.max(2, x2 - x1);
-            return (
-              <div
-                key={band.label}
-                className="absolute top-0 bottom-0 pointer-events-none"
-                style={{
-                  left: x1,
-                  width: w,
-                  backgroundColor: `${band.color}12`,
-                  borderLeft: `1px dashed ${band.color}44`,
-                }}
-              >
-                <span
-                  className="absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wider truncate max-w-full pr-2"
-                  style={{ color: band.color }}
-                >
-                  {band.label}
-                </span>
-              </div>
-            );
-          })}
-
-          {/* Main Bronze Chronological Axis */}
-          <div className="absolute left-10 right-10 top-[150px] h-1 rounded-full bg-[var(--bronze-btn)]/75" />
-
-          {/* Adaptive Year Ruler Ticks */}
-          {tickYears.map((yr) => {
-            const tx = xPos(yr);
-            return (
-              <div key={yr} className="absolute pointer-events-none" style={{ left: tx, top: 143 }}>
-                <div className="w-[1.5px] h-3.5 bg-[var(--bronze-btn)]/55 -translate-x-1/2" />
-                <div className="text-[9px] font-mono text-[var(--ink-secondary)] -translate-x-1/2 mt-0.5 whitespace-nowrap">
-                  {yr < 0 ? `${Math.abs(yr)} BC` : yr === 0 ? '1 AD' : `AD ${yr}`}
-                </div>
-              </div>
-            );
-          })}
-
-          {/* Color-Coded Event Pins */}
-          {filtered.map((ev, idx) => {
-            const x = xPos(ev.yearNumeric);
-            const isSel = ev.id === active?.id;
-            const col = categoryColor(ev.category);
-            const tier = idx % 4;
-            const topPx = tier === 0 ? 30 : tier === 1 ? 218 : tier === 2 ? 82 : 174;
-            const stemTop = Math.min(150, topPx + 18);
-            const stemHeight = Math.abs(150 - (topPx + 18));
-            return (
-              <React.Fragment key={ev.id}>
-                <div
-                  className="absolute pointer-events-none"
-                  style={{
-                    left: x,
-                    top: stemTop,
-                    width: isSel ? 2.5 : 1.5,
-                    height: stemHeight,
-                    backgroundColor: col,
-                    opacity: isSel ? 0.95 : 0.5,
-                    transform: 'translateX(-50%)',
-                  }}
-                />
-                <div
-                  className="absolute rounded-full -translate-x-1/2 -translate-y-1/2 border-2 border-white pointer-events-none"
-                  style={{
-                    left: x,
-                    top: 151,
-                    width: isSel ? 14 : 10,
-                    height: isSel ? 14 : 10,
-                    backgroundColor: isSel ? '#8E622B' : col,
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => onSelectEvent(ev.id)}
-                  style={{
-                    left: x,
-                    top: topPx,
-                    borderColor: isSel ? '#8E622B' : `${col}99`,
-                    borderWidth: isSel ? 2 : 1,
-                  }}
-                  className={`absolute -translate-x-1/2 max-w-[195px] px-2.5 py-1 rounded-lg text-left cursor-pointer shadow-xs flex items-center gap-1.5 ${
-                    isSel ? 'bg-[var(--bg-selected)] z-10 shadow-md' : 'bg-[var(--bg-card)]'
-                  }`}
-                >
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: col }} />
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold truncate">{ev.title}</div>
-                    <div className="text-[9px] font-mono font-semibold" style={{ color: col }}>
-                      {ev.yearNumeric < 0 ? `${Math.abs(ev.yearNumeric)} BC` : `AD ${ev.yearNumeric}`}
-                    </div>
-                  </div>
-                </button>
-              </React.Fragment>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Selected Event Inspector + Color-Coded Chronological Grid */}
-      <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 pt-3.5 sm:pt-6 safe-bottom-scroll space-y-5 min-w-0">
-        {active && (
-          <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 overflow-hidden">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span
-                    className="px-2.5 py-0.5 rounded-full text-white font-bold uppercase text-xs"
-                    style={{ backgroundColor: categoryColor(active.category) }}
-                  >
-                    {active.category}
-                  </span>
-                  <span className="font-bold text-[var(--bronze-btn)]">{active.dateDisplay}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
-                    {active.dateBasis === 'explicit_scripture' ? 'Explicit Biblical Anchor' : 'Estimated Historical'}
-                  </span>
-                </div>
-                <h2 className="font-serif-editorial text-xl sm:text-2xl font-bold mt-1 break-words">{active.title}</h2>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  disabled={activeIdx <= 0}
-                  onClick={() => activeIdx > 0 && onSelectEvent(filtered[activeIdx - 1].id)}
-                  className="p-1.5 rounded-lg border border-[var(--border-warm)] disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="text-xs font-mono px-1">
-                  {activeIdx + 1} / {filtered.length}
-                </span>
-                <button
-                  type="button"
-                  disabled={activeIdx + 1 >= filtered.length}
-                  onClick={() => activeIdx + 1 < filtered.length && onSelectEvent(filtered[activeIdx + 1].id)}
-                  className="p-1.5 rounded-lg border border-[var(--border-warm)] disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAskLocalAI(
-                      `Explain the biblical and historical significance of '${active.title}' (${active.dateDisplay}). Key verses: ${active.keyVerses.map(formatCanonicalRef).join(', ')}.`
-                    )
-                  }
-                  className="ml-2 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" /> Ask Local AI
-                </button>
-              </div>
-            </div>
-            <p className="font-serif-editorial text-sm leading-relaxed">{active.description}</p>
-            <p className="text-xs text-[var(--ink-secondary)]">Chronological Basis: {active.dateExplanation}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {active.keyVerses.map((cid) => (
-                <button
-                  key={cid}
-                  type="button"
-                  onClick={() => onNavigateVerse(cid)}
-                  className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] cursor-pointer"
-                >
-                  {formatCanonicalRef(cid)}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {relevanceOrdered.map((ev) => {
-            const col = categoryColor(ev.category);
-            return (
-              <button
-                key={ev.id}
-                type="button"
-                onClick={() => onSelectEvent(ev.id)}
-                className={`text-left p-3 rounded-xl border cursor-pointer flex items-center gap-2.5 ${
-                  ev.id === active?.id ? 'bg-[var(--bg-selected)] border-[var(--bronze-btn)]' : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
-                }`}
-              >
-                <span
-                  className="px-2 py-0.5 rounded text-white text-[10px] font-mono font-bold shrink-0"
-                  style={{ backgroundColor: col }}
-                >
-                  {ev.yearNumeric < 0 ? `${Math.abs(ev.yearNumeric)} BC` : `AD ${ev.yearNumeric}`}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold truncate">{ev.title}</div>
-                  <div className="text-[10px] font-semibold" style={{ color: col }}>
-                    {ev.category}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Native <dialog> Post Custom Event */}
-      <dialog ref={dialogRef} aria-labelledby="post-event-title">
-        <div className="p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h1 id="post-event-title" className="font-serif-editorial text-xl font-bold">
-              Post Event to Timeline
-            </h1>
-            <button type="button" onClick={() => dialogRef.current?.close()} className="p-1 cursor-pointer">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="space-y-3">
-            <input
-              type="text"
-              autoFocus
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Event Title..."
-              className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                value={newYear}
-                onChange={(e) => setNewYear(Number(e.target.value))}
-                placeholder="Year (-586 = 586 BC)"
-                className="px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
-              />
-              <select
-                value={newCat}
-                onChange={(e) => setNewCat(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
-              >
-                {categories.filter((c) => c !== 'ALL').map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <textarea
-              value={newDesc}
-              onChange={(e) => setNewDesc(e.target.value)}
-              placeholder="Description & historical notes..."
-              rows={3}
-              className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-sm"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => dialogRef.current?.close()} className="px-4 py-2 rounded-lg border border-[var(--border-warm)] text-xs font-semibold cursor-pointer">
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={!newTitle.trim()}
-              onClick={async () => {
-                await onCreateEvent({
-                  title: newTitle.trim(),
-                  category: newCat,
-                  description: newDesc.trim() || 'Personal timeline note.',
-                  dateDisplay: newYear < 0 ? `c. ${Math.abs(newYear)} BC` : `c. AD ${newYear}`,
-                  yearNumeric: newYear,
-                  dateBasis: 'estimated_historical',
-                  dateExplanation: 'User-posted chronological study event.',
-                  keyVerses: [],
-                });
-                setNewTitle('');
-                setNewDesc('');
-                await reload();
-                dialogRef.current?.close();
-              }}
-              className="px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer disabled:opacity-45"
-            >
-              Save Event
-            </button>
-          </div>
-        </div>
-      </dialog>
-    </div>
-  );
-};
+// TimelineView is now implemented in ./TimelineWorkspace.tsx (Adams Stream of Time + Event Track) and re-exported at top of file.
 
 // ============================================================================
 // 6. SETTINGS VIEW (Per-User Google Drive E2EE Sync + Local AI Manager + Dark/Light/System Theme)

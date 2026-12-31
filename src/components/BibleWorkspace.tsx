@@ -37,6 +37,7 @@ import type {
   LibraryDocument,
   PersonalNote,
   ScriptureConnection,
+  SynchronologyEntry,
 } from '../types/models';
 import {
   getConnectionsForVerse,
@@ -45,6 +46,14 @@ import {
   loadStepBibleInterlinear,
   loadTimelineEvents,
 } from '../engines/dataLoader';
+import {
+  DANIEL_KINGDOM_STYLE,
+  STREAM_BY_ID,
+  formatYearRange,
+  formatYearShort,
+  getSynchronologyForVerse,
+  loadSynchronologyEntries,
+} from '../engines/synchronologyEngine';
 import { printStudyDocument } from '../engines/printHelper';
 import { userDb, type HighlightRecord } from '../db/storage';
 import { RichEditorialPreview } from './RichEditorialPreview';
@@ -78,6 +87,7 @@ interface Props {
   onAskLocalAI: (prompt: string) => void;
   onSaveCommentaryToNote: (entry: CommentaryEntry, refLabel: string) => void;
   onOpenTimelineEvent: (eventId: string) => void;
+  onOpenTimelineAtYear: (year: number) => void;
   onPinVerseToTimeline: (canonicalId: string, verseText: string) => void;
   onGenerateFullStudySynthesis: (canonicalId: string) => void;
   onImportCustomBibleFiles: (files: FileList | File[]) => Promise<string[]>;
@@ -184,6 +194,7 @@ export const BibleWorkspace: React.FC<Props> = ({
   onAskLocalAI,
   onSaveCommentaryToNote,
   onOpenTimelineEvent,
+  onOpenTimelineAtYear,
   onPinVerseToTimeline,
   onGenerateFullStudySynthesis,
   onImportCustomBibleFiles,
@@ -199,6 +210,7 @@ export const BibleWorkspace: React.FC<Props> = ({
   const [verseNotes, setVerseNotes] = useState<PersonalNote[]>([]);
   const [verseDocs, setVerseDocs] = useState<LibraryDocument[]>([]);
   const [timelineMatches, setTimelineMatches] = useState<BiblicalEvent[]>([]);
+  const [syncEntries, setSyncEntries] = useState<SynchronologyEntry[]>([]);
   const [testamentFilter, setTestamentFilter] = useState<'ALL' | 'OT' | 'NT'>('ALL');
   const [copiedToast, setCopiedToast] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
@@ -209,6 +221,15 @@ export const BibleWorkspace: React.FC<Props> = ({
 
   const book = BOOK_BY_ID[activeBookId] || BOOKS[0];
   const eraCtx = BOOK_CHRONOLOGY[activeBookId];
+
+  useEffect(() => {
+    loadSynchronologyEntries().then(setSyncEntries).catch(() => {});
+  }, []);
+
+  const verseSync = React.useMemo(
+    () => (syncEntries.length > 0 ? getSynchronologyForVerse(selectedVerseId, syncEntries, 'historical') : null),
+    [selectedVerseId, syncEntries]
+  );
 
   // Reset multi-verse selection when switching book or chapter
   useEffect(() => {
@@ -1000,30 +1021,109 @@ export const BibleWorkspace: React.FC<Props> = ({
             {/* CONTEXT TAB */}
             {inspectorTab === 'context' && (
               <>
-                {/* Historical Timeline & Era Card */}
+                {/* Historical Timeline, Adams Synchronology & World Empires Card */}
                 {eraCtx && (
-                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0">
+                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
-                        <Clock className="w-3.5 h-3.5 text-[var(--bronze-btn)] shrink-0" /> Timeline &amp; Historical Era
+                        <Clock className="w-3.5 h-3.5 text-[var(--bronze-btn)] shrink-0" /> Stream of Time &amp; Era
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onPinVerseToTimeline(selectedVerseId, selectedVerseText)}
-                        className="flex items-center gap-1 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline shrink-0"
-                      >
-                        <PlusCircle className="w-3 h-3" /> Pin
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onPinVerseToTimeline(selectedVerseId, selectedVerseText)}
+                          className="flex items-center gap-1 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+                        >
+                          <PlusCircle className="w-3 h-3" /> Pin
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileInspectorOpen(false);
+                            onOpenTimelineAtYear(verseSync?.anchorYear ?? eraCtx.anchorYear);
+                          }}
+                          className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+                        >
+                          Stream →
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--bronze-btn)] text-white">
                         {eraCtx.era}
                       </span>
                       <span className="text-xs font-mono font-semibold text-[var(--bronze-btn)]">
-                        {eraCtx.dateRange}
+                        {verseSync ? verseSync.historicalYearLabel : eraCtx.dateRange}
                       </span>
+                      {verseSync && verseSync.ussherYearLabel !== verseSync.historicalYearLabel && (
+                        <span className="text-[10px] font-mono text-[var(--ink-secondary)]">
+                          (Ussher: {verseSync.ussherYearLabel})
+                        </span>
+                      )}
+                      {verseSync?.danielKingdom && (
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                          style={{
+                            backgroundColor: DANIEL_KINGDOM_STYLE[verseSync.danielKingdom].bg,
+                            color: DANIEL_KINGDOM_STYLE[verseSync.danielKingdom].fg,
+                            borderColor: DANIEL_KINGDOM_STYLE[verseSync.danielKingdom].border,
+                          }}
+                        >
+                          {DANIEL_KINGDOM_STYLE[verseSync.danielKingdom].short}
+                        </span>
+                      )}
                     </div>
+
                     <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">{eraCtx.historicalSetting}</p>
+
+                    {verseSync && verseSync.rulingEmpires.length > 0 && (
+                      <div className="pt-2 border-t border-[var(--border-warm)] space-y-1">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                          Parallel World Empires ({formatYearShort(verseSync.anchorYear)})
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {verseSync.rulingEmpires.slice(0, 4).map((emp) => (
+                            <button
+                              key={emp.id}
+                              type="button"
+                              onClick={() => {
+                                setMobileInspectorOpen(false);
+                                onOpenTimelineAtYear(verseSync.anchorYear);
+                              }}
+                              className="text-[11px] font-semibold px-2 py-0.5 rounded-lg border bg-[var(--bg-paper)] hover:border-[var(--bronze-btn)] cursor-pointer text-left"
+                              style={{ borderLeftWidth: 3, borderLeftColor: STREAM_BY_ID[emp.stream].color }}
+                            >
+                              {emp.title.split('(')[0].trim()}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {verseSync && verseSync.contemporaryLeaders.length > 0 && (
+                      <div className="space-y-1">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                          Contemporaries on Stream of Time
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {verseSync.contemporaryLeaders.slice(0, 5).map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                setMobileInspectorOpen(false);
+                                onOpenTimelineAtYear(Math.round((item.historicalStart + item.historicalEnd) / 2));
+                              }}
+                              className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--ink-primary)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+                            >
+                              {item.title.split('(')[0].trim()} ({formatYearRange(item.historicalStart, item.historicalEnd)})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {timelineMatches.length > 0 && (
                       <div className="pt-2 border-t border-[var(--border-warm)] space-y-1.5">
                         {timelineMatches.map((ev) => (

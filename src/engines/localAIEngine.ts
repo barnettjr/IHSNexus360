@@ -28,6 +28,13 @@ import {
   loadTimelineEvents,
   loadTopics,
 } from './dataLoader';
+import {
+  STREAM_BY_ID,
+  formatSynchronologyRagContext,
+  formatYearRange,
+  getSynchronologyForVerse,
+  loadSynchronologyEntries,
+} from './synchronologyEngine';
 import { guardedLocalLLMFetch } from './privacyGuard';
 import { userDb } from '../db/storage';
 
@@ -369,12 +376,13 @@ export async function generateFullVerseStudySynthesis(
     surrounding.push({ cid: `${bookId}.${ch}.${v}`, text: chapterTexts[v - 1] });
   }
 
-  const [connections, allTopics, commentaries, interlinear, allEvents, notes, docs] = await Promise.all([
+  const [connections, allTopics, commentaries, interlinear, allEvents, syncEntries, notes, docs] = await Promise.all([
     getConnectionsForVerse(verseId).catch(() => []),
     loadTopics().catch(() => []),
     loadCommentariesForVerse(verseId).catch(() => []),
     loadStepBibleInterlinear(verseId).catch(() => []),
     loadTimelineEvents().catch(() => []),
+    loadSynchronologyEntries().catch(() => []),
     userDb.notes.where('linkedRefs').equals(verseId).toArray().catch(() => []),
     userDb.libraryDocuments.where('linkedRefs').equals(verseId).toArray().catch(() => []),
   ]);
@@ -407,6 +415,8 @@ export async function generateFullVerseStudySynthesis(
   const matchingEvents = allEvents
     .filter((ev) => ev.keyVerses.includes(verseId) || ev.keyVerses.some((k) => k.startsWith(`${bookId}.`)))
     .slice(0, 3);
+  const verseSync = syncEntries.length > 0 ? getSynchronologyForVerse(verseId, syncEntries, 'historical') : null;
+  const syncRagBlock = syncEntries.length > 0 ? formatSynchronologyRagContext(verseId, question, syncEntries) : '';
 
   const citedBase = Array.from(new Set([verseId, ...surrounding.map((s) => s.cid), ...topConns.map((c) => c.otherRef)]));
 
@@ -416,6 +426,33 @@ export async function generateFullVerseStudySynthesis(
 
     const overviewParts: string[] = [];
     if (era) overviewParts.push(`**Historical Era:** ${era.era} (${era.dateRange})\n${era.historicalSetting}`);
+    if (verseSync && (verseSync.rulingEmpires.length > 0 || verseSync.contemporaryLeaders.length > 0)) {
+      const empLine =
+        verseSync.rulingEmpires.length > 0
+          ? `• **Parallel World Empires:** ${verseSync.rulingEmpires
+              .slice(0, 4)
+              .map((e) => `${e.title} (${formatYearRange(e.historicalStart, e.historicalEnd)})`)
+              .join('; ')}`
+          : '';
+      const contempLine =
+        verseSync.contemporaryLeaders.length > 0
+          ? `• **Contemporaries on the Stream of Time:** ${verseSync.contemporaryLeaders
+              .slice(0, 5)
+              .map((e) => `${e.title} [${STREAM_BY_ID[e.stream].shortLabel}]`)
+              .join('; ')}`
+          : '';
+      const danLine = verseSync.danielKingdom ? `• **Daniel 2 / 7 Prophetic Era:** ${verseSync.danielKingdom}` : '';
+      overviewParts.push(
+        [
+          `**Adams Synchronology (Hist: ${verseSync.historicalYearLabel} · Ussher: ${verseSync.ussherYearLabel}):**`,
+          danLine,
+          empLine,
+          contempLine,
+        ]
+          .filter(Boolean)
+          .join('\n')
+      );
+    }
     if (matchingEvents.length > 0) {
       overviewParts.push(
         '**Timeline Anchors:**\n' + matchingEvents.map((e) => `• **${e.title}** (${e.dateDisplay}): ${e.description}`).join('\n')
@@ -517,6 +554,7 @@ export async function generateFullVerseStudySynthesis(
   const contextText = [
     `Primary Verse (${refLabel}, ${translationCode}): "${primaryText}"`,
     era ? `Historical Era: ${era.era} (${era.dateRange}) — ${era.historicalSetting}` : '',
+    syncRagBlock ? `Adams Synchronology & Parallel World History:\n${syncRagBlock}` : '',
     matchingEvents.length > 0
       ? `Timeline Events: ${matchingEvents.map((e) => `${e.title} (${e.dateDisplay})`).join(' | ')}`
       : '',
@@ -597,7 +635,7 @@ export async function askLocalStudyAssistant(
   const mentionedRefs = extractScriptureReferences(question);
   const anchorRef = mentionedRefs[0] || contextVerseId;
 
-  const [bible, allTopics, allNotes, allDocs, interlinear, conns, strongsData, allPeople, allPlaces] = await Promise.all([
+  const [bible, allTopics, allNotes, allDocs, interlinear, conns, strongsData, allPeople, allPlaces, syncEntries] = await Promise.all([
     loadBibleTranslation(translationCode).catch(() => ({} as Record<string, string[][]>)),
     loadTopics().catch(() => []),
     userDb.notes.toArray().catch(() => []),
@@ -607,6 +645,7 @@ export async function askLocalStudyAssistant(
     loadStrongsLexicon().catch(() => ({ list: [] as LexiconWord[], map: new Map<string, LexiconWord>() })),
     loadPeople().catch(() => []),
     loadPlaces().catch(() => []),
+    loadSynchronologyEntries().catch(() => []),
   ]);
 
   const stopWords = new Set([
@@ -696,6 +735,8 @@ export async function askLocalStudyAssistant(
     })
     .slice(0, 4);
 
+  const syncRagContext = syncEntries.length > 0 ? formatSynchronologyRagContext(anchorRef, question, syncEntries) : '';
+
   const buildDet = (warning?: string): LocalAIResponse => {
     const sections: StudyResponseSection[] = [];
     if (lexWords.length > 0 && mentionedStrongs.length > 0) {
@@ -732,6 +773,16 @@ export async function askLocalStudyAssistant(
               `• **${pl.name}**${pl.type ? ` *(${pl.type})*` : ''}${pl.lat != null && pl.lon != null ? ` · \`${pl.lat.toFixed(3)}°N, ${pl.lon.toFixed(3)}°E\`` : ''}: ${pl.desc || 'Biblical location recorded in Scripture.'}`
           )
           .join('\n\n'),
+      });
+    }
+    if (syncRagContext) {
+      sections.push({
+        title: 'Adams Synchronology & Parallel World History',
+        accent: 'blue',
+        body: syncRagContext
+          .split('\n')
+          .map((l) => `• ${l}`)
+          .join('\n'),
       });
     }
     if (retrievedVerses.length > 0) {
@@ -796,6 +847,7 @@ ${retrievedVerses.map((v) => `- ${formatCanonicalRef(v.cid)}: "${v.text}"`).join
 ${matchedTopics.length > 0 ? `Related Topics:\n${matchedTopics.map((t) => `- #${t.chainNumber} ${t.name}: ${t.description}`).join('\n')}` : ''}
 ${matchedNotes.length > 0 ? `Personal Notes:\n${matchedNotes.map((n) => `- ${n.title}: ${n.content.slice(0, 260)}`).join('\n')}` : ''}
 ${lexWords.length > 0 ? `Verified Lexicon:\n${lexWords.map((w) => `- ${w.originalScript} (${w.strongsNumber}): ${w.shortDefinition}`).join('\n')}` : ''}
+${syncRagContext ? `Verified Adams Synchronology & World History:\n${syncRagContext}` : ''}
 
 Answer thoroughly with Markdown ## headings and cite supporting Scripture references.`;
 

@@ -1,0 +1,5068 @@
+[
+  {
+    "id": "cov-creation",
+    "title": "Creation & The Protoevangelium",
+    "stream": "covenant",
+    "era": "Creation",
+    "ussherStart": -4004,
+    "ussherEnd": -3950,
+    "historicalStart": -4004,
+    "historicalEnd": -3950,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Adams/Ussher dates Creation to 4004 BC from Genesis 5 & 11 genealogies; Scripture states 'In the beginning' without an explicit calendar year.",
+    "description": "God creates the heavens, earth, and humanity in His image. Following the Fall in Eden, God speaks the first Messianic promise (Protoevangelium) that the Seed of the woman will crush the serpent's head.",
+    "keyVerses": [
+      "GEN.1.1",
+      "GEN.1.27",
+      "GEN.3.15",
+      "JHN.1.1",
+      "COL.1.16"
+    ],
+    "people": [
+      "Adam",
+      "Eve"
+    ],
+    "places": [
+      "Eden"
+    ],
+    "subtitle": "Gen 1–3 · First Messianic Promise",
+    "topicKeywords": [
+      "Creation",
+      "Fall of Man",
+      "Messiah",
+      "Redemption"
+    ]
+  },
+  {
+    "id": "cov-abel-seth",
+    "title": "Cain, Abel & The Appointed Line of Seth",
+    "stream": "covenant",
+    "era": "Creation",
+    "ussherStart": -3875,
+    "ussherEnd": -3870,
+    "historicalStart": -3875,
+    "historicalEnd": -3870,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 4–5: Abel's acceptable offering by faith and the birth of Seth when Adam was 130 (Ussher: 3874 BC).",
+    "description": "Abel offers a faith-filled sacrifice of the flock and becomes the first righteous martyr; God appoints Seth to carry forward the redemptive line as men begin calling upon the name of the LORD.",
+    "keyVerses": [
+      "GEN.4.4",
+      "GEN.4.25",
+      "GEN.4.26",
+      "HEB.11.4",
+      "MAT.23.35"
+    ],
+    "people": [
+      "Abel",
+      "Cain",
+      "Seth",
+      "Adam",
+      "Eve"
+    ],
+    "places": [
+      "Eden"
+    ],
+    "subtitle": "Gen 4 · Calling on YHWH",
+    "topicKeywords": [
+      "Faith",
+      "Worship",
+      "Sacrifice"
+    ]
+  },
+  {
+    "id": "cov-noahic",
+    "title": "The Great Flood & Noahic Covenant",
+    "stream": "covenant",
+    "era": "Creation",
+    "ussherStart": -2348,
+    "ussherEnd": -2347,
+    "historicalStart": -2348,
+    "historicalEnd": -2347,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 7:11 explicitly states the Flood began in Noah's 600th year (Ussher: 2348 BC). Everlasting covenant sealed by the rainbow.",
+    "description": "God preserves Noah's family through the Ark, judges the corrupted pre-Flood world, and establishes the Noahic Covenant guaranteeing the stability of earth's seasons and the sanctity of human life.",
+    "keyVerses": [
+      "GEN.6.8",
+      "GEN.7.11",
+      "GEN.8.22",
+      "GEN.9.13",
+      "1PE.3.20"
+    ],
+    "people": [
+      "Noah",
+      "Shem",
+      "Ham",
+      "Japheth"
+    ],
+    "places": [
+      "Ararat"
+    ],
+    "subtitle": "Gen 6–9 · Rainbow Covenant",
+    "topicKeywords": [
+      "Flood",
+      "Covenant",
+      "Judgment",
+      "Salvation"
+    ]
+  },
+  {
+    "id": "cov-babel",
+    "title": "Tower of Babel & Dispersion of Nations",
+    "stream": "covenant",
+    "era": "Creation",
+    "ussherStart": -2247,
+    "ussherEnd": -2200,
+    "historicalStart": -2247,
+    "historicalEnd": -2200,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Placed in the days of Peleg ('for in his days was the earth divided', Gen 10:25; Ussher: 2247 BC).",
+    "description": "Humanity unites in defiance on the plain of Shinar under Nimrod; God confuses human languages and scatters the 70 nations across the earth, branching Adams' single stream into parallel national rivers.",
+    "keyVerses": [
+      "GEN.10.8",
+      "GEN.10.25",
+      "GEN.11.4",
+      "GEN.11.9",
+      "ACT.17.26"
+    ],
+    "people": [
+      "Nimrod",
+      "Peleg"
+    ],
+    "places": [
+      "Babylon",
+      "Shinar"
+    ],
+    "subtitle": "Gen 10–11 · Branching of Nations",
+    "topicKeywords": [
+      "Pride",
+      "Nations",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "cov-abrahamic",
+    "title": "Abrahamic Covenant & Melchizedek",
+    "stream": "covenant",
+    "era": "Patriarchs",
+    "ussherStart": -1921,
+    "ussherEnd": -1871,
+    "historicalStart": -2091,
+    "historicalEnd": -2041,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 12:4 explicitly places the call at Abraham's age 75 (Ussher: 1921 BC; Standard Conservative: c. 2091 BC).",
+    "description": "God calls Abram from Ur and Haran, promising land, innumerable descendants, and blessing to all nations through his Seed. Melchizedek, king of Salem and priest of God Most High, blesses Abram with bread and wine, prefiguring Christ's priesthood.",
+    "keyVerses": [
+      "GEN.12.1",
+      "GEN.12.3",
+      "GEN.14.18",
+      "GEN.15.6",
+      "GEN.22.14",
+      "GAL.3.8",
+      "HEB.7.1"
+    ],
+    "people": [
+      "Abraham",
+      "Sarah",
+      "Melchizedek",
+      "Lot",
+      "Isaac"
+    ],
+    "places": [
+      "Ur",
+      "Haran",
+      "Shechem",
+      "Hebron",
+      "Jerusalem",
+      "Moriah"
+    ],
+    "subtitle": "Gen 12, 15, 22 · Seed & Faith",
+    "topicKeywords": [
+      "Covenant",
+      "Faith",
+      "Justification",
+      "Blessing"
+    ]
+  },
+  {
+    "id": "cov-scepter-judah",
+    "title": "Jacob's Blessing & The Messianic Scepter of Judah",
+    "stream": "covenant",
+    "era": "Patriarchs",
+    "ussherStart": -1689,
+    "ussherEnd": -1688,
+    "historicalStart": -1859,
+    "historicalEnd": -1858,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 49:10 spoken by dying Jacob in Egypt at age 147 (Ussher: 1689 BC; Standard: 1859 BC).",
+    "description": "Before dying in Goshen, Jacob prophesies that the royal scepter shall not depart from Judah until Shiloh (the Messiah to whom obedience of the peoples belongs) comes—narrowing the Messianic stream to the tribe of Judah.",
+    "keyVerses": [
+      "GEN.49.8",
+      "GEN.49.10",
+      "NUM.24.17",
+      "REV.5.5"
+    ],
+    "people": [
+      "Jacob",
+      "Judah",
+      "Joseph"
+    ],
+    "places": [
+      "Goshen",
+      "Egypt",
+      "Hebron"
+    ],
+    "subtitle": "Gen 49:10 · Lion of Judah",
+    "topicKeywords": [
+      "Messiah",
+      "Prophecy",
+      "Kingdom of God"
+    ]
+  },
+  {
+    "id": "cov-sinai",
+    "title": "Passover, Red Sea & Mosaic Covenant at Sinai",
+    "stream": "covenant",
+    "era": "Exodus",
+    "ussherStart": -1491,
+    "ussherEnd": -1451,
+    "historicalStart": -1446,
+    "historicalEnd": -1406,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 6:1 explicitly places the Exodus 480 years before Solomon's 4th year (Standard: 1446 BC; Ussher: 1491 BC).",
+    "description": "The LORD delivers Israel from Egyptian bondage by the blood of the Passover Lamb, parts the Red Sea, delivers the Ten Commandments at Mount Sinai, and dwells in the Tabernacle.",
+    "keyVerses": [
+      "EXO.12.13",
+      "EXO.14.21",
+      "EXO.19.5",
+      "EXO.20.2",
+      "EXO.40.34",
+      "1CO.5.7"
+    ],
+    "people": [
+      "Moses",
+      "Aaron",
+      "Miriam",
+      "Joshua",
+      "Caleb"
+    ],
+    "places": [
+      "Egypt",
+      "Goshen",
+      "Red Sea",
+      "Mount Sinai",
+      "Kadesh-Barnea"
+    ],
+    "subtitle": "Ex 12–40 · Law & Tabernacle",
+    "topicKeywords": [
+      "Passover",
+      "Law",
+      "Covenant",
+      "Tabernacle",
+      "Deliverance"
+    ]
+  },
+  {
+    "id": "cov-davidic",
+    "title": "Davidic Covenant & Eternal Throne Promise",
+    "stream": "covenant",
+    "era": "Kingdom",
+    "ussherStart": -1042,
+    "ussherEnd": -975,
+    "historicalStart": -1000,
+    "historicalEnd": -970,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Spoken through Nathan after David captures Jerusalem and brings the Ark to Mount Zion (Hist: c. 1000 BC; Ussher: 1042 BC).",
+    "description": "God covenants with King David that his house, kingdom, and throne will be established forever—the direct royal anchor of Messianic expectation fulfilled in Jesus Christ, Son of David.",
+    "keyVerses": [
+      "2SA.7.12",
+      "2SA.7.16",
+      "PSA.89.3",
+      "PSA.110.1",
+      "LUK.1.32",
+      "ACT.2.30"
+    ],
+    "people": [
+      "David",
+      "Nathan",
+      "Solomon"
+    ],
+    "places": [
+      "Jerusalem",
+      "Hebron",
+      "Bethlehem"
+    ],
+    "subtitle": "2 Sam 7 · Eternal Dynasty",
+    "topicKeywords": [
+      "Covenant",
+      "Messiah",
+      "Kingdom of God"
+    ]
+  },
+  {
+    "id": "cov-first-temple",
+    "title": "Solomon's First Temple Standing on Mount Moriah",
+    "stream": "covenant",
+    "era": "Kingdom",
+    "ussherStart": -1004,
+    "ussherEnd": -586,
+    "historicalStart": -966,
+    "historicalEnd": -586,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 6:1 dates foundation to Solomon's 4th year (Hist: 966 BC; Ussher: 1012 BC, dedicated 1004 BC); destroyed by Babylon in 586 BC.",
+    "description": "Solomon constructs the First Temple on Mount Moriah where Abraham offered Isaac and David bought Araunah's threshing floor. The glory cloud of the LORD fills the house as Israel's center of worship for 380+ years.",
+    "keyVerses": [
+      "1KI.6.1",
+      "1KI.8.10",
+      "1KI.8.27",
+      "2CH.3.1",
+      "2CH.7.1"
+    ],
+    "people": [
+      "Solomon",
+      "Hiram"
+    ],
+    "places": [
+      "Jerusalem",
+      "Moriah",
+      "Tyre"
+    ],
+    "subtitle": "1 Kgs 6–8 · First Temple Era",
+    "topicKeywords": [
+      "Temple",
+      "Worship",
+      "Glory of God"
+    ]
+  },
+  {
+    "id": "cov-new-promise",
+    "title": "Promise of the New Covenant & Daniel's 70 Weeks",
+    "stream": "covenant",
+    "era": "Exile",
+    "ussherStart": -590,
+    "ussherEnd": -538,
+    "historicalStart": -590,
+    "historicalEnd": -538,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Jeremiah 31:31 proclaimed during Jerusalem's siege (~588 BC); Daniel 9:24 received in the 1st year of Darius (539–538 BC).",
+    "description": "Even as the First Temple falls, God reveals through Jeremiah a New Covenant written on human hearts, and through Daniel unveils the 70-week Messianic timetable counting from the decree to rebuild Jerusalem to Messiah the Prince.",
+    "keyVerses": [
+      "JER.31.31",
+      "JER.31.34",
+      "EZK.36.26",
+      "DAN.9.24",
+      "DAN.9.25",
+      "HEB.8.8"
+    ],
+    "people": [
+      "Jeremiah",
+      "Ezekiel",
+      "Daniel"
+    ],
+    "places": [
+      "Jerusalem",
+      "Babylon"
+    ],
+    "subtitle": "Jer 31 · Dan 9 · Messianic Clock",
+    "topicKeywords": [
+      "New Covenant",
+      "Prophecy",
+      "Messiah",
+      "End Times"
+    ]
+  },
+  {
+    "id": "cov-second-temple",
+    "title": "Second Temple Rebuilt & Jerusalem's Walls Restored",
+    "stream": "covenant",
+    "era": "Exile",
+    "ussherStart": -516,
+    "ussherEnd": -445,
+    "historicalStart": -516,
+    "historicalEnd": -445,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Temple finished in the 6th year of Darius I (516 BC, Ezra 6:15); walls rebuilt under Nehemiah in Artaxerxes' 20th year (445 BC, Neh 2:1).",
+    "description": "Returning exiles under Zerubbabel and Joshua rebuild the Second Temple strengthened by Haggai and Zechariah; later Ezra restores Torah teaching and Nehemiah rebuilds Jerusalem's walls in 52 days.",
+    "keyVerses": [
+      "EZR.1.1",
+      "EZR.6.15",
+      "HAG.2.9",
+      "ZEC.4.6",
+      "NEH.2.1",
+      "NEH.6.15"
+    ],
+    "people": [
+      "Zerubbabel",
+      "Haggai",
+      "Zechariah",
+      "Ezra",
+      "Nehemiah"
+    ],
+    "places": [
+      "Jerusalem",
+      "Susa",
+      "Babylon"
+    ],
+    "subtitle": "Ezra–Nehemiah · 516–445 BC",
+    "topicKeywords": [
+      "Restoration",
+      "Temple",
+      "Revival",
+      "Prayer"
+    ]
+  },
+  {
+    "id": "cov-incarnation",
+    "title": "Incarnation & Birth of Jesus the Messiah",
+    "stream": "covenant",
+    "era": "Gospels",
+    "ussherStart": -5,
+    "ussherEnd": 26,
+    "historicalStart": -5,
+    "historicalEnd": 26,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Born in Bethlehem before Herod the Great's death (4 BC) during Caesar Augustus's census (Luke 2:1).",
+    "description": "The eternal Word becomes flesh in Bethlehem of Judea, fulfilling Micah 5:2 and Isaiah 7:14. Angels announce His birth to shepherds, Magi arrive from the East, and Jesus grows in wisdom in Nazareth.",
+    "keyVerses": [
+      "MAT.1.21",
+      "MAT.2.1",
+      "LUK.2.1",
+      "LUK.2.11",
+      "JHN.1.14",
+      "GAL.4.4",
+      "MIC.5.2"
+    ],
+    "people": [
+      "Jesus",
+      "Mary",
+      "Joseph",
+      "Herod",
+      "Caesar Augustus",
+      "John the Baptist"
+    ],
+    "places": [
+      "Bethlehem",
+      "Nazareth",
+      "Jerusalem",
+      "Egypt"
+    ],
+    "subtitle": "Matt 1–2 · Luke 2 · Fullness of Time",
+    "danielKingdom": "Stone · Kingdom of God",
+    "topicKeywords": [
+      "Incarnation",
+      "Messiah",
+      "Prophecy",
+      "Kingdom of God"
+    ]
+  },
+  {
+    "id": "cov-ministry-cross",
+    "title": "Public Ministry, Cross & Resurrection of Christ",
+    "stream": "covenant",
+    "era": "Gospels",
+    "ussherStart": 27,
+    "ussherEnd": 30,
+    "historicalStart": 27,
+    "historicalEnd": 30,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Luke 3:1 explicitly anchors John's ministry to the 15th year of Tiberius Caesar (AD 27–29), culminating in Christ's Passover crucifixion and resurrection (AD 30/33).",
+    "description": "Jesus proclaims the Kingdom of God across Galilee and Judea, preaches the Sermon on the Mount, ratifies the New Covenant in His blood at Calvary, rises bodily on the third day, and gives the Great Commission.",
+    "keyVerses": [
+      "LUK.3.1",
+      "MAT.5.3",
+      "MAT.26.28",
+      "MAT.28.19",
+      "JHN.19.30",
+      "1CO.15.3",
+      "ROM.5.8"
+    ],
+    "people": [
+      "Jesus",
+      "Peter",
+      "John",
+      "James",
+      "Mary Magdalene",
+      "Pontius Pilate",
+      "Caiaphas"
+    ],
+    "places": [
+      "Capernaum",
+      "Galilee",
+      "Jerusalem",
+      "Bethany",
+      "Calvary"
+    ],
+    "subtitle": "AD 27–30 · Atonement & Victory",
+    "danielKingdom": "Stone · Kingdom of God",
+    "topicKeywords": [
+      "Atonement",
+      "Resurrection",
+      "Salvation",
+      "Grace",
+      "Kingdom of God"
+    ]
+  },
+  {
+    "id": "cov-pentecost-stephen",
+    "title": "Pentecost, Birth of the Church & Saul's Conversion",
+    "stream": "covenant",
+    "era": "Early Church",
+    "ussherStart": 30,
+    "ussherEnd": 40,
+    "historicalStart": 30,
+    "historicalEnd": 40,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Pentecost (AD 30), martyrdom of Stephen & conversion of Saul on Damascus Road (~AD 34), Peter baptizes Gentile Cornelius (~AD 40).",
+    "description": "The risen Christ pours out the Holy Spirit in Jerusalem fulfilling Joel 2:28; persecution after Stephen's martyrdom scatters believers to Samaria and Antioch, while Jesus confronts Saul on the road to Damascus.",
+    "keyVerses": [
+      "ACT.2.1",
+      "ACT.2.34",
+      "ACT.7.59",
+      "ACT.9.4",
+      "ACT.10.44",
+      "ACT.11.26"
+    ],
+    "people": [
+      "Peter",
+      "Stephen",
+      "Philip",
+      "Paul",
+      "Barnabas",
+      "Cornelius"
+    ],
+    "places": [
+      "Jerusalem",
+      "Samaria",
+      "Damascus",
+      "Caesarea",
+      "Antioch"
+    ],
+    "subtitle": "Acts 1–11 · AD 30–40",
+    "danielKingdom": "Stone · Kingdom of God",
+    "topicKeywords": [
+      "Holy Spirit",
+      "Church",
+      "Grace",
+      "Mission"
+    ]
+  },
+  {
+    "id": "cov-paul-missions",
+    "title": "Paul's Missionary Journeys & Jerusalem Council",
+    "stream": "covenant",
+    "era": "Early Church",
+    "ussherStart": 46,
+    "ussherEnd": 58,
+    "historicalStart": 46,
+    "historicalEnd": 58,
+    "dateBasis": "estimated_historical",
+    "dateNote": "1st Journey (AD 46–48), Jerusalem Council (AD 49, Acts 15), 2nd Journey to Greece (AD 50–52), 3rd Journey centered at Ephesus (AD 53–57).",
+    "description": "The Antioch church commissions Paul and Barnabas; the Jerusalem Council affirms salvation by grace alone without circumcision; the Gospel crosses into Europe (Philippi, Thessalonica, Athens, Corinth) and transforms Asia Minor.",
+    "keyVerses": [
+      "ACT.13.2",
+      "ACT.15.11",
+      "ACT.16.9",
+      "ACT.17.22",
+      "ACT.19.10",
+      "ROM.10.13"
+    ],
+    "people": [
+      "Paul",
+      "Barnabas",
+      "Silas",
+      "Timothy",
+      "Luke",
+      "Priscilla",
+      "Aquila",
+      "James"
+    ],
+    "places": [
+      "Antioch",
+      "Philippi",
+      "Thessalonica",
+      "Athens",
+      "Corinth",
+      "Ephesus",
+      "Jerusalem"
+    ],
+    "subtitle": "Acts 13–21 · AD 46–58",
+    "danielKingdom": "Stone · Kingdom of God",
+    "topicKeywords": [
+      "Mission",
+      "Grace",
+      "Gospel",
+      "Church"
+    ]
+  },
+  {
+    "id": "cov-rome-patmos",
+    "title": "Paul in Rome, Gospel to the Nations & New Jerusalem",
+    "stream": "covenant",
+    "era": "Early Church",
+    "ussherStart": 59,
+    "ussherEnd": 96,
+    "historicalStart": 59,
+    "historicalEnd": 96,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Paul's voyage & Roman house arrest (AD 59–62), martyrdoms under Nero (AD 64–67), John's Revelation on Patmos (AD 95).",
+    "description": "Paul proclaims the Kingdom unhindered in Caesar's capital; the apostolic witness spreads across the Mediterranean; and on Patmos the Apostle John records the eternal triumph of the Lamb and the New Heaven and New Earth.",
+    "keyVerses": [
+      "ACT.28.30",
+      "PHP.1.12",
+      "2TI.4.7",
+      "REV.1.9",
+      "REV.21.1",
+      "REV.22.20"
+    ],
+    "people": [
+      "Paul",
+      "Luke",
+      "Peter",
+      "John",
+      "Timothy",
+      "Titus"
+    ],
+    "places": [
+      "Caesarea",
+      "Malta",
+      "Rome",
+      "Ephesus",
+      "Patmos"
+    ],
+    "subtitle": "Acts 27–Rev 22 · AD 59–96",
+    "danielKingdom": "Stone · Kingdom of God",
+    "topicKeywords": [
+      "Perseverance",
+      "End Times",
+      "Kingdom of God",
+      "Victory"
+    ]
+  },
+  {
+    "id": "pat-adam",
+    "title": "Adam (930 yrs)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -4004,
+    "ussherEnd": -3074,
+    "historicalStart": -4004,
+    "historicalEnd": -3074,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 5:5 explicitly records Adam lived 930 years (Ussher: 4004–3074 BC). Overlapped Lamech, father of Noah, by 56 years!",
+    "description": "First man formed from the dust of the ground. On Adams' Synchronological Chart, Adam's 930-year bar spans 9 generations—overlapping Seth, Enosh, Kenan, Mahalalel, Jared, Enoch, Methuselah, and Noah's father Lamech.",
+    "keyVerses": [
+      "GEN.2.7",
+      "GEN.5.3",
+      "GEN.5.5",
+      "ROM.5.14",
+      "1CO.15.45"
+    ],
+    "people": [
+      "Adam",
+      "Eve",
+      "Seth",
+      "Lamech"
+    ],
+    "places": [
+      "Eden"
+    ],
+    "lifespanYears": 930,
+    "topicKeywords": [
+      "Creation",
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-seth",
+    "title": "Seth (912 yrs)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -3874,
+    "ussherEnd": -2962,
+    "historicalStart": -3874,
+    "historicalEnd": -2962,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 5:8 records Seth lived 912 years, born when Adam was 130 (Ussher: 3874–2962 BC).",
+    "description": "Appointed seed replacing murdered Abel; through Seth's godly line humanity began to call upon the name of the LORD.",
+    "keyVerses": [
+      "GEN.4.25",
+      "GEN.4.26",
+      "GEN.5.6",
+      "GEN.5.8",
+      "LUK.3.38"
+    ],
+    "people": [
+      "Seth",
+      "Adam",
+      "Enosh"
+    ],
+    "places": [],
+    "lifespanYears": 912,
+    "topicKeywords": [
+      "Genealogy",
+      "Worship"
+    ]
+  },
+  {
+    "id": "pat-enosh",
+    "title": "Enosh (905 yrs)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -3769,
+    "ussherEnd": -2864,
+    "historicalStart": -3769,
+    "historicalEnd": -2864,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 5:11 records Enosh lived 905 years (Ussher: 3769–2864 BC).",
+    "description": "Son of Seth in whose days public worship of YHWH began.",
+    "keyVerses": [
+      "GEN.4.26",
+      "GEN.5.9",
+      "GEN.5.11"
+    ],
+    "people": [
+      "Enosh",
+      "Seth",
+      "Kenan"
+    ],
+    "places": [],
+    "lifespanYears": 905,
+    "topicKeywords": [
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-kenan",
+    "title": "Kenan (910 yrs)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -3679,
+    "ussherEnd": -2769,
+    "historicalStart": -3679,
+    "historicalEnd": -2769,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 5:14 records Kenan (Cainan) lived 910 years (Ussher: 3679–2769 BC).",
+    "description": "Fourth-generation antediluvian patriarch in the Messianic lineage of Luke 3:37.",
+    "keyVerses": [
+      "GEN.5.12",
+      "GEN.5.14",
+      "LUK.3.37"
+    ],
+    "people": [
+      "Kenan",
+      "Enosh",
+      "Mahalalel"
+    ],
+    "places": [],
+    "lifespanYears": 910,
+    "topicKeywords": [
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-mahalalel",
+    "title": "Mahalalel (895 yrs)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -3609,
+    "ussherEnd": -2714,
+    "historicalStart": -3609,
+    "historicalEnd": -2714,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 5:17 records Mahalalel lived 895 years (Ussher: 3609–2714 BC).",
+    "description": "Fifth-generation patriarch whose name means 'Praise of God'.",
+    "keyVerses": [
+      "GEN.5.15",
+      "GEN.5.17"
+    ],
+    "people": [
+      "Mahalalel",
+      "Kenan",
+      "Jared"
+    ],
+    "places": [],
+    "lifespanYears": 895,
+    "topicKeywords": [
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-jared",
+    "title": "Jared (962 yrs)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -3544,
+    "ussherEnd": -2582,
+    "historicalStart": -3544,
+    "historicalEnd": -2582,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 5:20 records Jared lived 962 years—second longest recorded human life (Ussher: 3544–2582 BC).",
+    "description": "Father of Enoch; lived over nine and a half centuries well into the generation of Noah.",
+    "keyVerses": [
+      "GEN.5.18",
+      "GEN.5.20"
+    ],
+    "people": [
+      "Jared",
+      "Enoch",
+      "Noah"
+    ],
+    "places": [],
+    "lifespanYears": 962,
+    "topicKeywords": [
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-enoch",
+    "title": "Enoch (365 yrs · Translated)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -3382,
+    "ussherEnd": -3017,
+    "historicalStart": -3382,
+    "historicalEnd": -3017,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 5:23–24 records Enoch walked with God 365 years and was taken without seeing death (Ussher: 3382–3017 BC).",
+    "description": "Seventh from Adam, prophet of the coming Lord (Jude 14), who walked faithfully with God and was translated directly to heaven without tasting death.",
+    "keyVerses": [
+      "GEN.5.22",
+      "GEN.5.24",
+      "HEB.11.5",
+      "JUD.1.14"
+    ],
+    "people": [
+      "Enoch",
+      "Jared",
+      "Methuselah",
+      "Adam"
+    ],
+    "places": [],
+    "lifespanYears": 365,
+    "topicKeywords": [
+      "Faith",
+      "Prophecy",
+      "Holiness"
+    ]
+  },
+  {
+    "id": "pat-methuselah",
+    "title": "Methuselah (969 yrs)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -3317,
+    "ussherEnd": -2348,
+    "historicalStart": -3317,
+    "historicalEnd": -2348,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 5:27 records Methuselah lived 969 years—the longest life in Scripture—dying the exact year of the Great Flood (Ussher: 2348 BC)!",
+    "description": "Son of Enoch and grandfather of Noah. Under Ussher's computation his lifespan terminates precisely in the year of the Deluge, illustrating God's longsuffering patience before judgment.",
+    "keyVerses": [
+      "GEN.5.25",
+      "GEN.5.27",
+      "1PE.3.20"
+    ],
+    "people": [
+      "Methuselah",
+      "Enoch",
+      "Lamech",
+      "Noah"
+    ],
+    "places": [],
+    "lifespanYears": 969,
+    "topicKeywords": [
+      "Genealogy",
+      "Patience",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "pat-lamech",
+    "title": "Lamech, Father of Noah (777 yrs)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -3130,
+    "ussherEnd": -2353,
+    "historicalStart": -3130,
+    "historicalEnd": -2353,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 5:31 records Lamech lived 777 years (Ussher: 3130–2353 BC), overlapping Adam by 56 years.",
+    "description": "Father of Noah who prophesied his son would bring comfort from the cursed ground; bridged firsthand living memory directly from Adam to Noah.",
+    "keyVerses": [
+      "GEN.5.28",
+      "GEN.5.31"
+    ],
+    "people": [
+      "Lamech",
+      "Methuselah",
+      "Noah",
+      "Adam"
+    ],
+    "places": [],
+    "lifespanYears": 777,
+    "topicKeywords": [
+      "Genealogy",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "pat-noah",
+    "title": "Noah (950 yrs)",
+    "stream": "patriarchs",
+    "era": "Creation",
+    "ussherStart": -2948,
+    "ussherEnd": -1998,
+    "historicalStart": -2948,
+    "historicalEnd": -1998,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 9:29 records Noah lived 950 years (600 before Flood, 350 after; Ussher: 2948–1998 BC).",
+    "description": "Preacher of righteousness (2 Pet 2:5) who built the Ark and survived the Flood. Under Ussher's chronology, Noah lived until just 2 years before Abraham's birth!",
+    "keyVerses": [
+      "GEN.6.9",
+      "GEN.7.11",
+      "GEN.9.28",
+      "HEB.11.7",
+      "2PE.2.5"
+    ],
+    "people": [
+      "Noah",
+      "Shem",
+      "Ham",
+      "Japheth",
+      "Terah"
+    ],
+    "places": [
+      "Ararat"
+    ],
+    "lifespanYears": 950,
+    "topicKeywords": [
+      "Faith",
+      "Flood",
+      "Salvation"
+    ]
+  },
+  {
+    "id": "pat-shem",
+    "title": "Shem (600 yrs · Overlaps Abraham!)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -2446,
+    "ussherEnd": -1846,
+    "historicalStart": -2446,
+    "historicalEnd": -1846,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 11:10–11 records Shem lived 600 years (100 before Flood + 500 after; Ussher: 2446–1846 BC).",
+    "description": "Ancestral father of the Semitic peoples and Messianic line. One of Adams' Chart's most remarkable visual insights: Shem outlived Abraham and overlapped Isaac by 50 years!",
+    "keyVerses": [
+      "GEN.9.26",
+      "GEN.11.10",
+      "GEN.11.11",
+      "LUK.3.36"
+    ],
+    "people": [
+      "Shem",
+      "Noah",
+      "Arpachshad",
+      "Abraham",
+      "Isaac"
+    ],
+    "places": [
+      "Ararat",
+      "Shinar"
+    ],
+    "lifespanYears": 600,
+    "topicKeywords": [
+      "Genealogy",
+      "Blessing"
+    ]
+  },
+  {
+    "id": "pat-arpachshad",
+    "title": "Arpachshad (438 yrs)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -2346,
+    "ussherEnd": -1908,
+    "historicalStart": -2346,
+    "historicalEnd": -1908,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 11:12–13: Born 2 years after the Flood; lived 438 years (Ussher: 2346–1908 BC).",
+    "description": "First post-Flood patriarch in the Messianic lineage; marks the sharp post-Flood step-down in human longevity from 600 to ~438 years.",
+    "keyVerses": [
+      "GEN.11.10",
+      "GEN.11.12",
+      "GEN.11.13"
+    ],
+    "people": [
+      "Arpachshad",
+      "Shem",
+      "Shelah"
+    ],
+    "places": [
+      "Ur"
+    ],
+    "lifespanYears": 438,
+    "topicKeywords": [
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-shelah",
+    "title": "Shelah (433 yrs)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -2311,
+    "ussherEnd": -1878,
+    "historicalStart": -2311,
+    "historicalEnd": -1878,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 11:14–15: Lived 433 years (Ussher: 2311–1878 BC).",
+    "description": "Son of Arpachshad and father of Eber in the post-Flood Semitic lineage.",
+    "keyVerses": [
+      "GEN.11.14",
+      "GEN.11.15"
+    ],
+    "people": [
+      "Shelah",
+      "Arpachshad",
+      "Eber"
+    ],
+    "places": [],
+    "lifespanYears": 433,
+    "topicKeywords": [
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-eber",
+    "title": "Eber (464 yrs · Ancestor of Hebrews)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -2281,
+    "ussherEnd": -1817,
+    "historicalStart": -2281,
+    "historicalEnd": -1817,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 11:16–17: Lived 464 years (Ussher: 2281–1817 BC)—outliving Abraham by 4 years under Ussher's computation!",
+    "description": "Eponymous ancestor of the 'Hebrews' (Gen 10:21; 14:13) and father of Peleg and Joktan.",
+    "keyVerses": [
+      "GEN.10.21",
+      "GEN.11.16",
+      "GEN.11.17"
+    ],
+    "people": [
+      "Eber",
+      "Shelah",
+      "Peleg",
+      "Abraham"
+    ],
+    "places": [
+      "Shinar"
+    ],
+    "lifespanYears": 464,
+    "topicKeywords": [
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-peleg",
+    "title": "Peleg (239 yrs · Earth Divided)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -2247,
+    "ussherEnd": -2008,
+    "historicalStart": -2247,
+    "historicalEnd": -2008,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 11:18–19: Lived 239 years (Ussher: 2247–2008 BC)—another steep drop in post-Babel lifespan.",
+    "description": "Named Peleg ('division') because 'in his days was the earth divided' at the dispersion of Babel (Gen 10:25).",
+    "keyVerses": [
+      "GEN.10.25",
+      "GEN.11.18",
+      "GEN.11.19"
+    ],
+    "people": [
+      "Peleg",
+      "Eber",
+      "Reu"
+    ],
+    "places": [
+      "Shinar",
+      "Babylon"
+    ],
+    "lifespanYears": 239,
+    "topicKeywords": [
+      "Genealogy",
+      "Nations"
+    ]
+  },
+  {
+    "id": "pat-reu-serug",
+    "title": "Reu (239 yrs) & Serug (230 yrs)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -2217,
+    "ussherEnd": -1955,
+    "historicalStart": -2217,
+    "historicalEnd": -1955,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 11:20–23: Reu (239 yrs, Ussher 2217–1978 BC) and Serug (230 yrs, Ussher 2185–1955 BC).",
+    "description": "Post-Babel Mesopotamian generations bridging the dispersion at Shinar to Abraham's grandfather Nahor.",
+    "keyVerses": [
+      "GEN.11.20",
+      "GEN.11.22",
+      "LUK.3.35"
+    ],
+    "people": [
+      "Reu",
+      "Serug",
+      "Peleg",
+      "Nahor"
+    ],
+    "places": [
+      "Ur"
+    ],
+    "lifespanYears": 239,
+    "topicKeywords": [
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-nahor-terah",
+    "title": "Nahor (148 yrs) & Terah (205 yrs)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -2155,
+    "ussherEnd": -1921,
+    "historicalStart": -2296,
+    "historicalEnd": -2091,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 11:24–32: Nahor (148 yrs) and Terah (205 yrs), who migrated from Ur of the Chaldeans to Haran.",
+    "description": "Abraham's grandfather and father; Joshua 24:2 notes Terah's family served other gods beyond the Euphrates before God graciously called Abraham.",
+    "keyVerses": [
+      "GEN.11.24",
+      "GEN.11.27",
+      "GEN.11.31",
+      "JOS.24.2"
+    ],
+    "people": [
+      "Nahor",
+      "Terah",
+      "Abraham",
+      "Lot",
+      "Sarah"
+    ],
+    "places": [
+      "Ur",
+      "Haran"
+    ],
+    "lifespanYears": 205,
+    "topicKeywords": [
+      "Genealogy"
+    ]
+  },
+  {
+    "id": "pat-abraham",
+    "title": "Abraham (175 yrs)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -1996,
+    "ussherEnd": -1821,
+    "historicalStart": -2166,
+    "historicalEnd": -1991,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 25:7 explicitly states Abraham lived 175 years (Ussher: 1996–1821 BC; Standard: 2166–1991 BC).",
+    "description": "Father of all who believe (Rom 4:11). Migrated from Ur to Canaan, interceded for Sodom, received Isaac by promise at age 100, and was tested on Mount Moriah.",
+    "keyVerses": [
+      "GEN.12.1",
+      "GEN.15.6",
+      "GEN.18.23",
+      "GEN.22.2",
+      "GEN.25.7",
+      "ROM.4.3",
+      "HEB.11.8"
+    ],
+    "people": [
+      "Abraham",
+      "Sarah",
+      "Lot",
+      "Ishmael",
+      "Isaac",
+      "Melchizedek"
+    ],
+    "places": [
+      "Ur",
+      "Haran",
+      "Hebron",
+      "Beersheba",
+      "Sodom",
+      "Moriah"
+    ],
+    "lifespanYears": 175,
+    "topicKeywords": [
+      "Faith",
+      "Covenant",
+      "Obedience"
+    ]
+  },
+  {
+    "id": "pat-job",
+    "title": "Job in the Land of Uz",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -1950,
+    "ussherEnd": -1800,
+    "historicalStart": -2000,
+    "historicalEnd": -1850,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Patriarchal era inferred from Job's ~210-year lifespan (Job 42:16), family priesthood, livestock wealth, and absence of Mosaic Law.",
+    "description": "Blameless and upright man tested through catastrophic suffering, debated by friends Eliphaz, Bildad, Zophar, and Elihu, and answered by the LORD out of the whirlwind.",
+    "keyVerses": [
+      "JOB.1.1",
+      "JOB.1.21",
+      "JOB.2.11",
+      "JOB.19.25",
+      "JOB.38.1",
+      "JOB.42.5"
+    ],
+    "people": [
+      "Job",
+      "Eliphaz",
+      "Bildad",
+      "Zophar",
+      "Elihu"
+    ],
+    "places": [
+      "Uz"
+    ],
+    "lifespanYears": 210,
+    "topicKeywords": [
+      "Suffering",
+      "Wisdom",
+      "Faith",
+      "Redemption"
+    ]
+  },
+  {
+    "id": "pat-isaac",
+    "title": "Isaac (180 yrs)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -1896,
+    "ussherEnd": -1716,
+    "historicalStart": -2066,
+    "historicalEnd": -1886,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 35:28 explicitly states Isaac lived 180 years (Ussher: 1896–1716 BC; Standard: 2066–1886 BC).",
+    "description": "Child of promise married to Rebekah, father of twin sons Esau and Jacob, dwelling peacefully around Beersheba and Gerar.",
+    "keyVerses": [
+      "GEN.21.3",
+      "GEN.24.67",
+      "GEN.26.24",
+      "GEN.35.28"
+    ],
+    "people": [
+      "Isaac",
+      "Rebekah",
+      "Esau",
+      "Jacob",
+      "Abraham"
+    ],
+    "places": [
+      "Beersheba",
+      "Gerar",
+      "Hebron"
+    ],
+    "lifespanYears": 180,
+    "topicKeywords": [
+      "Promise",
+      "Covenant"
+    ]
+  },
+  {
+    "id": "pat-jacob",
+    "title": "Jacob / Israel (147 yrs)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -1836,
+    "ussherEnd": -1689,
+    "historicalStart": -2006,
+    "historicalEnd": -1859,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 47:28 explicitly states Jacob lived 147 years, entering Egypt at age 130 (Ussher: 1836–1689 BC; Standard: 2006–1859 BC).",
+    "description": "Wrestled with God at Peniel and received the name Israel; father of the twelve tribes; settled in Goshen during the seven-year famine.",
+    "keyVerses": [
+      "GEN.28.12",
+      "GEN.32.28",
+      "GEN.46.3",
+      "GEN.47.28",
+      "GEN.49.10"
+    ],
+    "people": [
+      "Jacob",
+      "Rachel",
+      "Leah",
+      "Esau",
+      "Joseph",
+      "Judah",
+      "Benjamin"
+    ],
+    "places": [
+      "Bethel",
+      "Haran",
+      "Peniel",
+      "Shechem",
+      "Goshen"
+    ],
+    "lifespanYears": 147,
+    "topicKeywords": [
+      "Covenant",
+      "Blessing",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "pat-joseph",
+    "title": "Joseph in Egypt (110 yrs)",
+    "stream": "patriarchs",
+    "era": "Patriarchs",
+    "ussherStart": -1745,
+    "ussherEnd": -1635,
+    "historicalStart": -1915,
+    "historicalEnd": -1805,
+    "dateBasis": "ussher_chronology",
+    "dateNote": "Genesis 50:26 records Joseph lived 110 years, elevated to vizier at age 30 (Gen 41:46; Ussher: 1745–1635 BC; Standard: 1915–1805 BC).",
+    "description": "Sold into slavery by his brothers, falsely imprisoned, elevated by Pharaoh to rule Egypt during seven years of famine, preserving Israel and forgiving his brothers ('God meant it for good').",
+    "keyVerses": [
+      "GEN.37.28",
+      "GEN.41.41",
+      "GEN.45.5",
+      "GEN.50.20",
+      "GEN.50.26",
+      "HEB.11.22"
+    ],
+    "people": [
+      "Joseph",
+      "Jacob",
+      "Judah",
+      "Benjamin",
+      "Pharaoh"
+    ],
+    "places": [
+      "Dothan",
+      "Egypt",
+      "Goshen",
+      "Shechem"
+    ],
+    "lifespanYears": 110,
+    "topicKeywords": [
+      "Providence",
+      "Forgiveness",
+      "Faith"
+    ]
+  },
+  {
+    "id": "pat-levi-sojourn",
+    "title": "Levi, Kohath, Amram & Israel's Sojourn in Egypt",
+    "stream": "patriarchs",
+    "era": "Exodus",
+    "ussherStart": -1635,
+    "ussherEnd": -1491,
+    "historicalStart": -1805,
+    "historicalEnd": -1446,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Exodus 12:40 records Israel's 430-year sojourn; Levi (137 yrs), Kohath (133 yrs), and Amram (137 yrs) bridge Joseph to Moses (Ex 6:16–20).",
+    "description": "Israel multiplies greatly in Goshen until a new Egyptian dynasty enslaves them, setting the stage for Moses's birth and deliverance.",
+    "keyVerses": [
+      "EXO.1.7",
+      "EXO.6.16",
+      "EXO.12.40",
+      "GAL.3.17"
+    ],
+    "people": [
+      "Levi",
+      "Amram",
+      "Jochebed",
+      "Aaron",
+      "Miriam",
+      "Moses"
+    ],
+    "places": [
+      "Goshen",
+      "Egypt"
+    ],
+    "lifespanYears": 137,
+    "topicKeywords": [
+      "Sojourn",
+      "Deliverance"
+    ]
+  },
+  {
+    "id": "jud-moses",
+    "title": "Moses & The Wilderness Sojourn (120 yrs)",
+    "stream": "israel_judah",
+    "era": "Exodus",
+    "ussherStart": -1571,
+    "ussherEnd": -1451,
+    "historicalStart": -1526,
+    "historicalEnd": -1406,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Deuteronomy 34:7 records Moses lived 120 years (40 in Egypt, 40 in Midian, 40 in Wilderness).",
+    "description": "Deliverer, lawgiver, and mediator of the Old Covenant who led Israel from Egypt through Sinai to the plains of Moab overlooking Canaan.",
+    "keyVerses": [
+      "EXO.3.14",
+      "NUM.14.33",
+      "DEU.6.4",
+      "DEU.18.15",
+      "DEU.34.7"
+    ],
+    "people": [
+      "Moses",
+      "Aaron",
+      "Miriam",
+      "Joshua",
+      "Jethro"
+    ],
+    "places": [
+      "Egypt",
+      "Midian",
+      "Mount Sinai",
+      "Mount Nebo"
+    ],
+    "lifespanYears": 120,
+    "topicKeywords": [
+      "Law",
+      "Leadership",
+      "Deliverance"
+    ]
+  },
+  {
+    "id": "jud-joshua",
+    "title": "Joshua & Conquest of Canaan (110 yrs)",
+    "stream": "israel_judah",
+    "era": "Exodus",
+    "ussherStart": -1451,
+    "ussherEnd": -1426,
+    "historicalStart": -1406,
+    "historicalEnd": -1375,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Joshua 24:29 records Joshua died at age 110 after leading Israel across the Jordan and allotting the 12 tribal inheritances.",
+    "description": "Israel crosses the Jordan on dry ground, Jericho's walls fall, the sun stands still at Gibeon, and the twelve tribes renew covenant at Shechem.",
+    "keyVerses": [
+      "JOS.1.8",
+      "JOS.6.20",
+      "JOS.10.13",
+      "JOS.24.15",
+      "JOS.24.29"
+    ],
+    "people": [
+      "Joshua",
+      "Rahab",
+      "Caleb",
+      "Eleazar"
+    ],
+    "places": [
+      "Jericho",
+      "Ai",
+      "Gibeon",
+      "Shiloh",
+      "Shechem"
+    ],
+    "lifespanYears": 110,
+    "topicKeywords": [
+      "Courage",
+      "Faith",
+      "Promise"
+    ]
+  },
+  {
+    "id": "jud-othniel",
+    "title": "Judge Othniel (40 yrs rest)",
+    "stream": "israel_judah",
+    "era": "Judges",
+    "ussherStart": -1400,
+    "ussherEnd": -1354,
+    "historicalStart": -1367,
+    "historicalEnd": -1327,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Judges 3:9–11: First judge of Israel, nephew of Caleb; delivers Israel from Cushan-Rishathaim of Aram-Naharaim.",
+    "description": "Spirit of the LORD comes upon Othniel to judge Israel and secure forty years of peace in the opening cycle of Judges.",
+    "keyVerses": [
+      "JDG.2.16",
+      "JDG.3.9",
+      "JDG.3.10"
+    ],
+    "people": [
+      "Othniel",
+      "Caleb"
+    ],
+    "places": [
+      "Hebron"
+    ],
+    "topicKeywords": [
+      "Deliverance",
+      "Holy Spirit"
+    ]
+  },
+  {
+    "id": "jud-ehud-shamgar",
+    "title": "Judges Ehud (80 yrs rest) & Shamgar",
+    "stream": "israel_judah",
+    "era": "Judges",
+    "ussherStart": -1336,
+    "ussherEnd": -1256,
+    "historicalStart": -1309,
+    "historicalEnd": -1229,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Judges 3:15–31: Left-handed Benjamite Ehud delivers Israel from Eglon of Moab (80 yrs rest); Shamgar strikes 600 Philistines.",
+    "description": "Ehud outwits Moabite oppressor Eglon at Jericho and rallies Ephraim to cut off Moab's fords of the Jordan.",
+    "keyVerses": [
+      "JDG.3.15",
+      "JDG.3.30",
+      "JDG.3.31"
+    ],
+    "people": [
+      "Ehud",
+      "Shamgar"
+    ],
+    "places": [
+      "Jericho",
+      "Moab"
+    ],
+    "topicKeywords": [
+      "Deliverance"
+    ]
+  },
+  {
+    "id": "jud-deborah",
+    "title": "Prophetess Deborah & Barak at Mount Tabor",
+    "stream": "israel_judah",
+    "era": "Judges",
+    "ussherStart": -1296,
+    "ussherEnd": -1256,
+    "historicalStart": -1229,
+    "historicalEnd": -1189,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Judges 4–5: Deliverance from Jabin of Hazor and Sisera's 900 iron chariots; 40 years of rest.",
+    "description": "Deborah judges Israel in Ephraim and summons Barak to rout Sisera by the swollen Kishon River; Jael finishes Sisera in her tent.",
+    "keyVerses": [
+      "JDG.4.4",
+      "JDG.4.14",
+      "JDG.5.1"
+    ],
+    "people": [
+      "Deborah",
+      "Barak",
+      "Sisera",
+      "Jael"
+    ],
+    "places": [
+      "Mount Tabor",
+      "Megiddo",
+      "Hazor"
+    ],
+    "topicKeywords": [
+      "Courage",
+      "Victory"
+    ]
+  },
+  {
+    "id": "jud-gideon",
+    "title": "Gideon & The 300 Against Midian",
+    "stream": "israel_judah",
+    "era": "Judges",
+    "ussherStart": -1249,
+    "ussherEnd": -1209,
+    "historicalStart": -1182,
+    "historicalEnd": -1142,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Judges 6–8: Deliverance from Midianite camel raiders with 300 men carrying trumpets and torches (40 yrs rest).",
+    "description": "God pares Gideon's army from 32,000 down to 300 so Israel cannot boast in human might, routing the vast Midianite camp in the Valley of Jezreel.",
+    "keyVerses": [
+      "JDG.6.12",
+      "JDG.7.7",
+      "JDG.7.20"
+    ],
+    "people": [
+      "Gideon",
+      "Abimelech"
+    ],
+    "places": [
+      "Ophrah",
+      "Jezreel",
+      "Midian"
+    ],
+    "topicKeywords": [
+      "Faith",
+      "Deliverance"
+    ]
+  },
+  {
+    "id": "jud-jephthah",
+    "title": "Jephthah of Gilead (6 yrs) & Minor Judges",
+    "stream": "israel_judah",
+    "era": "Judges",
+    "ussherStart": -1143,
+    "ussherEnd": -1115,
+    "historicalStart": -1115,
+    "historicalEnd": -1085,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Judges 10–12: Tola, Jair, Jephthah (deliverance from Ammon), Ibzan, Elon, and Abdon.",
+    "description": "Outcast warrior Jephthah defends Israel's historical claim to Transjordan and defeats Ammon, overshadowed by his tragic rash vow.",
+    "keyVerses": [
+      "JDG.11.29",
+      "JDG.11.30",
+      "HEB.11.32"
+    ],
+    "people": [
+      "Jephthah"
+    ],
+    "places": [
+      "Gilead",
+      "Mizpah"
+    ],
+    "topicKeywords": [
+      "Faith",
+      "Vows"
+    ]
+  },
+  {
+    "id": "jud-ruth",
+    "title": "Ruth, Naomi & Boaz in Bethlehem",
+    "stream": "israel_judah",
+    "era": "Judges",
+    "ussherStart": -1140,
+    "ussherEnd": -1120,
+    "historicalStart": -1140,
+    "historicalEnd": -1120,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Ruth 1:1 places this kinsman-redeemer narrative 'in the days when the judges ruled' (great-grandparents of King David).",
+    "description": "Moabite widow Ruth clings in covenant loyalty (chesed) to Naomi and Israel's God, redeemed by Boaz in Bethlehem to become ancestress of David and Jesus Christ.",
+    "keyVerses": [
+      "RUT.1.16",
+      "RUT.2.12",
+      "RUT.4.14",
+      "MAT.1.5"
+    ],
+    "people": [
+      "Ruth",
+      "Naomi",
+      "Boaz",
+      "Obed"
+    ],
+    "places": [
+      "Bethlehem",
+      "Moab"
+    ],
+    "topicKeywords": [
+      "Redemption",
+      "Faithfulness",
+      "Grace"
+    ]
+  },
+  {
+    "id": "jud-samson-eli",
+    "title": "Samson (20 yrs) & High Priest Eli at Shiloh",
+    "stream": "israel_judah",
+    "era": "Judges",
+    "ussherStart": -1136,
+    "ussherEnd": -1095,
+    "historicalStart": -1105,
+    "historicalEnd": -1065,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Judges 13–16 & 1 Samuel 1–4: 40-year Philistine oppression overlapping Samson's exploits and Eli's priesthood at Shiloh.",
+    "description": "Nazirite Samson confronts Philistine domination through Spirit-given strength; simultaneously Hannah prays at Shiloh for the birth of prophet-judge Samuel.",
+    "keyVerses": [
+      "JDG.13.5",
+      "JDG.16.28",
+      "1SA.1.20",
+      "1SA.4.11"
+    ],
+    "people": [
+      "Samson",
+      "Delilah",
+      "Eli",
+      "Hannah",
+      "Samuel"
+    ],
+    "places": [
+      "Shiloh",
+      "Gaza",
+      "Ashkelon"
+    ],
+    "topicKeywords": [
+      "Strength",
+      "Prayer",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "jud-samuel-saul",
+    "title": "Prophet Samuel & Reign of King Saul (40 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -1095,
+    "ussherEnd": -1055,
+    "historicalStart": -1050,
+    "historicalEnd": -1010,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Acts 13:21 records Saul reigned 40 years; anointed by Samuel as Israel's first king (Hist: 1050–1010 BC; Ussher: 1095–1055 BC).",
+    "description": "Transition from Judges to Monarchy. Saul wins early victories but forfeits his dynasty through disobedience; young shepherd David slays Goliath and is anointed by Samuel.",
+    "keyVerses": [
+      "1SA.8.7",
+      "1SA.10.1",
+      "1SA.15.22",
+      "1SA.16.13",
+      "1SA.17.45",
+      "1SA.31.4"
+    ],
+    "people": [
+      "Samuel",
+      "Saul",
+      "Jonathan",
+      "David",
+      "Goliath"
+    ],
+    "places": [
+      "Ramah",
+      "Gibeah",
+      "Bethlehem",
+      "Mount Gilboa"
+    ],
+    "topicKeywords": [
+      "Obedience",
+      "Kingship",
+      "Faith"
+    ]
+  },
+  {
+    "id": "jud-david",
+    "title": "King David — United Monarchy (40 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -1055,
+    "ussherEnd": -1015,
+    "historicalStart": -1010,
+    "historicalEnd": -970,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Samuel 5:4 explicitly records David reigned 40 years (7.5 in Hebron, 33 in Jerusalem; Hist: 1010–970 BC; Ussher: 1055–1015 BC).",
+    "description": "Unites all twelve tribes, captures Jerusalem as the City of David, subdues surrounding nations, writes the majority of the Psalms, and receives the eternal Davidic Covenant.",
+    "keyVerses": [
+      "2SA.5.4",
+      "2SA.6.14",
+      "2SA.7.16",
+      "2SA.11.2",
+      "PSA.23.1",
+      "PSA.51.10"
+    ],
+    "people": [
+      "David",
+      "Jonathan",
+      "Bathsheba",
+      "Nathan",
+      "Joab",
+      "Absalom",
+      "Solomon"
+    ],
+    "places": [
+      "Hebron",
+      "Jerusalem",
+      "Bethlehem"
+    ],
+    "topicKeywords": [
+      "Worship",
+      "Repentance",
+      "Covenant",
+      "Kingship"
+    ]
+  },
+  {
+    "id": "jud-solomon",
+    "title": "King Solomon — Golden Age & Temple (40 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -1015,
+    "ussherEnd": -975,
+    "historicalStart": -970,
+    "historicalEnd": -931,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 11:42 explicitly records Solomon reigned 40 years (Hist: 970–931 BC; Ussher: 1015–975 BC).",
+    "description": "Golden age of Israel's peace, international trade, wisdom literature, and construction of the First Temple—marred in old age by political marriages and idolatry.",
+    "keyVerses": [
+      "1KI.3.9",
+      "1KI.4.29",
+      "1KI.8.10",
+      "1KI.10.1",
+      "1KI.11.4",
+      "PRO.1.7"
+    ],
+    "people": [
+      "Solomon",
+      "Queen of Sheba",
+      "Hiram",
+      "Rehoboam",
+      "Jeroboam"
+    ],
+    "places": [
+      "Jerusalem",
+      "Megiddo",
+      "Hazor",
+      "Tyre"
+    ],
+    "topicKeywords": [
+      "Wisdom",
+      "Temple",
+      "Idolatry"
+    ]
+  },
+  {
+    "id": "kju-01-rehoboam",
+    "title": "1. Rehoboam of Judah (17 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -975,
+    "ussherEnd": -958,
+    "historicalStart": -931,
+    "historicalEnd": -913,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 14:21: 17 yrs (Hist: 931–913 BC; Ussher: 975–958 BC). Shishak invades in his 5th year.",
+    "description": "Rejects elders' wise counsel, triggering the schism of the ten northern tribes; humbled when Pharaoh Shishak plunders the Temple's gold shields.",
+    "keyVerses": [
+      "1KI.12.16",
+      "1KI.14.21",
+      "1KI.14.25",
+      "2CH.12.2"
+    ],
+    "people": [
+      "Rehoboam",
+      "Jeroboam",
+      "Shishak",
+      "Shemaiah"
+    ],
+    "places": [
+      "Shechem",
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Division",
+      "Pride"
+    ]
+  },
+  {
+    "id": "kju-02-abijah",
+    "title": "2. Abijah (Abijam) of Judah (3 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -958,
+    "ussherEnd": -955,
+    "historicalStart": -913,
+    "historicalEnd": -911,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 15:2 & 2 Chr 13: Reigned 3 years; won decisive battle at Mount Zemaraim against Jeroboam I.",
+    "description": "Appeals to the Davidic covenant and Temple priesthood before routing Jeroboam's much larger northern army.",
+    "keyVerses": [
+      "1KI.15.2",
+      "2CH.13.10",
+      "2CH.13.18"
+    ],
+    "people": [
+      "Abijah",
+      "Jeroboam"
+    ],
+    "places": [
+      "Jerusalem",
+      "Bethel"
+    ],
+    "topicKeywords": [
+      "Covenant",
+      "Faith"
+    ]
+  },
+  {
+    "id": "kju-03-asa",
+    "title": "3. Asa of Judah (41 yrs · Reformer)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -955,
+    "ussherEnd": -914,
+    "historicalStart": -911,
+    "historicalEnd": -870,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 15:10: Reigned 41 years (Hist: 911–870 BC). First major reforming king of Judah.",
+    "description": "Purges idols, deposes idolatrous queen mother Maacah, and defeats Zerah the Cushite's massive army through prayer, though later relying on Syria instead of God.",
+    "keyVerses": [
+      "1KI.15.10",
+      "2CH.14.11",
+      "2CH.15.2",
+      "2CH.16.9"
+    ],
+    "people": [
+      "Asa",
+      "Azariah",
+      "Hanani",
+      "Baasha"
+    ],
+    "places": [
+      "Jerusalem",
+      "Mareshah",
+      "Damascus"
+    ],
+    "topicKeywords": [
+      "Reform",
+      "Prayer",
+      "Faith"
+    ]
+  },
+  {
+    "id": "kju-04-jehoshaphat",
+    "title": "4. Jehoshaphat of Judah (25 yrs · Reformer)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -914,
+    "ussherEnd": -889,
+    "historicalStart": -873,
+    "historicalEnd": -848,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 22:42: Reigned 25 years (Hist: 873–848 BC). Sends Levites teaching the Book of the Law throughout Judah.",
+    "description": "Godly reformer who fortifies Judah and sees God ambush Moab and Ammon as singers praise Him—though his marriage alliance with Ahab brought disastrous aftermath.",
+    "keyVerses": [
+      "1KI.22.42",
+      "2CH.17.9",
+      "2CH.20.12",
+      "2CH.20.22"
+    ],
+    "people": [
+      "Jehoshaphat",
+      "Ahab",
+      "Micaiah",
+      "Jehoram"
+    ],
+    "places": [
+      "Jerusalem",
+      "Ramoth-Gilead",
+      "En-Gedi"
+    ],
+    "topicKeywords": [
+      "Praise",
+      "Reform",
+      "Law"
+    ]
+  },
+  {
+    "id": "kju-05-jehoram",
+    "title": "5. Jehoram of Judah (8 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -889,
+    "ussherEnd": -885,
+    "historicalStart": -848,
+    "historicalEnd": -841,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 8:17: Reigned 8 years (including coregency). Married Ahab & Jezebel's daughter Athaliah.",
+    "description": "Murders his six brothers upon taking the throne, introduces Baal worship into Judah, loses Edom to revolt, and receives a stern written prophecy from Elijah.",
+    "keyVerses": [
+      "2KI.8.18",
+      "2CH.21.4",
+      "2CH.21.12"
+    ],
+    "people": [
+      "Jehoram",
+      "Athaliah",
+      "Elijah"
+    ],
+    "places": [
+      "Jerusalem",
+      "Edom"
+    ],
+    "topicKeywords": [
+      "Idolatry",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "kju-06-ahaziah",
+    "title": "6. Ahaziah of Judah (1 yr)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -885,
+    "ussherEnd": -884,
+    "historicalStart": -841,
+    "historicalEnd": -841,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 8:26: Reigned 1 year (841 BC); slain by Jehu while visiting wounded King Joram of Israel at Jezreel.",
+    "description": "Walks in the idolatrous counsel of his mother Athaliah and dies in Jehu's purge of the House of Ahab.",
+    "keyVerses": [
+      "2KI.8.26",
+      "2KI.9.27"
+    ],
+    "people": [
+      "Ahaziah",
+      "Athaliah",
+      "Jehu",
+      "Jehoram"
+    ],
+    "places": [
+      "Jerusalem",
+      "Jezreel",
+      "Megiddo"
+    ],
+    "topicKeywords": [
+      "Judgment"
+    ]
+  },
+  {
+    "id": "kju-07-athaliah",
+    "title": "7. Usurper Queen Athaliah (6 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -884,
+    "ussherEnd": -878,
+    "historicalStart": -841,
+    "historicalEnd": -835,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 11:3: Seized Judah's throne for 6 years after massacring the royal seed of David—except hidden infant Joash.",
+    "description": "Daughter of Ahab and Jezebel who nearly extinguishes the Messianic line of David, thwarted when Jehosheba and High Priest Jehoiada hide baby Joash in the Temple.",
+    "keyVerses": [
+      "2KI.11.1",
+      "2KI.11.2",
+      "2KI.11.12",
+      "2CH.22.11"
+    ],
+    "people": [
+      "Athaliah",
+      "Jehoiada",
+      "Joash"
+    ],
+    "places": [
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Providence",
+      "Covenant"
+    ]
+  },
+  {
+    "id": "kju-08-joash",
+    "title": "8. Joash (Jehoash) of Judah (40 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -878,
+    "ussherEnd": -839,
+    "historicalStart": -835,
+    "historicalEnd": -796,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 12:1: Crowned at age 7; reigned 40 years (Hist: 835–796 BC).",
+    "description": "Restores Solomon's Temple while mentored by godly Jehoiada, but tragically falls into idolatry after Jehoiada's death and orders prophet Zechariah stoned in the Temple court.",
+    "keyVerses": [
+      "2KI.12.2",
+      "2KI.12.11",
+      "2CH.24.20",
+      "MAT.23.35"
+    ],
+    "people": [
+      "Joash",
+      "Jehoiada",
+      "Zechariah"
+    ],
+    "places": [
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Temple",
+      "Faithfulness",
+      "Apostasy"
+    ]
+  },
+  {
+    "id": "kju-09-amaziah",
+    "title": "9. Amaziah of Judah (29 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -839,
+    "ussherEnd": -810,
+    "historicalStart": -796,
+    "historicalEnd": -767,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 14:2: Reigned 29 years (Hist: 796–767 BC).",
+    "description": "Defeats Edom in the Valley of Salt but foolishly adopts Edomite idols and provokes a humiliating defeat by Jehoash of Israel who breaches Jerusalem's wall.",
+    "keyVerses": [
+      "2KI.14.2",
+      "2KI.14.13",
+      "2CH.25.14"
+    ],
+    "people": [
+      "Amaziah",
+      "Jehoash",
+      "Uzziah"
+    ],
+    "places": [
+      "Jerusalem",
+      "Edom",
+      "Lachish"
+    ],
+    "topicKeywords": [
+      "Pride",
+      "Idolatry"
+    ]
+  },
+  {
+    "id": "kju-10-uzziah",
+    "title": "10. Uzziah (Azariah) of Judah (52 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -810,
+    "ussherEnd": -758,
+    "historicalStart": -792,
+    "historicalEnd": -740,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 15:2: Reigned 52 years (Hist: 792–740 BC). Isaiah 6:1 explicitly anchors Isaiah's call to 'the year king Uzziah died'.",
+    "description": "Builds towers, cisterns, and siege engines during a half-century of prosperity—marked by a famous earthquake (Amos 1:1)—until pride drives him to burn Temple incense and he is struck with leprosy.",
+    "keyVerses": [
+      "2KI.15.2",
+      "2CH.26.16",
+      "ISA.6.1",
+      "AMO.1.1"
+    ],
+    "people": [
+      "Uzziah",
+      "Isaiah",
+      "Amos",
+      "Hosea",
+      "Jotham"
+    ],
+    "places": [
+      "Jerusalem",
+      "Elath"
+    ],
+    "topicKeywords": [
+      "Pride",
+      "Holiness",
+      "Prosperity"
+    ]
+  },
+  {
+    "id": "kju-11-jotham",
+    "title": "11. Jotham of Judah (16 yrs)",
+    "stream": "israel_judah",
+    "era": "Kingdom",
+    "ussherStart": -758,
+    "ussherEnd": -742,
+    "historicalStart": -750,
+    "historicalEnd": -732,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 15:33: Reigned 16 years (including coregency during Uzziah's leprosy; Hist: 750–732 BC).",
+    "description": "Walks steadfastly before the LORD, rebuilds the Upper Gate of the Temple, and subdues Ammon—contemporary of Isaiah and Micah.",
+    "keyVerses": [
+      "2KI.15.33",
+      "2CH.27.6",
+      "ISA.1.1",
+      "MIC.1.1"
+    ],
+    "people": [
+      "Jotham",
+      "Uzziah",
+      "Isaiah",
+      "Micah"
+    ],
+    "places": [
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Obedience",
+      "Leadership"
+    ]
+  },
+  {
+    "id": "kju-12-ahaz",
+    "title": "12. Ahaz of Judah (16 yrs · Immanuel Sign)",
+    "stream": "israel_judah",
+    "era": "Prophecy",
+    "ussherStart": -742,
+    "ussherEnd": -726,
+    "historicalStart": -735,
+    "historicalEnd": -715,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 16:2: Reigned 16 years (Hist: 735–715 BC). Syro-Ephraimite War (734–732 BC).",
+    "description": "Rejects God's offer of help against Syria and Israel, submitting Judah as an Assyrian vassal to Tiglath-Pileser III; Isaiah delivers the virgin-birth sign of Immanuel (Isa 7:14).",
+    "keyVerses": [
+      "2KI.16.7",
+      "ISA.7.14",
+      "ISA.9.6",
+      "2CH.28.20"
+    ],
+    "people": [
+      "Ahaz",
+      "Isaiah",
+      "Pekah",
+      "Rezin",
+      "Tiglath-Pileser III"
+    ],
+    "places": [
+      "Jerusalem",
+      "Damascus"
+    ],
+    "topicKeywords": [
+      "Messiah",
+      "Prophecy",
+      "Faith"
+    ]
+  },
+  {
+    "id": "kju-13-hezekiah",
+    "title": "13. Hezekiah of Judah (29 yrs · Great Revival)",
+    "stream": "israel_judah",
+    "era": "Prophecy",
+    "ussherStart": -726,
+    "ussherEnd": -698,
+    "historicalStart": -715,
+    "historicalEnd": -686,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 18:2 (29 yrs) & 18:13 explicitly dates Sennacherib's invasion to Hezekiah's 14th year (701 BC).",
+    "description": "Leads sweeping Passover revival, digs the Siloam Water Tunnel, spreads Sennacherib's letter before YHWH in prayer, and sees 185,000 Assyrian troops struck in one night.",
+    "keyVerses": [
+      "2KI.18.5",
+      "2KI.19.14",
+      "2KI.19.35",
+      "2KI.20.6",
+      "ISA.37.36"
+    ],
+    "people": [
+      "Hezekiah",
+      "Isaiah",
+      "Micah",
+      "Sennacherib"
+    ],
+    "places": [
+      "Jerusalem",
+      "Lachish",
+      "Nineveh"
+    ],
+    "topicKeywords": [
+      "Revival",
+      "Prayer",
+      "Deliverance"
+    ]
+  },
+  {
+    "id": "kju-14-manasseh",
+    "title": "14. Manasseh of Judah (55 yrs · Longest Reign)",
+    "stream": "israel_judah",
+    "era": "Prophecy",
+    "ussherStart": -698,
+    "ussherEnd": -643,
+    "historicalStart": -697,
+    "historicalEnd": -642,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 21:1: Reigned 55 years—the longest reign in Judah or Israel (Hist: 697–642 BC).",
+    "description": "Plunges Judah into paganism, child sacrifice, and innocent bloodshed, is hauled in hooks to Babylon by Assyria, yet humbles himself in dramatic late-life repentance (2 Chr 33:12–13).",
+    "keyVerses": [
+      "2KI.21.2",
+      "2CH.33.11",
+      "2CH.33.12",
+      "2CH.33.13"
+    ],
+    "people": [
+      "Manasseh",
+      "Esarhaddon",
+      "Ashurbanipal"
+    ],
+    "places": [
+      "Jerusalem",
+      "Babylon"
+    ],
+    "topicKeywords": [
+      "Idolatry",
+      "Repentance",
+      "Mercy"
+    ]
+  },
+  {
+    "id": "kju-15-amon",
+    "title": "15. Amon of Judah (2 yrs)",
+    "stream": "israel_judah",
+    "era": "Prophecy",
+    "ussherStart": -643,
+    "ussherEnd": -641,
+    "historicalStart": -642,
+    "historicalEnd": -640,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 21:19: Reigned 2 years (642–640 BC); assassinated by palace servants.",
+    "description": "Returns to his father Manasseh's earlier idolatry without his repentance; the people of the land execute his assassins and crown 8-year-old Josiah.",
+    "keyVerses": [
+      "2KI.21.19",
+      "2KI.21.23"
+    ],
+    "people": [
+      "Amon",
+      "Manasseh",
+      "Josiah"
+    ],
+    "places": [
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Idolatry"
+    ]
+  },
+  {
+    "id": "kju-16-josiah",
+    "title": "16. Josiah of Judah (31 yrs · Law Rediscovered)",
+    "stream": "israel_judah",
+    "era": "Prophecy",
+    "ussherStart": -641,
+    "ussherEnd": -610,
+    "historicalStart": -640,
+    "historicalEnd": -609,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 22:1 (31 yrs); Book of the Law found in his 18th year (622 BC); slain at Megiddo in 609 BC.",
+    "description": "Crowned at age 8, repairs the Temple, rediscovers the Book of the Law, purges high places across Judah and Bethel, and keeps the greatest Passover since Samuel before falling at Megiddo.",
+    "keyVerses": [
+      "2KI.22.8",
+      "2KI.23.22",
+      "2KI.23.25",
+      "2KI.23.29",
+      "2CH.34.14"
+    ],
+    "people": [
+      "Josiah",
+      "Hilkiah",
+      "Huldah",
+      "Jeremiah",
+      "Zephaniah",
+      "Pharaoh Neco"
+    ],
+    "places": [
+      "Jerusalem",
+      "Bethel",
+      "Megiddo"
+    ],
+    "topicKeywords": [
+      "Revival",
+      "Word of God",
+      "Reform"
+    ]
+  },
+  {
+    "id": "kju-17-jehoahaz",
+    "title": "17. Jehoahaz of Judah (3 months)",
+    "stream": "israel_judah",
+    "era": "Exile",
+    "ussherStart": -610,
+    "ussherEnd": -609,
+    "historicalStart": -609,
+    "historicalEnd": -609,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 23:31–34: Reigned 3 months (609 BC); deposed and exiled to Egypt by Pharaoh Neco II.",
+    "description": "Popular son of Josiah whom Neco II puts in chains at Riblah and carries to Egypt, installing Jehoiakim as Egyptian vassal.",
+    "keyVerses": [
+      "2KI.23.31",
+      "2KI.23.34",
+      "JER.22.11"
+    ],
+    "people": [
+      "Jehoahaz",
+      "Pharaoh Neco",
+      "Jehoiakim"
+    ],
+    "places": [
+      "Jerusalem",
+      "Riblah",
+      "Egypt"
+    ],
+    "topicKeywords": [
+      "Exile"
+    ]
+  },
+  {
+    "id": "kju-18-jehoiakim",
+    "title": "18. Jehoiakim of Judah (11 yrs · 1st Exile 605 BC)",
+    "stream": "israel_judah",
+    "era": "Exile",
+    "ussherStart": -609,
+    "ussherEnd": -598,
+    "historicalStart": -609,
+    "historicalEnd": -598,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 23:36 (11 yrs) & Daniel 1:1 explicitly date Nebuchadnezzar's 1st siege (Daniel's exile) to Jehoiakim's 3rd/4th year (605 BC).",
+    "description": "Taxes Judah for Egypt, then submits to Babylon; defiantly slices and burns Jeremiah's scroll in his winter hearth (Jer 36).",
+    "keyVerses": [
+      "2KI.23.36",
+      "2KI.24.1",
+      "JER.36.23",
+      "DAN.1.1"
+    ],
+    "people": [
+      "Jehoiakim",
+      "Jeremiah",
+      "Baruch",
+      "Nebuchadnezzar",
+      "Daniel"
+    ],
+    "places": [
+      "Jerusalem",
+      "Babylon"
+    ],
+    "topicKeywords": [
+      "Rebellion",
+      "Word of God",
+      "Exile"
+    ]
+  },
+  {
+    "id": "kju-19-jehoiachin",
+    "title": "19. Jehoiachin of Judah (3 months · 2nd Exile 597 BC)",
+    "stream": "israel_judah",
+    "era": "Exile",
+    "ussherStart": -598,
+    "ussherEnd": -597,
+    "historicalStart": -598,
+    "historicalEnd": -597,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 24:8–16 & Babylonian Chronicle explicitly fix Jerusalem's surrender to March 16, 597 BC (Ezekiel deported); released in 562 BC.",
+    "description": "Surrenders to Nebuchadnezzar and is exiled to Babylon with 10,000 captives including Ezekiel; ration tablets discovered in Babylon confirm 2 Kings 25:27–30's record of his later release!",
+    "keyVerses": [
+      "2KI.24.12",
+      "2KI.24.14",
+      "2KI.25.27",
+      "EZK.1.2"
+    ],
+    "people": [
+      "Jehoiachin",
+      "Nebuchadnezzar",
+      "Ezekiel"
+    ],
+    "places": [
+      "Jerusalem",
+      "Babylon"
+    ],
+    "topicKeywords": [
+      "Exile",
+      "Archaeology",
+      "Mercy"
+    ]
+  },
+  {
+    "id": "kju-20-zedekiah",
+    "title": "20. Zedekiah & Destruction of Jerusalem (586 BC)",
+    "stream": "israel_judah",
+    "era": "Exile",
+    "ussherStart": -597,
+    "ussherEnd": -586,
+    "historicalStart": -597,
+    "historicalEnd": -586,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 25:1–9: Last king of Judah (11 yrs, 597–586 BC). Solomon's Temple burned in the 5th month (summer 586 BC).",
+    "description": "Rebels against Babylon despite Jeremiah's urgent pleas; Nebuchadnezzar breaches Jerusalem after an 18-month siege, burns Solomon's Temple, and ends the pre-exilic monarchy.",
+    "keyVerses": [
+      "2KI.25.1",
+      "2KI.25.8",
+      "JER.39.2",
+      "LAM.3.22",
+      "2CH.36.17"
+    ],
+    "people": [
+      "Zedekiah",
+      "Jeremiah",
+      "Nebuchadnezzar"
+    ],
+    "places": [
+      "Jerusalem",
+      "Riblah",
+      "Babylon"
+    ],
+    "topicKeywords": [
+      "Judgment",
+      "Exile",
+      "Mercy"
+    ]
+  },
+  {
+    "id": "kju-maccabees",
+    "title": "Maccabean Revolt, Hanukkah & Hasmonean Dynasty",
+    "stream": "israel_judah",
+    "era": "Intertestamental",
+    "ussherStart": -167,
+    "ussherEnd": -63,
+    "historicalStart": -167,
+    "historicalEnd": -63,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Triggered by Antiochus IV desecrating the Temple (167 BC); Temple rededicated Dec 164 BC (Feast of Dedication, John 10:22).",
+    "description": "Mattathias and Judas Maccabeus lead faithful Jews in revolt against Seleucid persecution, cleansing the Temple and establishing a century of independence until Roman general Pompey enters Jerusalem (63 BC).",
+    "keyVerses": [
+      "DAN.11.31",
+      "DAN.11.32",
+      "JHN.10.22"
+    ],
+    "people": [
+      "Judas Maccabeus",
+      "Antiochus IV",
+      "Pompey"
+    ],
+    "places": [
+      "Jerusalem",
+      "Modiin"
+    ],
+    "topicKeywords": [
+      "Persecution",
+      "Courage",
+      "Temple"
+    ]
+  },
+  {
+    "id": "kju-herod",
+    "title": "Herod the Great & Expansion of the Second Temple",
+    "stream": "israel_judah",
+    "era": "Intertestamental",
+    "ussherStart": -37,
+    "ussherEnd": -4,
+    "historicalStart": -37,
+    "historicalEnd": -4,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Appointed 'King of the Jews' by Roman Senate (40 BC), takes Jerusalem (37 BC), begins Temple expansion (~20 BC), dies 4 BC.",
+    "description": "Idumean client-king under Rome who builds Caesarea Maritima, Masada, and dramatically expands the Jerusalem Temple—yet ruthlessly orders the massacre of Bethlehem's infants at Christ's birth.",
+    "keyVerses": [
+      "MAT.2.1",
+      "MAT.2.16",
+      "JHN.2.20"
+    ],
+    "people": [
+      "Herod",
+      "Caesar Augustus",
+      "Jesus"
+    ],
+    "places": [
+      "Jerusalem",
+      "Bethlehem",
+      "Caesarea",
+      "Masada"
+    ],
+    "topicKeywords": [
+      "Kingship",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "kis-01-jeroboam1",
+    "title": "1. Jeroboam I of Israel (22 yrs)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -975,
+    "ussherEnd": -954,
+    "historicalStart": -931,
+    "historicalEnd": -910,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 14:20: Reigned 22 years (Hist: 931–910 BC) as first king of the 10-tribe Northern Kingdom.",
+    "description": "Leads northern tribes in secession from Rehoboam and builds rival golden calf shrines at Bethel and Dan—a sin echoed across 1–2 Kings for two centuries.",
+    "keyVerses": [
+      "1KI.12.28",
+      "1KI.13.2",
+      "1KI.14.20"
+    ],
+    "people": [
+      "Jeroboam",
+      "Rehoboam",
+      "Ahijah"
+    ],
+    "places": [
+      "Shechem",
+      "Bethel",
+      "Dan",
+      "Tirzah"
+    ],
+    "topicKeywords": [
+      "Idolatry",
+      "Division"
+    ]
+  },
+  {
+    "id": "kis-02-nadab",
+    "title": "2. Nadab of Israel (2 yrs)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -954,
+    "ussherEnd": -953,
+    "historicalStart": -910,
+    "historicalEnd": -909,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 15:25–28: Reigned 2 years (910–909 BC); assassinated by Baasha while besieging Gibbethon.",
+    "description": "Continues his father Jeroboam's calf idolatry; Baasha's coup fulfills Ahijah's prophecy wiping out Jeroboam's house.",
+    "keyVerses": [
+      "1KI.15.25",
+      "1KI.15.27"
+    ],
+    "people": [
+      "Nadab",
+      "Baasha",
+      "Jeroboam"
+    ],
+    "places": [
+      "Gibbethon",
+      "Tirzah"
+    ],
+    "topicKeywords": [
+      "Judgment"
+    ]
+  },
+  {
+    "id": "kis-03-baasha",
+    "title": "3. Baasha of Israel (24 yrs)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -953,
+    "ussherEnd": -930,
+    "historicalStart": -909,
+    "historicalEnd": -886,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 15:33: Reigned 24 years in Tirzah (Hist: 909–886 BC); constant border war with Asa of Judah.",
+    "description": "Fortifies Ramah to blockade Judah until Asa bribes Ben-Hadad of Damascus to attack northern Israel; rebuked by prophet Jehu son of Hanani.",
+    "keyVerses": [
+      "1KI.15.33",
+      "1KI.16.1"
+    ],
+    "people": [
+      "Baasha",
+      "Asa",
+      "Ben-Hadad"
+    ],
+    "places": [
+      "Tirzah",
+      "Ramah",
+      "Dan"
+    ],
+    "topicKeywords": [
+      "Warfare",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "kis-04-elah-zimri",
+    "title": "4–5. Elah (2 yrs) & Zimri (7 days)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -930,
+    "ussherEnd": -929,
+    "historicalStart": -886,
+    "historicalEnd": -885,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 16:8–20: Chariot commander Zimri murders drunken King Elah in Tirzah, then dies after a 7-day reign.",
+    "description": "Rapid military coups end Baasha's dynasty and trigger civil war between Tibni and army commander Omri.",
+    "keyVerses": [
+      "1KI.16.8",
+      "1KI.16.15",
+      "1KI.16.18"
+    ],
+    "people": [
+      "Elah",
+      "Zimri",
+      "Omri"
+    ],
+    "places": [
+      "Tirzah"
+    ],
+    "topicKeywords": [
+      "Judgment"
+    ]
+  },
+  {
+    "id": "kis-06-omri",
+    "title": "6. Omri of Israel (12 yrs · Founds Samaria)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -929,
+    "ussherEnd": -918,
+    "historicalStart": -885,
+    "historicalEnd": -874,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 16:23: Reigned 12 years (Hist: 885–874 BC). Assyrian annals call Israel 'House of Omri' for over a century!",
+    "description": "Purchases the hill of Samaria to build a fortified new northern capital and subdues Moab (corroborated by the Mesha Stele).",
+    "keyVerses": [
+      "1KI.16.23",
+      "1KI.16.24",
+      "MIC.6.16"
+    ],
+    "people": [
+      "Omri",
+      "Ahab"
+    ],
+    "places": [
+      "Tirzah",
+      "Samaria",
+      "Moab"
+    ],
+    "topicKeywords": [
+      "Kingship",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "kis-07-ahab",
+    "title": "7. Ahab & Jezebel of Israel (22 yrs)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -918,
+    "ussherEnd": -897,
+    "historicalStart": -874,
+    "historicalEnd": -853,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 16:29 (22 yrs, Hist: 874–853 BC); Assyria's Kurkh Monolith explicitly lists 'Ahab the Israelite' with 2,000 chariots at Qarqar (853 BC)!",
+    "description": "Marries Sidonian princess Jezebel, institutionalizes Baal worship, seizes Naboth's vineyard, and clashes repeatedly with Elijah before dying by a random arrow at Ramoth-Gilead.",
+    "keyVerses": [
+      "1KI.16.31",
+      "1KI.18.21",
+      "1KI.21.1",
+      "1KI.22.34"
+    ],
+    "people": [
+      "Ahab",
+      "Jezebel",
+      "Elijah",
+      "Naboth",
+      "Micaiah",
+      "Jehoshaphat"
+    ],
+    "places": [
+      "Samaria",
+      "Jezreel",
+      "Mount Carmel",
+      "Ramoth-Gilead"
+    ],
+    "topicKeywords": [
+      "Idolatry",
+      "Prophecy",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "kis-08-ahaziah",
+    "title": "8. Ahaziah of Israel (2 yrs)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -897,
+    "ussherEnd": -896,
+    "historicalStart": -853,
+    "historicalEnd": -852,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 22:51 & 2 Kings 1: Reigned 2 years; injured in a palace lattice fall and inquired of Baal-Zebub of Ekron.",
+    "description": "Confronted by Elijah for consulting Ekron's pagan oracle rather than the God of Israel; Moab rebels upon Ahab's death.",
+    "keyVerses": [
+      "1KI.22.51",
+      "2KI.1.2",
+      "2KI.1.17"
+    ],
+    "people": [
+      "Ahaziah",
+      "Elijah",
+      "Jezebel"
+    ],
+    "places": [
+      "Samaria",
+      "Ekron"
+    ],
+    "topicKeywords": [
+      "Idolatry",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "kis-09-joram",
+    "title": "9. Joram (Jehoram) of Israel (12 yrs)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -896,
+    "ussherEnd": -884,
+    "historicalStart": -852,
+    "historicalEnd": -841,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 3:1: Reigned 12 years (852–841 BC); final king of the House of Omri during Elisha's miracles.",
+    "description": "Campaigns against Moab with Jehoshaphat, endures Syria's siege of Samaria (where God miraculously scatters the Arameans), and is slain by Jehu in Naboth's field.",
+    "keyVerses": [
+      "2KI.3.4",
+      "2KI.6.24",
+      "2KI.9.24"
+    ],
+    "people": [
+      "Jehoram",
+      "Elisha",
+      "Jehu",
+      "Naaman",
+      "Hazael"
+    ],
+    "places": [
+      "Samaria",
+      "Dothan",
+      "Jezreel",
+      "Ramoth-Gilead"
+    ],
+    "topicKeywords": [
+      "Miracles",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "kis-10-jehu",
+    "title": "10. Jehu of Israel (28 yrs · Black Obelisk)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -884,
+    "ussherEnd": -856,
+    "historicalStart": -841,
+    "historicalEnd": -814,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 10:36 (28 yrs, Hist: 841–814 BC). Pictured bringing tribute to Shalmaneser III on the Black Obelisk (841 BC)!",
+    "description": "Anointed by Elisha's messenger to purge Ahab's dynasty and Baal worship from Israel, yet retains Jeroboam's golden calves at Bethel and Dan.",
+    "keyVerses": [
+      "2KI.9.6",
+      "2KI.10.28",
+      "2KI.10.36"
+    ],
+    "people": [
+      "Jehu",
+      "Elisha",
+      "Jezebel",
+      "Shalmaneser III",
+      "Hazael"
+    ],
+    "places": [
+      "Jezreel",
+      "Samaria"
+    ],
+    "topicKeywords": [
+      "Judgment",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "kis-11-jehoahaz",
+    "title": "11. Jehoahaz of Israel (17 yrs)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -856,
+    "ussherEnd": -839,
+    "historicalStart": -814,
+    "historicalEnd": -798,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 13:1: Reigned 17 years (814–798 BC) under severe Aramean oppression by Hazael and Ben-Hadad.",
+    "description": "Israel's army is reduced to 50 horsemen and 10 chariots by Aram-Damascus; when Jehoahaz pleads with the LORD, God compassionately raises a deliverer.",
+    "keyVerses": [
+      "2KI.13.1",
+      "2KI.13.4",
+      "2KI.13.7"
+    ],
+    "people": [
+      "Jehoahaz",
+      "Hazael",
+      "Ben-Hadad"
+    ],
+    "places": [
+      "Samaria",
+      "Damascus"
+    ],
+    "topicKeywords": [
+      "Mercy",
+      "Prayer"
+    ]
+  },
+  {
+    "id": "kis-12-jehoash",
+    "title": "12. Jehoash (Joash) of Israel (16 yrs)",
+    "stream": "northern_israel",
+    "era": "Kingdom",
+    "ussherStart": -839,
+    "ussherEnd": -825,
+    "historicalStart": -798,
+    "historicalEnd": -782,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 13:10: Reigned 16 years (798–782 BC); visits dying prophet Elisha.",
+    "description": "Weeping over dying Elisha ('My father, my father! The chariots of Israel!'), strikes the ground three times with arrows and wins three decisive victories recovering cities from Syria.",
+    "keyVerses": [
+      "2KI.13.14",
+      "2KI.13.18",
+      "2KI.13.25",
+      "2KI.14.11"
+    ],
+    "people": [
+      "Jehoash",
+      "Elisha",
+      "Amaziah"
+    ],
+    "places": [
+      "Samaria",
+      "Damascus"
+    ],
+    "topicKeywords": [
+      "Deliverance",
+      "Faith"
+    ]
+  },
+  {
+    "id": "kis-13-jeroboam2",
+    "title": "13. Jeroboam II of Israel (41 yrs · Peak Wealth)",
+    "stream": "northern_israel",
+    "era": "Prophecy",
+    "ussherStart": -825,
+    "ussherEnd": -784,
+    "historicalStart": -793,
+    "historicalEnd": -753,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 14:23 (41 yrs, Hist: 793–753 BC). Restored borders per Jonah's prophecy (2 Kgs 14:25); confronted by Amos & Hosea.",
+    "description": "Northern Israel achieves its highest prosperity since Solomon, yet luxury built on exploiting the poor and empty ritualism draws scorching warnings from Amos and Hosea.",
+    "keyVerses": [
+      "2KI.14.23",
+      "2KI.14.25",
+      "AMO.2.6",
+      "AMO.5.24",
+      "HOS.1.1"
+    ],
+    "people": [
+      "Jeroboam II",
+      "Jonah",
+      "Amos",
+      "Hosea"
+    ],
+    "places": [
+      "Samaria",
+      "Bethel",
+      "Damascus"
+    ],
+    "topicKeywords": [
+      "Justice",
+      "Prosperity",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "kis-14-zech-shallum",
+    "title": "14–15. Zechariah (6 mos) & Shallum (1 mo)",
+    "stream": "northern_israel",
+    "era": "Prophecy",
+    "ussherStart": -773,
+    "ussherEnd": -772,
+    "historicalStart": -753,
+    "historicalEnd": -752,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 15:8–15: End of Jehu's 4-generation dynasty (fulfilling 2 Kgs 10:30); rapid assassinations destabilize Samaria.",
+    "description": "Assassination of Jeroboam II's son Zechariah ends Jehu's promised four-generation house; assassin Shallum survives only one month before Menahem strikes.",
+    "keyVerses": [
+      "2KI.15.8",
+      "2KI.15.12",
+      "2KI.15.13"
+    ],
+    "people": [
+      "Zechariah",
+      "Shallum",
+      "Menahem"
+    ],
+    "places": [
+      "Samaria",
+      "Tirzah"
+    ],
+    "topicKeywords": [
+      "Prophecy",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "kis-16-menahem-pekahiah",
+    "title": "16–17. Menahem (10 yrs) & Pekahiah (2 yrs)",
+    "stream": "northern_israel",
+    "era": "Prophecy",
+    "ussherStart": -772,
+    "ussherEnd": -759,
+    "historicalStart": -752,
+    "historicalEnd": -740,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 15:17–26: Menahem pays 1,000 talents of silver tribute to Assyria's 'Pul' (Tiglath-Pileser III; confirmed in Assyrian annals!).",
+    "description": "Israel becomes an Assyrian tributary state; Menahem's son Pekahiah is assassinated after 2 years by anti-Assyrian officer Pekah.",
+    "keyVerses": [
+      "2KI.15.19",
+      "2KI.15.23",
+      "2KI.15.25"
+    ],
+    "people": [
+      "Menahem",
+      "Pekahiah",
+      "Pekah",
+      "Tiglath-Pileser III"
+    ],
+    "places": [
+      "Samaria",
+      "Nineveh"
+    ],
+    "topicKeywords": [
+      "Judgment",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "kis-18-pekah",
+    "title": "18. Pekah of Israel (20 yrs · Galilee Deportation)",
+    "stream": "northern_israel",
+    "era": "Prophecy",
+    "ussherStart": -759,
+    "ussherEnd": -739,
+    "historicalStart": -752,
+    "historicalEnd": -732,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 15:27–30: Allies with Rezin of Damascus against Ahaz of Judah; Tiglath-Pileser III annexes Galilee & Gilead (732 BC).",
+    "description": "Anti-Assyrian coalition besieges Jerusalem (provoking Isaiah 7's Immanuel prophecy) before Assyria sweeps through Naphtali, Galilee, and Transjordan in the first northern deportation.",
+    "keyVerses": [
+      "2KI.15.29",
+      "ISA.7.1",
+      "ISA.9.1"
+    ],
+    "people": [
+      "Pekah",
+      "Rezin",
+      "Ahaz",
+      "Isaiah",
+      "Tiglath-Pileser III"
+    ],
+    "places": [
+      "Samaria",
+      "Damascus",
+      "Galilee",
+      "Hazor"
+    ],
+    "topicKeywords": [
+      "Exile",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "kis-19-hoshea-fall",
+    "title": "19. Hoshea & Fall of Samaria (722 BC)",
+    "stream": "northern_israel",
+    "era": "Prophecy",
+    "ussherStart": -730,
+    "ussherEnd": -721,
+    "historicalStart": -732,
+    "historicalEnd": -722,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 17:1–6: Final northern king (9 yrs); conspires with Egypt; Shalmaneser V & Sargon II capture Samaria after a 3-year siege (722 BC).",
+    "description": "End of the Northern Kingdom of Israel after two centuries of calf worship and unheeded prophetic warnings; the ten tribes are deported across Assyria and Media.",
+    "keyVerses": [
+      "2KI.17.4",
+      "2KI.17.6",
+      "2KI.17.18",
+      "HOS.13.16"
+    ],
+    "people": [
+      "Hoshea",
+      "Shalmaneser V",
+      "Sargon II",
+      "Hosea",
+      "Hezekiah"
+    ],
+    "places": [
+      "Samaria",
+      "Nineveh"
+    ],
+    "topicKeywords": [
+      "Exile",
+      "Judgment",
+      "Idolatry"
+    ]
+  },
+  {
+    "id": "kis-lxx-diaspora",
+    "title": "Alexandrian Diaspora & Greek Septuagint (LXX)",
+    "stream": "northern_israel",
+    "era": "Intertestamental",
+    "ussherStart": -280,
+    "ussherEnd": -130,
+    "historicalStart": -280,
+    "historicalEnd": -130,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Torah translated into Koine Greek in Alexandria under Ptolemy II Philadelphus (~280–250 BC); full OT completed over next century.",
+    "description": "Jewish scholars translate the Hebrew Scriptures into Koine Greek (the Septuagint, LXX), creating the shared biblical vocabulary used by Jesus, the Apostles, and Mediterranean synagogues.",
+    "keyVerses": [
+      "ACT.2.9",
+      "ACT.8.27",
+      "ROM.15.9"
+    ],
+    "people": [
+      "Ptolemy II"
+    ],
+    "places": [
+      "Alexandria",
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Word of God",
+      "Nations"
+    ]
+  },
+  {
+    "id": "prp-pentateuch",
+    "title": "Moses Composes the Torah (Pentateuch)",
+    "stream": "prophets",
+    "era": "Exodus",
+    "ussherStart": -1491,
+    "ussherEnd": -1451,
+    "historicalStart": -1446,
+    "historicalEnd": -1406,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Exodus 24:4 & Deuteronomy 31:9 record Moses writing the Law during the 40-year Exodus & Wilderness era.",
+    "description": "The five foundational books of Scripture—Genesis, Exodus, Leviticus, Numbers, and Deuteronomy—recording creation, patriarchs, redemption from Egypt, covenant law, and Israel's calling.",
+    "keyVerses": [
+      "EXO.24.4",
+      "DEU.31.9",
+      "JOS.1.8",
+      "LUK.24.27"
+    ],
+    "people": [
+      "Moses",
+      "Joshua"
+    ],
+    "places": [
+      "Mount Sinai",
+      "Mount Nebo"
+    ],
+    "topicKeywords": [
+      "Word of God",
+      "Law",
+      "Covenant"
+    ]
+  },
+  {
+    "id": "prp-psalms-wisdom",
+    "title": "Psalms of David & Solomonic Wisdom Literature",
+    "stream": "prophets",
+    "era": "Kingdom",
+    "ussherStart": -1040,
+    "ussherEnd": -975,
+    "historicalStart": -1000,
+    "historicalEnd": -935,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Core Psalms composed under David & Solomon (with later Psalms through post-exilic return); Proverbs, Ecclesiastes & Song of Solomon.",
+    "description": "David, Asaph, and sons of Korah craft Israel's inspired book of worship, lament, and Messianic psalms; Solomon compiles Proverbs, Ecclesiastes, and Song of Solomon.",
+    "keyVerses": [
+      "PSA.1.1",
+      "PSA.22.1",
+      "PSA.110.1",
+      "PRO.3.5",
+      "ECC.12.13",
+      "SNG.2.1"
+    ],
+    "people": [
+      "David",
+      "Solomon",
+      "Asaph",
+      "Ethan"
+    ],
+    "places": [
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Worship",
+      "Wisdom",
+      "Prayer"
+    ]
+  },
+  {
+    "id": "prp-elijah",
+    "title": "Prophet Elijah & Mount Carmel Showdown",
+    "stream": "prophets",
+    "era": "Kingdom",
+    "ussherStart": -910,
+    "ussherEnd": -896,
+    "historicalStart": -875,
+    "historicalEnd": -850,
+    "dateBasis": "estimated_historical",
+    "dateNote": "1 Kings 17–2 Kings 2: Ministries under Ahab and Ahaziah, culminating in Elijah's ascent in a whirlwind.",
+    "description": "Pronounces a 3.5-year drought, defeats 450 prophets of Baal on Mount Carmel as fire falls from heaven, hears God's still small voice at Horeb, and ascends to heaven without dying.",
+    "keyVerses": [
+      "1KI.17.1",
+      "1KI.18.38",
+      "1KI.19.12",
+      "2KI.2.11",
+      "MAL.4.5",
+      "JAS.5.17"
+    ],
+    "people": [
+      "Elijah",
+      "Ahab",
+      "Jezebel",
+      "Obadiah",
+      "Elisha"
+    ],
+    "places": [
+      "Mount Carmel",
+      "Zarephath",
+      "Mount Sinai",
+      "Jordan River"
+    ],
+    "topicKeywords": [
+      "Prayer",
+      "Faith",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "prp-elisha",
+    "title": "Prophet Elisha's Double-Portion Ministry",
+    "stream": "prophets",
+    "era": "Kingdom",
+    "ussherStart": -896,
+    "ussherEnd": -838,
+    "historicalStart": -850,
+    "historicalEnd": -798,
+    "dateBasis": "estimated_historical",
+    "dateNote": "2 Kings 2–13: ~50-year prophetic ministry spanning Joram, Jehu, Jehoahaz, and Jehoash.",
+    "description": "Receives a double portion of Elijah's spirit, purifies Jericho's waters, multiplies the widow's oil, raises the Shunammite's son, heals Syrian general Naaman, and exposes Syria's battle plans.",
+    "keyVerses": [
+      "2KI.2.9",
+      "2KI.4.35",
+      "2KI.5.14",
+      "2KI.6.16",
+      "2KI.13.20"
+    ],
+    "people": [
+      "Elisha",
+      "Elijah",
+      "Naaman",
+      "Gehazi",
+      "Jehu"
+    ],
+    "places": [
+      "Jericho",
+      "Shunem",
+      "Dothan",
+      "Samaria",
+      "Damascus"
+    ],
+    "topicKeywords": [
+      "Miracles",
+      "Grace",
+      "Faith"
+    ]
+  },
+  {
+    "id": "prp-joel-obadiah",
+    "title": "Prophets Obadiah & Joel",
+    "stream": "prophets",
+    "era": "Prophecy",
+    "ussherStart": -845,
+    "ussherEnd": -800,
+    "historicalStart": -845,
+    "historicalEnd": -800,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Frequently dated early (Jehoram/Joash era, c. 845–830 BC; some scholars date Obadiah to 586 BC).",
+    "description": "Joel turns a devastating locust plague into a call to heart-rending repentance and foretells the Day of the LORD and Spirit outpouring (Acts 2); Obadiah announces justice upon Edom's pride.",
+    "keyVerses": [
+      "JOL.2.12",
+      "JOL.2.28",
+      "JOL.2.32",
+      "OBA.1.15",
+      "ACT.2.17"
+    ],
+    "people": [
+      "Joel",
+      "Obadiah"
+    ],
+    "places": [
+      "Jerusalem",
+      "Edom"
+    ],
+    "topicKeywords": [
+      "Day of the Lord",
+      "Holy Spirit",
+      "Repentance"
+    ]
+  },
+  {
+    "id": "prp-jonah",
+    "title": "Prophet Jonah Sent to Nineveh",
+    "stream": "prophets",
+    "era": "Prophecy",
+    "ussherStart": -825,
+    "ussherEnd": -785,
+    "historicalStart": -785,
+    "historicalEnd": -755,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 14:25 explicitly synchronizes Jonah son of Amittai to Jeroboam II's reign (early 8th c. BC).",
+    "description": "Flees toward Tarshish, is preserved three days inside a great fish (a sign of Christ's resurrection, Matt 12:40), and preaches to Nineveh—sparking an entire Gentile empire's repentance.",
+    "keyVerses": [
+      "JON.1.17",
+      "JON.3.4",
+      "JON.4.2",
+      "2KI.14.25",
+      "MAT.12.40"
+    ],
+    "people": [
+      "Jonah",
+      "Jeroboam II"
+    ],
+    "places": [
+      "Joppa",
+      "Nineveh",
+      "Tarshish"
+    ],
+    "topicKeywords": [
+      "Mercy",
+      "Repentance",
+      "Nations"
+    ]
+  },
+  {
+    "id": "prp-amos",
+    "title": "Prophet Amos of Tekoa (2 yrs before Earthquake)",
+    "stream": "prophets",
+    "era": "Prophecy",
+    "ussherStart": -787,
+    "ussherEnd": -760,
+    "historicalStart": -765,
+    "historicalEnd": -755,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Amos 1:1 explicitly dates to Uzziah of Judah and Jeroboam II of Israel, 'two years before the earthquake'.",
+    "description": "Judean shepherd and sycamore-fig dresser summoned north to Bethel to confront opulent Northern Israel for trampling the needy and trusting hollow rituals.",
+    "keyVerses": [
+      "AMO.1.1",
+      "AMO.5.24",
+      "AMO.7.14",
+      "AMO.9.11"
+    ],
+    "people": [
+      "Amos",
+      "Jeroboam II",
+      "Uzziah"
+    ],
+    "places": [
+      "Tekoa",
+      "Bethel",
+      "Samaria"
+    ],
+    "topicKeywords": [
+      "Justice",
+      "Righteousness",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "prp-hosea",
+    "title": "Prophet Hosea's Covenant Love to Israel",
+    "stream": "prophets",
+    "era": "Prophecy",
+    "ussherStart": -785,
+    "ussherEnd": -725,
+    "historicalStart": -755,
+    "historicalEnd": -715,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Hosea 1:1 explicitly spans Uzziah, Jotham, Ahaz, and Hezekiah of Judah and Jeroboam II of Israel.",
+    "description": "Lives out a living parable of God's unbreakable covenant love (chesed) by redeeming unfaithful Gomer, pleading with Northern Israel right up to Samaria's 722 BC fall.",
+    "keyVerses": [
+      "HOS.1.1",
+      "HOS.3.1",
+      "HOS.6.6",
+      "HOS.11.1",
+      "HOS.14.4"
+    ],
+    "people": [
+      "Hosea",
+      "Gomer",
+      "Jeroboam II",
+      "Uzziah",
+      "Hezekiah"
+    ],
+    "places": [
+      "Samaria",
+      "Jezreel",
+      "Bethel"
+    ],
+    "topicKeywords": [
+      "Love",
+      "Faithfulness",
+      "Mercy"
+    ]
+  },
+  {
+    "id": "prp-isaiah",
+    "title": "Prophet Isaiah — Evangelical Prophet of Messiah",
+    "stream": "prophets",
+    "era": "Prophecy",
+    "ussherStart": -760,
+    "ussherEnd": -698,
+    "historicalStart": -740,
+    "historicalEnd": -681,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Isaiah 1:1 & 6:1 explicitly span Uzziah, Jotham, Ahaz, and Hezekiah through Sennacherib's 701 BC retreat.",
+    "description": "Beholds the thrice-holy LORD in the Temple; prophesies the Virgin Birth (7:14), Prince of Peace (9:6), Cyrus by name (45:1), the Suffering Servant (53), and New Heavens and New Earth (65).",
+    "keyVerses": [
+      "ISA.6.1",
+      "ISA.7.14",
+      "ISA.9.6",
+      "ISA.40.3",
+      "ISA.53.5",
+      "ISA.65.17"
+    ],
+    "people": [
+      "Isaiah",
+      "Uzziah",
+      "Jotham",
+      "Ahaz",
+      "Hezekiah",
+      "Micah"
+    ],
+    "places": [
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Messiah",
+      "Holiness",
+      "Prophecy",
+      "Salvation"
+    ]
+  },
+  {
+    "id": "prp-micah",
+    "title": "Prophet Micah of Moresheth (Bethlehem Prophecy)",
+    "stream": "prophets",
+    "era": "Prophecy",
+    "ussherStart": -750,
+    "ussherEnd": -700,
+    "historicalStart": -735,
+    "historicalEnd": -700,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Micah 1:1 explicitly synchronizes Micah with Jotham, Ahaz, and Hezekiah (exact contemporary of Isaiah).",
+    "description": "Rural Judean prophet who champions the oppressed, summarizes true devotion ('do justice, love mercy, walk humbly'), and pinpoints Messiah's birthplace in Bethlehem Ephrathah (Mic 5:2).",
+    "keyVerses": [
+      "MIC.1.1",
+      "MIC.5.2",
+      "MIC.6.8",
+      "MIC.7.18",
+      "JER.26.18"
+    ],
+    "people": [
+      "Micah",
+      "Isaiah",
+      "Hezekiah"
+    ],
+    "places": [
+      "Moresheth",
+      "Bethlehem",
+      "Jerusalem",
+      "Samaria"
+    ],
+    "topicKeywords": [
+      "Messiah",
+      "Justice",
+      "Mercy"
+    ]
+  },
+  {
+    "id": "prp-nahum-zeph-hab",
+    "title": "Prophets Nahum, Zephaniah & Habakkuk",
+    "stream": "prophets",
+    "era": "Prophecy",
+    "ussherStart": -650,
+    "ussherEnd": -605,
+    "historicalStart": -650,
+    "historicalEnd": -605,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Zephaniah 1:1 dated to Josiah; Nahum foretells Nineveh's 612 BC fall; Habakkuk precedes Babylon's 605 BC invasion.",
+    "description": "Nahum pronounces Nineveh's fall; Zephaniah proclaims the Day of the LORD and God's joyful song over His people; Habakkuk receives the Reformation cornerstone: 'the just shall live by his faith.'",
+    "keyVerses": [
+      "NAM.1.7",
+      "ZEP.3.17",
+      "HAB.2.4",
+      "HAB.3.17",
+      "ROM.1.17"
+    ],
+    "people": [
+      "Nahum",
+      "Zephaniah",
+      "Habakkuk",
+      "Josiah"
+    ],
+    "places": [
+      "Jerusalem",
+      "Nineveh",
+      "Babylon"
+    ],
+    "topicKeywords": [
+      "Faith",
+      "Justice",
+      "Day of the Lord"
+    ]
+  },
+  {
+    "id": "prp-jeremiah",
+    "title": "Prophet Jeremiah & Lamentations (40+ yrs)",
+    "stream": "prophets",
+    "era": "Exile",
+    "ussherStart": -629,
+    "ussherEnd": -580,
+    "historicalStart": -627,
+    "historicalEnd": -580,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Jeremiah 1:2–3 explicitly dates his ministry from Josiah's 13th year (627 BC) through Jerusalem's 586 BC fall into Egypt.",
+    "description": "The 'Weeping Prophet' warns Judah for four decades, endures stocks and a muddy cistern, prophesies the 70-year captivity and New Covenant, and writes Lamentations over Jerusalem's ruins.",
+    "keyVerses": [
+      "JER.1.5",
+      "JER.25.11",
+      "JER.29.11",
+      "JER.31.31",
+      "LAM.3.22"
+    ],
+    "people": [
+      "Jeremiah",
+      "Baruch",
+      "Josiah",
+      "Jehoiakim",
+      "Zedekiah"
+    ],
+    "places": [
+      "Anathoth",
+      "Jerusalem",
+      "Egypt"
+    ],
+    "topicKeywords": [
+      "New Covenant",
+      "Faithfulness",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "prp-daniel",
+    "title": "Prophet Daniel in Babylon & Persia (70 yrs)",
+    "stream": "prophets",
+    "era": "Exile",
+    "ussherStart": -606,
+    "ussherEnd": -534,
+    "historicalStart": -605,
+    "historicalEnd": -535,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Daniel 1:1 & 10:1 explicitly span from Nebuchadnezzar's 1st capture (605 BC) to the 3rd year of Cyrus (536 BC).",
+    "description": "Taken captive as a youth, Daniel serves across Babylonian and Persian empires, interprets Nebuchadnezzar's 4-empire statue (Dan 2), survives the lions' den, and sees the Son of Man & 70 Weeks.",
+    "keyVerses": [
+      "DAN.1.8",
+      "DAN.2.31",
+      "DAN.2.44",
+      "DAN.3.25",
+      "DAN.6.22",
+      "DAN.7.13",
+      "DAN.9.24",
+      "DAN.12.2"
+    ],
+    "people": [
+      "Daniel",
+      "Shadrach",
+      "Meshach",
+      "Abednego",
+      "Nebuchadnezzar",
+      "Belshazzar",
+      "Darius",
+      "Cyrus"
+    ],
+    "places": [
+      "Babylon",
+      "Susa"
+    ],
+    "topicKeywords": [
+      "Prophecy",
+      "End Times",
+      "Kingdom of God",
+      "Courage"
+    ]
+  },
+  {
+    "id": "prp-ezekiel",
+    "title": "Prophet Ezekiel by the Chebar Canal",
+    "stream": "prophets",
+    "era": "Exile",
+    "ussherStart": -595,
+    "ussherEnd": -571,
+    "historicalStart": -593,
+    "historicalEnd": -571,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Ezekiel 1:2 & 29:17 provide exact dated visions from the 5th to 27th year of Jehoiachin's exile (593–571 BC).",
+    "description": "Priest-prophet exiled in 597 BC who beholds God's radiant throne-chariot, watches God's glory depart and promise to return, prophesies a new heart and Spirit (Ezek 36), and sees the Valley of Dry Bones.",
+    "keyVerses": [
+      "EZK.1.28",
+      "EZK.34.23",
+      "EZK.36.26",
+      "EZK.37.1",
+      "EZK.47.1"
+    ],
+    "people": [
+      "Ezekiel",
+      "Jehoiachin",
+      "Daniel"
+    ],
+    "places": [
+      "Babylon",
+      "Chebar River",
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Holy Spirit",
+      "Resurrection",
+      "Restoration",
+      "Glory of God"
+    ]
+  },
+  {
+    "id": "prp-haggai-zechariah",
+    "title": "Prophets Haggai & Zechariah (Second Temple)",
+    "stream": "prophets",
+    "era": "Exile",
+    "ussherStart": -520,
+    "ussherEnd": -480,
+    "historicalStart": -520,
+    "historicalEnd": -480,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Haggai 1:1 & Zechariah 1:1 explicitly dated to the 2nd year of Darius I (520 BC).",
+    "description": "Stir discouraged returnees to resume rebuilding the Temple ('Not by might, nor by power, but by My Spirit') and deliver vivid Messianic visions of the Branch, the pierced King, and the King entering on a donkey.",
+    "keyVerses": [
+      "HAG.2.7",
+      "HAG.2.9",
+      "ZEC.4.6",
+      "ZEC.9.9",
+      "ZEC.12.10"
+    ],
+    "people": [
+      "Haggai",
+      "Zechariah",
+      "Zerubbabel",
+      "Darius"
+    ],
+    "places": [
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Messiah",
+      "Temple",
+      "Holy Spirit",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "prp-ezra-neh-mal",
+    "title": "Ezra, Nehemiah & Malachi (Close of OT Canon)",
+    "stream": "prophets",
+    "era": "Exile",
+    "ussherStart": -458,
+    "ussherEnd": -425,
+    "historicalStart": -458,
+    "historicalEnd": -425,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Ezra arrives 458 BC (Artaxerxes 7th yr); Nehemiah 445 BC (20th yr); Malachi ministers c. 430 BC closing the OT.",
+    "description": "Ezra leads Scripture renewal (Neh 8); Nehemiah rebuilds Jerusalem's walls; Malachi closes the Old Testament promising Elijah's forerunner before the Sun of Righteousness rises with healing in His wings.",
+    "keyVerses": [
+      "EZR.7.10",
+      "NEH.8.8",
+      "MAL.3.1",
+      "MAL.4.2",
+      "MAL.4.5"
+    ],
+    "people": [
+      "Ezra",
+      "Nehemiah",
+      "Malachi",
+      "Artaxerxes"
+    ],
+    "places": [
+      "Jerusalem",
+      "Susa"
+    ],
+    "topicKeywords": [
+      "Revival",
+      "Word of God",
+      "Messiah"
+    ]
+  },
+  {
+    "id": "prp-qumran-dss",
+    "title": "Dead Sea Scrolls Copied at Qumran",
+    "stream": "prophets",
+    "era": "Intertestamental",
+    "ussherStart": -200,
+    "ussherEnd": 68,
+    "historicalStart": -200,
+    "historicalEnd": 68,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Qumran scribes copy the Great Isaiah Scroll (~125 BC) and every OT book (except Esther) until AD 68.",
+    "description": "Preserves Hebrew biblical manuscripts a full millennium older than medieval codices—confirming the remarkable textual accuracy of the Old Testament Scriptures.",
+    "keyVerses": [
+      "ISA.40.8",
+      "MAT.5.18"
+    ],
+    "people": [],
+    "places": [
+      "Qumran",
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Word of God",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "prp-paul-epistles",
+    "title": "James, Galatians & Paul's 13 Epistles (AD 45–67)",
+    "stream": "prophets",
+    "era": "Early Church",
+    "ussherStart": 45,
+    "ussherEnd": 67,
+    "historicalStart": 45,
+    "historicalEnd": 67,
+    "dateBasis": "estimated_historical",
+    "dateNote": "James & Galatians (late 40s), 1–2 Thess (51), 1–2 Cor & Romans (55–57), Prison Epistles (60–62), Pastoral Epistles (63–67).",
+    "description": "Foundational apostolic letters articulating justification by faith, union with Christ, life in the Spirit, church leadership, and steadfast hope amid Roman persecution.",
+    "keyVerses": [
+      "ROM.1.16",
+      "ROM.8.1",
+      "GAL.2.20",
+      "EPH.2.8",
+      "2TI.3.16",
+      "JAS.1.22"
+    ],
+    "people": [
+      "Paul",
+      "James",
+      "Timothy",
+      "Titus",
+      "Luke"
+    ],
+    "places": [
+      "Antioch",
+      "Corinth",
+      "Ephesus",
+      "Rome",
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Grace",
+      "Faith",
+      "Word of God"
+    ]
+  },
+  {
+    "id": "prp-gospels-acts",
+    "title": "Synoptic Gospels, Acts, Hebrews & Petrine Epistles",
+    "stream": "prophets",
+    "era": "Early Church",
+    "ussherStart": 55,
+    "ussherEnd": 70,
+    "historicalStart": 55,
+    "historicalEnd": 70,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Matthew, Mark, Luke–Acts, 1–2 Peter, Jude, and Hebrews composed in the generation of eyewitness apostles (AD 55–70).",
+    "description": "Eyewitness testimonies of Christ's life, cross, and resurrection alongside Luke's two-volume history of the Gospel from Jerusalem to Rome and Hebrews' exposition of Christ's superior priesthood.",
+    "keyVerses": [
+      "MAT.28.19",
+      "MRK.10.45",
+      "LUK.1.1",
+      "ACT.1.8",
+      "HEB.1.1",
+      "2PE.1.21"
+    ],
+    "people": [
+      "Matthew",
+      "Mark",
+      "Luke",
+      "Peter",
+      "Jude"
+    ],
+    "places": [
+      "Jerusalem",
+      "Antioch",
+      "Rome",
+      "Caesarea"
+    ],
+    "topicKeywords": [
+      "Gospel",
+      "Word of God",
+      "Church"
+    ]
+  },
+  {
+    "id": "prp-johannine",
+    "title": "Gospel of John, 1–3 John & Book of Revelation",
+    "stream": "prophets",
+    "era": "Early Church",
+    "ussherStart": 85,
+    "ussherEnd": 96,
+    "historicalStart": 85,
+    "historicalEnd": 96,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Written by the aged Apostle John from Ephesus and exile on Patmos (~AD 85–96), closing the 66-book biblical canon.",
+    "description": "Reveals Jesus as the eternal Logos and 'I AM', teaches walking in light and agape love, and crowns the canon with the unveiling of Christ's return and the New Jerusalem.",
+    "keyVerses": [
+      "JHN.1.1",
+      "JHN.20.31",
+      "1JN.4.8",
+      "REV.1.9",
+      "REV.21.1"
+    ],
+    "people": [
+      "John"
+    ],
+    "places": [
+      "Ephesus",
+      "Patmos"
+    ],
+    "topicKeywords": [
+      "Incarnation",
+      "Love",
+      "End Times"
+    ]
+  },
+  {
+    "id": "egy-old-kingdom",
+    "title": "Early Dynastic Egypt & Pyramids of Giza",
+    "stream": "egypt_canaan",
+    "era": "Creation",
+    "ussherStart": -2300,
+    "ussherEnd": -2100,
+    "historicalStart": -2686,
+    "historicalEnd": -2181,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Old Kingdom pyramid-building era (Hist: c. 2686–2181 BC; Adams places Egyptian foundation via Mizraim after Babel ~2188 BC).",
+    "description": "Unification of Upper and Lower Egypt along the Nile and construction of the Great Pyramids at Giza, forming the enduring southern superpower bordering Canaan.",
+    "keyVerses": [
+      "GEN.10.6",
+      "GEN.12.10"
+    ],
+    "people": [
+      "Mizraim"
+    ],
+    "places": [
+      "Egypt",
+      "Memphis"
+    ],
+    "topicKeywords": [
+      "Nations"
+    ]
+  },
+  {
+    "id": "egy-middle-hyksos",
+    "title": "Middle Kingdom Egypt & Hyksos Semitic Rulers",
+    "stream": "egypt_canaan",
+    "era": "Patriarchs",
+    "ussherStart": -2000,
+    "ussherEnd": -1550,
+    "historicalStart": -2055,
+    "historicalEnd": -1550,
+    "dateBasis": "estimated_historical",
+    "dateNote": "12th Dynasty Middle Kingdom through Second Intermediate / Hyksos Semitic rule in the eastern Nile Delta (Avaris / Goshen).",
+    "description": "Prosperous trade and Semitic settlement in the Nile Delta during Abraham, Jacob, and Joseph's administration in Goshen.",
+    "keyVerses": [
+      "GEN.12.10",
+      "GEN.41.41",
+      "GEN.47.6"
+    ],
+    "people": [
+      "Abraham",
+      "Joseph",
+      "Jacob",
+      "Pharaoh"
+    ],
+    "places": [
+      "Egypt",
+      "Goshen",
+      "Memphis"
+    ],
+    "topicKeywords": [
+      "Providence"
+    ]
+  },
+  {
+    "id": "egy-18th-amarna",
+    "title": "18th Dynasty Egypt (Thutmose III, Amenhotep II & Amarna Letters)",
+    "stream": "egypt_canaan",
+    "era": "Exodus",
+    "ussherStart": -1550,
+    "ussherEnd": -1292,
+    "historicalStart": -1550,
+    "historicalEnd": -1292,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Expulsion of Hyksos ('new king who knew not Joseph', Ex 1:8), 18th Dynasty imperial expansion, and Amarna Letters (~1350 BC) from Canaanite kings pleading against 'Habiru' incursions!",
+    "description": "Height of 18th Dynasty Egyptian empire over Canaan during Israel's bondage, Exodus (1446 BC), and Joshua's conquest; the Amarna tablets record frantic appeals from Jerusalem and Shechem.",
+    "keyVerses": [
+      "EXO.1.8",
+      "EXO.5.2",
+      "EXO.12.31",
+      "JOS.10.1"
+    ],
+    "people": [
+      "Moses",
+      "Joshua",
+      "Pharaoh"
+    ],
+    "places": [
+      "Egypt",
+      "Thebes",
+      "Memphis",
+      "Jerusalem",
+      "Shechem"
+    ],
+    "topicKeywords": [
+      "Deliverance",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "egy-ramesses-merneptah",
+    "title": "19th Dynasty Egypt (Ramesses II & Merneptah Stele 1208 BC)",
+    "stream": "egypt_canaan",
+    "era": "Judges",
+    "ussherStart": -1292,
+    "ussherEnd": -1070,
+    "historicalStart": -1292,
+    "historicalEnd": -1070,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Ramesses II builds Pi-Ramesses (cf. Ex 1:11); Pharaoh Merneptah's Victory Stele (~1208 BC) contains the earliest extra-biblical mention of 'Israel' in Canaan!",
+    "description": "Final imperial height of New Kingdom Egypt as Israel settles in Canaan under the Judges; Merneptah's granite stele independently attests Israel as an established people in the land by 1208 BC.",
+    "keyVerses": [
+      "EXO.1.11",
+      "JDG.2.16"
+    ],
+    "people": [
+      "Pharaoh",
+      "Deborah",
+      "Gideon"
+    ],
+    "places": [
+      "Egypt",
+      "Thebes",
+      "Gaza"
+    ],
+    "topicKeywords": [
+      "Archaeology",
+      "History"
+    ]
+  },
+  {
+    "id": "egy-phoenicia-philistia",
+    "title": "Phoenicia (Tyre & Sidon) & Philistine Pentapolis",
+    "stream": "egypt_canaan",
+    "era": "Judges",
+    "ussherStart": -1200,
+    "ussherEnd": -800,
+    "historicalStart": -1200,
+    "historicalEnd": -800,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Sea Peoples settle coastal Philistia (Gaza, Ashkelon, Ashdod, Ekron, Gath) ~1180 BC; King Hiram of Tyre partners with David & Solomon.",
+    "description": "Philistine iron-working monopoly challenges Israel through Samson, Samuel, Saul, and David; maritime Phoenicia (Tyre and Sidon) exports Lebanon cedars and craftsmen for Solomon's Temple.",
+    "keyVerses": [
+      "1SA.13.19",
+      "1SA.17.4",
+      "2SA.5.11",
+      "1KI.5.1",
+      "EZK.27.3"
+    ],
+    "people": [
+      "Hiram",
+      "Goliath",
+      "David",
+      "Solomon",
+      "Samson"
+    ],
+    "places": [
+      "Tyre",
+      "Sidon",
+      "Gaza",
+      "Gath",
+      "Ashdod"
+    ],
+    "topicKeywords": [
+      "Trade",
+      "Warfare"
+    ]
+  },
+  {
+    "id": "egy-shishak",
+    "title": "Pharaoh Shishak's Campaign in Judah (925 BC · Karnak)",
+    "stream": "egypt_canaan",
+    "era": "Kingdom",
+    "ussherStart": -971,
+    "ussherEnd": -965,
+    "historicalStart": -925,
+    "historicalEnd": -924,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "1 Kings 14:25 explicitly dates Shishak's invasion to Rehoboam's 5th year (925 BC)—independently engraved on the Bubastite Portal at Karnak Temple!",
+    "description": "Pharaoh Shoshenq I marches through Judah and Israel, recording over 150 Levantine towns on the temple walls of Karnak and plundering Solomon's gold shields from Jerusalem.",
+    "keyVerses": [
+      "1KI.14.25",
+      "1KI.14.26",
+      "2CH.12.2"
+    ],
+    "people": [
+      "Shishak",
+      "Rehoboam",
+      "Jeroboam"
+    ],
+    "places": [
+      "Jerusalem",
+      "Megiddo",
+      "Egypt"
+    ],
+    "topicKeywords": [
+      "Archaeology",
+      "Judgment"
+    ]
+  },
+  {
+    "id": "egy-aram-moab",
+    "title": "Aram-Damascus (Tel Dan Stele) & Moab (Mesha Stele)",
+    "stream": "egypt_canaan",
+    "era": "Kingdom",
+    "ussherStart": -900,
+    "ussherEnd": -732,
+    "historicalStart": -900,
+    "historicalEnd": -732,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Ben-Hadad, Hazael (Tel Dan Stele citing 'House of David' ~840 BC!), Mesha of Moab (Mesha Stele ~840 BC, 2 Kgs 3:4), and Rezin until Damascus falls in 732 BC.",
+    "description": "Aramean and Moabite kingdoms repeatedly clash with Israel and Judah during Elijah, Elisha, and Isaiah's lifetimes, leaving monumental stone inscriptions confirming the House of David and King Omri.",
+    "keyVerses": [
+      "1KI.20.1",
+      "2KI.3.4",
+      "2KI.8.12",
+      "2KI.16.9",
+      "ISA.7.1"
+    ],
+    "people": [
+      "Ben-Hadad",
+      "Hazael",
+      "Rezin",
+      "Ahab",
+      "Elisha"
+    ],
+    "places": [
+      "Damascus",
+      "Dan",
+      "Moab",
+      "Ramoth-Gilead"
+    ],
+    "topicKeywords": [
+      "Archaeology",
+      "Warfare"
+    ]
+  },
+  {
+    "id": "egy-neco-ptolemy",
+    "title": "Pharaoh Neco II (Carchemish) & Ptolemaic Egypt",
+    "stream": "egypt_canaan",
+    "era": "Exile",
+    "ussherStart": -610,
+    "ussherEnd": -30,
+    "historicalStart": -610,
+    "historicalEnd": -30,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Pharaoh Neco II marches north (609–605 BC); later Alexander's general Ptolemy founds Egypt's Greek dynasty (305–30 BC).",
+    "description": "Neco II slays Josiah at Megiddo before Nebuchadnezzar shatters Egypt at Carchemish; three centuries later Ptolemaic Egypt governs Judea (301–198 BC) and builds Alexandria's Great Library.",
+    "keyVerses": [
+      "2KI.23.29",
+      "JER.46.2",
+      "DAN.11.5"
+    ],
+    "people": [
+      "Pharaoh Neco",
+      "Josiah",
+      "Ptolemy II"
+    ],
+    "places": [
+      "Megiddo",
+      "Carchemish",
+      "Alexandria",
+      "Egypt"
+    ],
+    "topicKeywords": [
+      "Prophecy",
+      "Nations"
+    ]
+  },
+  {
+    "id": "mes-sumer-ur",
+    "title": "Sumer, Sargon of Akkad & Great Ziggurat of Ur III",
+    "stream": "mesopotamia_assyria",
+    "era": "Creation",
+    "ussherStart": -2300,
+    "ussherEnd": -1950,
+    "historicalStart": -2350,
+    "historicalEnd": -2000,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Sargon of Akkad and the Great Ziggurat of Ur III (c. 2100 BC)—the exact urban Mesopotamian world Abraham departed.",
+    "description": "Cuneiform writing, monumental ziggurats, and imperial trade flourish in lower Mesopotamia across Ur, Uruk, and Babylon—the cultural world of Genesis 11–12.",
+    "keyVerses": [
+      "GEN.10.10",
+      "GEN.11.2",
+      "GEN.11.31",
+      "ACT.7.2"
+    ],
+    "people": [
+      "Nimrod",
+      "Terah",
+      "Abraham"
+    ],
+    "places": [
+      "Ur",
+      "Babylon",
+      "Shinar"
+    ],
+    "topicKeywords": [
+      "Nations",
+      "History"
+    ]
+  },
+  {
+    "id": "mes-hammurabi",
+    "title": "Old Babylonian Empire & Code of Hammurabi",
+    "stream": "mesopotamia_assyria",
+    "era": "Patriarchs",
+    "ussherStart": -1792,
+    "ussherEnd": -1595,
+    "historicalStart": -1792,
+    "historicalEnd": -1595,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Hammurabi reigns in Babylon c. 1792–1750 BC, promulgating his basalt stele of 282 laws.",
+    "description": "Establishes Babylon as Mesopotamia's legal and cultural center during the Patriarchal era of Isaac, Jacob, and Joseph.",
+    "keyVerses": [
+      "GEN.14.1",
+      "GEN.23.10"
+    ],
+    "people": [
+      "Abraham",
+      "Isaac",
+      "Jacob"
+    ],
+    "places": [
+      "Babylon",
+      "Ur"
+    ],
+    "topicKeywords": [
+      "Law",
+      "History"
+    ]
+  },
+  {
+    "id": "mes-hittites-mitanni",
+    "title": "Hittite Empire of Anatolia & Mitanni",
+    "stream": "mesopotamia_assyria",
+    "era": "Exodus",
+    "ussherStart": -1650,
+    "ussherEnd": -1180,
+    "historicalStart": -1650,
+    "historicalEnd": -1180,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Anatolian superpower (Hattusa & Carchemish) rivaling Egypt; treaty forms parallel Deuteronomy's suzerain-vassal covenant structure!",
+    "description": "Once doubted by skeptics before Hattusa's rediscovery, the Hittites are confirmed as a mighty Late Bronze Age empire interacting with Patriarchs, Judges, and David's mighty man Uriah.",
+    "keyVerses": [
+      "GEN.23.10",
+      "JOS.1.4",
+      "2SA.11.3"
+    ],
+    "people": [
+      "Abraham",
+      "Joshua",
+      "Uriah"
+    ],
+    "places": [
+      "Carchemish",
+      "Hebron"
+    ],
+    "topicKeywords": [
+      "Archaeology",
+      "Covenant"
+    ]
+  },
+  {
+    "id": "mes-shalmaneser3",
+    "title": "Shalmaneser III, Qarqar (853 BC) & Black Obelisk (841 BC)",
+    "stream": "mesopotamia_assyria",
+    "era": "Kingdom",
+    "ussherStart": -859,
+    "ussherEnd": -824,
+    "historicalStart": -859,
+    "historicalEnd": -824,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Assyrian Kurkh Monolith records Ahab at Qarqar (853 BC); Black Obelisk depicts Israel's King Jehu kneeling in tribute (841 BC)!",
+    "description": "First major Neo-Assyrian westward campaigns into Syria-Palestine, anchoring 9th-century Israelite chronology with absolute astronomical precision.",
+    "keyVerses": [
+      "1KI.22.1",
+      "2KI.9.6",
+      "2KI.10.32"
+    ],
+    "people": [
+      "Shalmaneser III",
+      "Ahab",
+      "Jehu",
+      "Hazael"
+    ],
+    "places": [
+      "Nineveh",
+      "Samaria",
+      "Damascus"
+    ],
+    "topicKeywords": [
+      "History",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "mes-adad-nirari3",
+    "title": "Adad-Nirari III & Assyrian Pause (Jonah's Era)",
+    "stream": "mesopotamia_assyria",
+    "era": "Prophecy",
+    "ussherStart": -810,
+    "ussherEnd": -745,
+    "historicalStart": -810,
+    "historicalEnd": -745,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Adad-Nirari III humbles Damascus (freeing Israel under Jehoash & Jeroboam II), followed by Assyrian internal weakness during Jonah's preaching to Nineveh.",
+    "description": "Assyria weakens under plague, revolts, and the solar eclipse of 763 BC—the exact historical window explaining Nineveh's startling repentance at Jonah's warning and Jeroboam II's northern expansion.",
+    "keyVerses": [
+      "2KI.13.5",
+      "2KI.14.25",
+      "JON.3.5"
+    ],
+    "people": [
+      "Jonah",
+      "Jeroboam II"
+    ],
+    "places": [
+      "Nineveh",
+      "Damascus"
+    ],
+    "topicKeywords": [
+      "Providence",
+      "Repentance"
+    ]
+  },
+  {
+    "id": "mes-tiglath3",
+    "title": "Tiglath-Pileser III ('Pul') & Neo-Assyrian Expansion",
+    "stream": "mesopotamia_assyria",
+    "era": "Prophecy",
+    "ussherStart": -745,
+    "ussherEnd": -727,
+    "historicalStart": -745,
+    "historicalEnd": -727,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 15:19, 29 & 16:7 explicitly record Pul / Tiglath-Pileser III receiving tribute from Menahem & Ahaz and conquering Galilee & Damascus (732 BC).",
+    "description": "Transforms Assyria into a centralized imperial machine, annexing Aram-Damascus and Galilee ('Galilee of the nations', Isa 9:1) and making Ahaz's Judah a vassal.",
+    "keyVerses": [
+      "2KI.15.19",
+      "2KI.15.29",
+      "2KI.16.7",
+      "ISA.9.1"
+    ],
+    "people": [
+      "Tiglath-Pileser III",
+      "Menahem",
+      "Pekah",
+      "Ahaz",
+      "Isaiah"
+    ],
+    "places": [
+      "Nineveh",
+      "Damascus",
+      "Galilee",
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Judgment",
+      "Exile"
+    ]
+  },
+  {
+    "id": "mes-sargon-samaria",
+    "title": "Shalmaneser V & Sargon II: Fall of Samaria (722 BC)",
+    "stream": "mesopotamia_assyria",
+    "era": "Prophecy",
+    "ussherStart": -727,
+    "ussherEnd": -705,
+    "historicalStart": -727,
+    "historicalEnd": -705,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 17:3–6 & Isaiah 20:1 explicitly record Samaria's capture (722 BC) and Sargon II's Ashdod campaign (711 BC).",
+    "description": "Destroys Northern Israel after a 3-year siege, deporting 27,290 Israelites (per Sargon's Nimrud Prism) and importing foreign settlers into Samaria.",
+    "keyVerses": [
+      "2KI.17.5",
+      "2KI.17.6",
+      "2KI.17.24",
+      "ISA.20.1"
+    ],
+    "people": [
+      "Shalmaneser V",
+      "Sargon II",
+      "Hoshea",
+      "Isaiah",
+      "Hezekiah"
+    ],
+    "places": [
+      "Samaria",
+      "Nineveh",
+      "Ashdod"
+    ],
+    "topicKeywords": [
+      "Exile",
+      "Judgment",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "mes-sennacherib",
+    "title": "Sennacherib's Invasion, Lachish Reliefs & Taylor Prism (701 BC)",
+    "stream": "mesopotamia_assyria",
+    "era": "Prophecy",
+    "ussherStart": -705,
+    "ussherEnd": -681,
+    "historicalStart": -705,
+    "historicalEnd": -681,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "2 Kings 18:13–19:37 & Sennacherib's Taylor Prism (701 BC) independently confirm shutting Hezekiah 'like a bird in a cage' without ever taking Jerusalem!",
+    "description": "Conquers Lachish and 46 Judean towns (carved across his Nineveh palace walls), mocks YHWH via the Rabshakeh, loses 185,000 soldiers overnight, and is assassinated in Nineveh.",
+    "keyVerses": [
+      "2KI.18.13",
+      "2KI.19.35",
+      "2KI.19.37",
+      "ISA.36.1",
+      "ISA.37.36"
+    ],
+    "people": [
+      "Sennacherib",
+      "Hezekiah",
+      "Isaiah",
+      "Micah"
+    ],
+    "places": [
+      "Nineveh",
+      "Lachish",
+      "Jerusalem"
+    ],
+    "topicKeywords": [
+      "Deliverance",
+      "Prayer",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "mes-ashurbanipal-fall",
+    "title": "Esarhaddon, Ashurbanipal & Fall of Nineveh (612 BC)",
+    "stream": "mesopotamia_assyria",
+    "era": "Prophecy",
+    "ussherStart": -681,
+    "ussherEnd": -612,
+    "historicalStart": -681,
+    "historicalEnd": -612,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Esarhaddon (Ezra 4:2) & Ashurbanipal (Great Library of Nineveh) lead Assyria's final zenith before Nineveh is razed by Babylon & Media in 612 BC.",
+    "description": "Exactly as Nahum and Zephaniah foretold, a Babylonian-Median coalition floods and destroys 'bloody Nineveh' in 612 BC, permanently ending Assyrian empire.",
+    "keyVerses": [
+      "EZR.4.2",
+      "NAM.3.7",
+      "ZEP.2.13"
+    ],
+    "people": [
+      "Esarhaddon",
+      "Ashurbanipal",
+      "Nahum",
+      "Zephaniah",
+      "Josiah"
+    ],
+    "places": [
+      "Nineveh",
+      "Babylon"
+    ],
+    "topicKeywords": [
+      "Judgment",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "bab-nebuchadnezzar",
+    "title": "Neo-Babylonian Empire & Nebuchadnezzar II",
+    "stream": "babylon_persia",
+    "era": "Exile",
+    "ussherStart": -626,
+    "ussherEnd": -562,
+    "historicalStart": -626,
+    "historicalEnd": -562,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Nabopolassar founds Neo-Babylon (626 BC); Nebuchadnezzar II wins Carchemish (605 BC) and reigns 43 years (605–562 BC).",
+    "description": "Head of Gold in Daniel 2! Builds the Ishtar Gate and monumental splendor of Babylon, conquers Jerusalem in three waves (605, 597, 586 BC), witnesses the fiery furnace, is humbled for 7 times, and praises the Most High God.",
+    "keyVerses": [
+      "DAN.2.38",
+      "DAN.3.28",
+      "DAN.4.34",
+      "2KI.25.1",
+      "JER.25.9",
+      "JER.46.2"
+    ],
+    "people": [
+      "Nebuchadnezzar",
+      "Daniel",
+      "Shadrach",
+      "Meshach",
+      "Abednego",
+      "Jeremiah",
+      "Ezekiel",
+      "Zedekiah"
+    ],
+    "places": [
+      "Babylon",
+      "Carchemish",
+      "Jerusalem"
+    ],
+    "subtitle": "Head of Gold · 605–562 BC",
+    "danielKingdom": "Gold · Babylon",
+    "topicKeywords": [
+      "Prophecy",
+      "End Times",
+      "Sovereignty"
+    ]
+  },
+  {
+    "id": "bab-belshazzar-fall",
+    "title": "Nabonidus, Belshazzar's Feast & Fall of Babylon (539 BC)",
+    "stream": "babylon_persia",
+    "era": "Exile",
+    "ussherStart": -562,
+    "ussherEnd": -539,
+    "historicalStart": -562,
+    "historicalEnd": -539,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Evil-Merodach releases Jehoiachin (562 BC, 2 Kgs 25:27); Nabonidus & coregent Belshazzar fall to Cyrus on Oct 12, 539 BC (Daniel 5).",
+    "description": "During Belshazzar's sacrilegious banquet with Jerusalem's Temple vessels, a supernatural hand writes 'MENE, MENE, TEKEL, UPHARSIN' on the plaster wall; that very night Medo-Persian forces enter Babylon.",
+    "keyVerses": [
+      "2KI.25.27",
+      "DAN.5.5",
+      "DAN.5.25",
+      "DAN.5.30",
+      "ISA.13.19",
+      "ISA.45.1"
+    ],
+    "people": [
+      "Belshazzar",
+      "Daniel",
+      "Cyrus",
+      "Darius",
+      "Jehoiachin"
+    ],
+    "places": [
+      "Babylon"
+    ],
+    "subtitle": "Writing on the Wall · 539 BC",
+    "danielKingdom": "Gold · Babylon",
+    "topicKeywords": [
+      "Judgment",
+      "Prophecy",
+      "End Times"
+    ]
+  },
+  {
+    "id": "per-cyrus",
+    "title": "Cyrus the Great & Cyrus Cylinder Decree (538 BC)",
+    "stream": "babylon_persia",
+    "era": "Exile",
+    "ussherStart": -559,
+    "ussherEnd": -530,
+    "historicalStart": -559,
+    "historicalEnd": -530,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Isaiah 44:28–45:1 names Cyrus over a century beforehand; 2 Chr 36:22 & Ezra 1:1 record his 538 BC restoration edict (paralleled by the Cyrus Cylinder).",
+    "description": "Chest and Arms of Silver in Daniel 2! Unites Media and Persia, takes Babylon peacefully, and issues the decree liberating Jewish exiles to return and rebuild the House of the LORD in Jerusalem.",
+    "keyVerses": [
+      "ISA.44.28",
+      "ISA.45.1",
+      "2CH.36.22",
+      "EZR.1.1",
+      "DAN.6.28",
+      "DAN.10.1"
+    ],
+    "people": [
+      "Cyrus",
+      "Daniel",
+      "Zerubbabel",
+      "Jeshua"
+    ],
+    "places": [
+      "Babylon",
+      "Susa",
+      "Jerusalem",
+      "Persepolis"
+    ],
+    "subtitle": "Chest of Silver · Cyrus Decree",
+    "danielKingdom": "Silver · Medo-Persia",
+    "topicKeywords": [
+      "Restoration",
+      "Prophecy",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "per-darius1",
+    "title": "Darius I the Great, Behistun & Second Temple (516 BC)",
+    "stream": "babylon_persia",
+    "era": "Exile",
+    "ussherStart": -522,
+    "ussherEnd": -486,
+    "historicalStart": -522,
+    "historicalEnd": -486,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Ezra 6:1–15, Haggai 1:1 & Zechariah 1:1 explicitly synchronize Second Temple completion (516 BC) to Darius I's 6th year.",
+    "description": "Organizes Persia into 20 satrapies, carves the trilingual Behistun Inscription, confirms Cyrus's original scroll in Ecbatana, and funds Jerusalem's Second Temple; later defeated by Greece at Marathon (490 BC).",
+    "keyVerses": [
+      "EZR.4.24",
+      "EZR.6.1",
+      "EZR.6.15",
+      "HAG.1.1",
+      "ZEC.1.1"
+    ],
+    "people": [
+      "Darius",
+      "Zerubbabel",
+      "Haggai",
+      "Zechariah"
+    ],
+    "places": [
+      "Susa",
+      "Ecbatana",
+      "Persepolis",
+      "Jerusalem"
+    ],
+    "danielKingdom": "Silver · Medo-Persia",
+    "topicKeywords": [
+      "Temple",
+      "Providence"
+    ]
+  },
+  {
+    "id": "per-xerxes-esther",
+    "title": "Xerxes I (Ahasuerus), Queen Esther & Thermopylae",
+    "stream": "babylon_persia",
+    "era": "Exile",
+    "ussherStart": -486,
+    "ussherEnd": -465,
+    "historicalStart": -486,
+    "historicalEnd": -465,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Esther 1:3 & 2:16 explicitly date Esther between Xerxes' 3rd and 12th years (483–473 BC)—bracketing his 480 BC Greek invasion (Thermopylae & Salamis)!",
+    "description": "Persian Empire spans 127 provinces from India to Cush; right around Xerxes' dramatic campaigns against Sparta and Athens, Queen Esther and Mordecai defeat Haman's genocidal plot in Susa.",
+    "keyVerses": [
+      "EST.1.1",
+      "EST.2.17",
+      "EST.4.14",
+      "EST.9.26"
+    ],
+    "people": [
+      "Esther",
+      "Mordecai",
+      "Haman",
+      "Ahasuerus"
+    ],
+    "places": [
+      "Susa",
+      "Athens"
+    ],
+    "subtitle": "Synchronized with Thermopylae (480 BC)",
+    "danielKingdom": "Silver · Medo-Persia",
+    "topicKeywords": [
+      "Providence",
+      "Deliverance",
+      "Courage"
+    ]
+  },
+  {
+    "id": "per-artaxerxes1",
+    "title": "Artaxerxes I Longimanus (Ezra 458 & Nehemiah 445 BC)",
+    "stream": "babylon_persia",
+    "era": "Exile",
+    "ussherStart": -465,
+    "ussherEnd": -424,
+    "historicalStart": -465,
+    "historicalEnd": -424,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Ezra 7:7 (7th yr = 458 BC) and Nehemiah 2:1 (20th yr = 445 BC, classic anchor for Daniel 9:25's 70-week countdown!).",
+    "description": "Commissions scribe Ezra to teach Torah in Judea and sends his royal cupbearer Nehemiah with timber and letters to rebuild Jerusalem's ruined walls.",
+    "keyVerses": [
+      "EZR.7.6",
+      "NEH.2.1",
+      "DAN.9.25"
+    ],
+    "people": [
+      "Artaxerxes",
+      "Ezra",
+      "Nehemiah",
+      "Malachi"
+    ],
+    "places": [
+      "Susa",
+      "Jerusalem"
+    ],
+    "danielKingdom": "Silver · Medo-Persia",
+    "topicKeywords": [
+      "Restoration",
+      "Prophecy"
+    ]
+  },
+  {
+    "id": "per-fall-darius3",
+    "title": "Late Achaemenid Persia to Fall of Darius III (331 BC)",
+    "stream": "babylon_persia",
+    "era": "Intertestamental",
+    "ussherStart": -424,
+    "ussherEnd": -331,
+    "historicalStart": -424,
+    "historicalEnd": -331,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Final century of Persian rule from Darius II through Darius III's decisive defeat by Alexander at Issus (333) and Gaugamela (331 BC).",
+    "description": "Fulfillment of Daniel 8's two-horned ram of Media and Persia shattered swiftly by the charging goat from Greece.",
+    "keyVerses": [
+      "DAN.8.20",
+      "DAN.11.2"
+    ],
+    "people": [
+      "Alexander the Great"
+    ],
+    "places": [
+      "Persepolis",
+      "Susa",
+      "Babylon"
+    ],
+    "danielKingdom": "Silver · Medo-Persia",
+    "topicKeywords": [
+      "Prophecy",
+      "Nations"
+    ]
+  },
+  {
+    "id": "grc-trojan-homer",
+    "title": "Mycenaean Greece, Trojan War & Early Mediterranean",
+    "stream": "greece_rome",
+    "era": "Judges",
+    "ussherStart": -1250,
+    "ussherEnd": -900,
+    "historicalStart": -1250,
+    "historicalEnd": -900,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Late Bronze Age collapse (~1200 BC), traditional Trojan War (~1184 BC), and early Greek colonization parallel Israel's Judges and United Monarchy.",
+    "description": "On Adams' Chart, the heroic era of early Greece (Troy, Mycenae, Phoenician alphabet reaching Greece) runs side-by-side with Deborah, Gideon, Samson, Samuel, and King David!",
+    "keyVerses": [
+      "JDG.4.4",
+      "2SA.5.4"
+    ],
+    "people": [
+      "Deborah",
+      "Gideon",
+      "David"
+    ],
+    "places": [
+      "Athens",
+      "Tyre"
+    ],
+    "subtitle": "World Synchronism with Judges–David",
+    "topicKeywords": [
+      "History",
+      "Nations"
+    ]
+  },
+  {
+    "id": "grc-olympics-rome",
+    "title": "First Olympic Games (776 BC), Homer & Founding of Rome (753 BC)",
+    "stream": "greece_rome",
+    "era": "Prophecy",
+    "ussherStart": -776,
+    "ussherEnd": -600,
+    "historicalStart": -776,
+    "historicalEnd": -600,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Classic Adams world-history synchronism: 1st Olympics (776 BC) and traditional founding of Rome (753 BC) unfold right during Uzziah, Amos, Hosea, and Isaiah's lifetimes!",
+    "description": "While Isaiah and Micah prophesy in Jerusalem and Assyria threatens Samaria, Greek city-states launch the Olympiad, Homer's Iliad and Odyssey circulate, and a Latin settlement forms beside the Tiber.",
+    "keyVerses": [
+      "ISA.1.1",
+      "MIC.1.1",
+      "AMO.1.1"
+    ],
+    "people": [
+      "Isaiah",
+      "Micah",
+      "Hosea",
+      "Uzziah"
+    ],
+    "places": [
+      "Rome",
+      "Athens"
+    ],
+    "subtitle": "World Synchronism with Isaiah",
+    "topicKeywords": [
+      "History",
+      "Nations"
+    ]
+  },
+  {
+    "id": "grc-classical-asia",
+    "title": "Classical Athens, Socrates, Plato & Asian Sages (Confucius / Buddha)",
+    "stream": "greece_rome",
+    "era": "Exile",
+    "ussherStart": -550,
+    "ussherEnd": -350,
+    "historicalStart": -550,
+    "historicalEnd": -350,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Contemporaneous with Daniel, Esther, Ezra, Nehemiah, and Malachi (550–350 BC): Confucius (551–479 BC), Battle of Marathon/Thermopylae (490/480 BC), Socrates (469–399 BC), Plato & Aristotle.",
+    "description": "Adams highlights how the golden age of Greek philosophy (Pericles, Socrates, Plato, Aristotle) and Asian sages (Confucius, Buddha) unfolded simultaneously with the Jewish return and close of the OT canon.",
+    "keyVerses": [
+      "EST.1.1",
+      "NEH.2.1",
+      "MAL.4.2",
+      "ACT.17.18",
+      "1CO.1.20"
+    ],
+    "people": [
+      "Esther",
+      "Ezra",
+      "Nehemiah",
+      "Malachi"
+    ],
+    "places": [
+      "Athens",
+      "Jerusalem"
+    ],
+    "subtitle": "Synchronized with Ezra–Malachi",
+    "topicKeywords": [
+      "Wisdom",
+      "History",
+      "Nations"
+    ]
+  },
+  {
+    "id": "grc-alexander",
+    "title": "Alexander the Great & Hellenistic Empire (336–323 BC)",
+    "stream": "greece_rome",
+    "era": "Intertestamental",
+    "ussherStart": -336,
+    "ussherEnd": -323,
+    "historicalStart": -336,
+    "historicalEnd": -323,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Conquers Persia in a lightning 10-year campaign (334–323 BC), directly fulfilling Daniel 8:5–8 & 8:21 ('the shaggy goat is the king of Greece').",
+    "description": "Belly and Thighs of Bronze in Daniel 2! Tutored by Aristotle, Alexander sweeps from Macedonia through Tyre, Judea, Egypt, Persia, and India, establishing Koine Greek as the universal language for the coming New Testament.",
+    "keyVerses": [
+      "DAN.2.39",
+      "DAN.7.6",
+      "DAN.8.5",
+      "DAN.8.21",
+      "DAN.11.3"
+    ],
+    "people": [
+      "Alexander the Great"
+    ],
+    "places": [
+      "Macedonia",
+      "Tyre",
+      "Jerusalem",
+      "Alexandria",
+      "Babylon"
+    ],
+    "subtitle": "Belly of Bronze · 336–323 BC",
+    "danielKingdom": "Bronze · Greece",
+    "topicKeywords": [
+      "Prophecy",
+      "End Times",
+      "Nations"
+    ]
+  },
+  {
+    "id": "grc-diadochi",
+    "title": "Four Greek Kingdoms (Ptolemies & Seleucids) & Antiochus IV",
+    "stream": "greece_rome",
+    "era": "Intertestamental",
+    "ussherStart": -323,
+    "ussherEnd": -146,
+    "historicalStart": -323,
+    "historicalEnd": -146,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Alexander's empire divides among 4 generals (Dan 8:8, 22; 11:4); Judea sits between Ptolemies (South) and Seleucids (North) until Antiochus IV's 167 BC Temple desecration.",
+    "description": "Remarkable fulfillment of Daniel 11's wars between the 'King of the South' and 'King of the North', climaxing in Antiochus IV Epiphanes's 'abomination of desolation' that sparked the Maccabean Revolt.",
+    "keyVerses": [
+      "DAN.8.8",
+      "DAN.8.22",
+      "DAN.11.4",
+      "DAN.11.31",
+      "MAT.24.15"
+    ],
+    "people": [
+      "Antiochus IV",
+      "Judas Maccabeus",
+      "Ptolemy II"
+    ],
+    "places": [
+      "Antioch",
+      "Alexandria",
+      "Jerusalem"
+    ],
+    "subtitle": "Kings of North & South (Dan 11)",
+    "danielKingdom": "Bronze · Greece",
+    "topicKeywords": [
+      "Prophecy",
+      "End Times",
+      "Persecution"
+    ]
+  },
+  {
+    "id": "rom-republic-pompey",
+    "title": "Rise of Rome, Punic Wars & Pompey Enters Jerusalem (63 BC)",
+    "stream": "greece_rome",
+    "era": "Intertestamental",
+    "ussherStart": -264,
+    "ussherEnd": -44,
+    "historicalStart": -264,
+    "historicalEnd": -44,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Rome defeats Carthage (264–146 BC), absorbs Greece (146 BC), Pompey annexes Judea (63 BC), and Julius Caesar rises (49–44 BC).",
+    "description": "Legs of Iron in Daniel 2! Rome conquers the Mediterranean, constructs paved imperial highways, and brings Judea under Roman rule in 63 BC—setting the geopolitical world of the Gospels.",
+    "keyVerses": [
+      "DAN.2.40",
+      "DAN.7.7"
+    ],
+    "people": [
+      "Pompey",
+      "Julius Caesar"
+    ],
+    "places": [
+      "Rome",
+      "Jerusalem",
+      "Antioch"
+    ],
+    "subtitle": "Legs of Iron · Roman Expansion",
+    "danielKingdom": "Iron · Rome",
+    "topicKeywords": [
+      "Prophecy",
+      "End Times",
+      "Nations"
+    ]
+  },
+  {
+    "id": "rom-augustus",
+    "title": "Emperor Caesar Augustus & Pax Romana (27 BC–AD 14)",
+    "stream": "greece_rome",
+    "era": "Gospels",
+    "ussherStart": -27,
+    "ussherEnd": 14,
+    "historicalStart": -27,
+    "historicalEnd": 14,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Luke 2:1 explicitly synchronizes Jesus's birth in Bethlehem to Caesar Augustus's empire-wide census.",
+    "description": "First Roman Emperor inaugurates the Pax Romana—unified roads, sea lanes, and Greek lingua franca—preparing the world in 'the fullness of time' (Gal 4:4) for the Incarnation.",
+    "keyVerses": [
+      "LUK.2.1",
+      "GAL.4.4",
+      "DAN.2.40"
+    ],
+    "people": [
+      "Caesar Augustus",
+      "Herod",
+      "Jesus",
+      "Mary",
+      "Joseph"
+    ],
+    "places": [
+      "Rome",
+      "Bethlehem",
+      "Jerusalem"
+    ],
+    "subtitle": "Pax Romana · Luke 2:1",
+    "danielKingdom": "Iron · Rome",
+    "topicKeywords": [
+      "Incarnation",
+      "Providence"
+    ]
+  },
+  {
+    "id": "rom-tiberius-pilate",
+    "title": "Emperor Tiberius & Prefect Pontius Pilate (AD 14–37)",
+    "stream": "greece_rome",
+    "era": "Gospels",
+    "ussherStart": 14,
+    "ussherEnd": 37,
+    "historicalStart": 14,
+    "historicalEnd": 37,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Luke 3:1 explicitly synchronizes John the Baptist's preaching to Tiberius's 15th year (AD 27–29) and Pilate's governorship (confirmed by the Caesarea Pilate Stone!).",
+    "description": "Under Tiberius Caesar and Roman prefect Pontius Pilate, Jesus ministers across Galilee and Judea, is crucified outside Jerusalem, rises on the third day, and launches the Church at Pentecost.",
+    "keyVerses": [
+      "LUK.3.1",
+      "MAT.22.21",
+      "JHN.19.12",
+      "ACT.4.27"
+    ],
+    "people": [
+      "Tiberius",
+      "Pontius Pilate",
+      "Jesus",
+      "John the Baptist",
+      "Caiaphas"
+    ],
+    "places": [
+      "Rome",
+      "Jerusalem",
+      "Caesarea"
+    ],
+    "subtitle": "Pilate Stone · Luke 3:1",
+    "danielKingdom": "Iron · Rome",
+    "topicKeywords": [
+      "Atonement",
+      "Archaeology"
+    ]
+  },
+  {
+    "id": "rom-claudius-gallio",
+    "title": "Emperor Claudius, Famine & Gallio Inscription (AD 41–54)",
+    "stream": "greece_rome",
+    "era": "Early Church",
+    "ussherStart": 41,
+    "ussherEnd": 54,
+    "historicalStart": 41,
+    "historicalEnd": 54,
+    "dateBasis": "explicit_scripture",
+    "dateNote": "Acts 11:28 (famine), Acts 18:2 (Claudius expels Jews from Rome AD 49), and Acts 18:12 (Proconsul Gallio at Corinth—pinned to AD 51–52 by the Delphi Inscription!).",
+    "description": "The keystone archaeological anchor of New Testament chronology! Claudius's edict brings Aquila and Priscilla to Corinth right as Paul arrives, fixing Paul's 2nd missionary journey precisely to AD 51.",
+    "keyVerses": [
+      "ACT.11.28",
+      "ACT.18.2",
+      "ACT.18.12",
+      "ROM.16.3"
+    ],
+    "people": [
+      "Claudius",
+      "Gallio",
+      "Paul",
+      "Aquila",
+      "Priscilla",
+      "Silas",
+      "Timothy"
+    ],
+    "places": [
+      "Rome",
+      "Corinth",
+      "Athens",
+      "Antioch",
+      "Thessalonica"
+    ],
+    "subtitle": "Delphi Anchor · AD 51",
+    "danielKingdom": "Iron · Rome",
+    "topicKeywords": [
+      "Mission",
+      "Archaeology",
+      "Church"
+    ]
+  },
+  {
+    "id": "rom-nero-martyrdoms",
+    "title": "Emperor Nero, Fire of Rome & Martyrdom of Peter & Paul",
+    "stream": "greece_rome",
+    "era": "Early Church",
+    "ussherStart": 54,
+    "ussherEnd": 68,
+    "historicalStart": 54,
+    "historicalEnd": 68,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Nero reigns AD 54–68; Paul appeals to Caesar (Acts 25:11), writes Prison Epistles (AD 60–62); Fire of Rome & Neronian persecution (AD 64–67).",
+    "description": "Paul preaches under guard in Rome ('all the Praetorian Guard', Phil 1:13) and pens Ephesians, Philippians, Colossians, and Philemon; after Rome's AD 64 fire Nero persecutes Christians, culminating in Peter's and Paul's martyrdoms.",
+    "keyVerses": [
+      "ACT.25.11",
+      "ACT.28.30",
+      "PHP.1.13",
+      "2TI.4.6",
+      "1PE.4.12"
+    ],
+    "people": [
+      "Nero",
+      "Paul",
+      "Peter",
+      "Luke",
+      "Timothy",
+      "Titus"
+    ],
+    "places": [
+      "Rome",
+      "Ephesus",
+      "Caesarea",
+      "Crete"
+    ],
+    "subtitle": "AD 54–68 · Neronian Persecution",
+    "danielKingdom": "Iron · Rome",
+    "topicKeywords": [
+      "Persecution",
+      "Faithfulness",
+      "Church"
+    ]
+  },
+  {
+    "id": "rom-titus-ad70",
+    "title": "Vespasian, Titus & Destruction of Jerusalem (AD 70)",
+    "stream": "greece_rome",
+    "era": "Early Church",
+    "ussherStart": 66,
+    "ussherEnd": 79,
+    "historicalStart": 66,
+    "historicalEnd": 79,
+    "dateBasis": "estimated_historical",
+    "dateNote": "First Jewish-Roman War (AD 66–73): Roman legions under Titus breach Jerusalem and burn the Second Temple in Aug AD 70 (depicted on Rome's Arch of Titus).",
+    "description": "Literal fulfillment of Jesus's Olivet Discourse prophecy ('not one stone left upon another', Matt 24:2; Luke 21:20). Early Christians recall Christ's warning and escape across the Jordan to Pella.",
+    "keyVerses": [
+      "MAT.24.2",
+      "LUK.19.43",
+      "LUK.21.20",
+      "DAN.9.26"
+    ],
+    "people": [
+      "Titus",
+      "Vespasian"
+    ],
+    "places": [
+      "Jerusalem",
+      "Rome",
+      "Masada"
+    ],
+    "subtitle": "Olivet Discourse Fulfilled · AD 70",
+    "danielKingdom": "Iron · Rome",
+    "topicKeywords": [
+      "Prophecy",
+      "Judgment",
+      "End Times"
+    ]
+  },
+  {
+    "id": "rom-domitian-patmos",
+    "title": "Emperor Domitian & John's Revelation on Patmos (AD 81–96)",
+    "stream": "greece_rome",
+    "era": "Early Church",
+    "ussherStart": 81,
+    "ussherEnd": 96,
+    "historicalStart": 81,
+    "historicalEnd": 96,
+    "dateBasis": "estimated_historical",
+    "dateNote": "Domitian enforces imperial cult worship across Asia Minor; Apostle John is exiled to Patmos (~AD 95) and writes Revelation to the Seven Churches.",
+    "description": "Amid Roman imperial persecution, the glorified Christ unveils the slain-and-risen Lamb, letters to Asia's seven churches, Babylon's fall, His return as King of Kings, and the New Jerusalem.",
+    "keyVerses": [
+      "REV.1.9",
+      "REV.2.1",
+      "REV.5.9",
+      "REV.19.16",
+      "REV.21.1"
+    ],
+    "people": [
+      "Domitian",
+      "John"
+    ],
+    "places": [
+      "Patmos",
+      "Ephesus",
+      "Smyrna",
+      "Pergamum",
+      "Laodicea",
+      "Rome"
+    ],
+    "subtitle": "AD 95 · Close of Apostolic Age",
+    "danielKingdom": "Iron · Rome",
+    "topicKeywords": [
+      "End Times",
+      "Prophecy",
+      "Kingdom of God",
+      "Victory"
+    ]
+  }
+]

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import synchronologyData from '../../public/data/synchronology.json';
 import {
   extractScriptureReferences,
   findScriptureRefSpans,
@@ -10,6 +11,14 @@ import {
 import { assertNoCloudAI, isLoopbackUrl } from './privacyGuard';
 import { findMatchingTopic, normalizeTopicKey } from './topicChainEngine';
 import { parseEditorialBlocks } from '../components/RichEditorialPreview';
+import {
+  getContemporariesForPerson,
+  getHistoricalEmpiresForPlace,
+  getSynchronologyForVerse,
+  getSynchronologySnapshotForYear,
+  mapCustomEventToSynchronology,
+} from './synchronologyEngine';
+import type { SynchronologyEntry } from '../types/models';
 import {
   buildLexiconSearchIndex,
   compileSearchQuery,
@@ -200,5 +209,70 @@ describe('IHS Nexus 360 Web Core Engines', () => {
       { raw: 'G5485', sn: 'G5485' },
       { raw: 'G0005', sn: 'G5' },
     ]);
+  });
+
+  it('powers Adams Stream of Time synchronology, dual chronology overlaps, contemporaries, places, and custom pins', () => {
+    const entries = synchronologyData as SynchronologyEntry[];
+    expect(entries.length).toBeGreaterThanOrEqual(140);
+
+    // 740 BC Historical: Isaiah, Uzziah/Jotham, Assyria's Tiglath-Pileser III, AND First Olympics / Founding of Rome!
+    const snap740 = getSynchronologySnapshotForYear(-740, 'historical', entries);
+    const ids740 = snap740.map((e) => e.id);
+    expect(ids740).toContain('prp-isaiah');
+    expect(ids740).toContain('kju-10-uzziah');
+    expect(ids740).toContain('mes-tiglath3');
+    expect(ids740).toContain('grc-olympics-rome');
+
+    // 586 BC Historical: Fall of Jerusalem, Jeremiah, Daniel, Ezekiel & Babylon (Gold)!
+    const snap586 = getSynchronologySnapshotForYear(-586, 'historical', entries);
+    const ids586 = snap586.map((e) => e.id);
+    expect(ids586).toContain('kju-20-zedekiah');
+    expect(ids586).toContain('prp-jeremiah');
+    expect(ids586).toContain('prp-daniel');
+    expect(ids586).toContain('bab-nebuchadnezzar');
+
+    // 1900 BC Adams/Ussher: Shem (600 yrs) overlaps Abraham!
+    const snap1900Ussher = getSynchronologySnapshotForYear(-1900, 'ussher', entries);
+    const ids1900 = snap1900Ussher.map((e) => e.id);
+    expect(ids1900).toContain('pat-shem');
+    expect(ids1900).toContain('pat-abraham');
+
+    // Verse context for Daniel 2:38 surfaces Gold · Babylon & Nebuchadnezzar
+    const danCtx = getSynchronologyForVerse('DAN.2.38', entries, 'historical');
+    expect(danCtx.danielKingdom).toBe('Gold · Babylon');
+    expect(danCtx.rulingEmpires.some((e) => e.id === 'bab-nebuchadnezzar')).toBe(true);
+
+    // Contemporaries for Isaiah include Hezekiah, Micah, and Sennacherib / Tiglath-Pileser III
+    const isaSync = getContemporariesForPerson('Isaiah', entries, 'historical');
+    const isaContempNames = isaSync.contemporaries.map((c) => c.name);
+    expect(isaContempNames).toContain('Hezekiah');
+    expect(isaContempNames).toContain('Micah');
+    expect(isaSync.rulingEmpires.some((e) => e.id === 'mes-sennacherib')).toBe(true);
+
+    // Historical empires for Jerusalem span Babylon, Persia, Greece & Rome
+    const jerSync = getHistoricalEmpiresForPlace('Jerusalem', entries, 'historical');
+    expect(jerSync.entries.length).toBeGreaterThanOrEqual(20);
+    expect(jerSync.danielKingdoms).toContain('Gold · Babylon');
+    expect(jerSync.danielKingdoms).toContain('Iron · Rome');
+
+    // Custom user pins map cleanly into Stream of Time with optional End Year & Stream selection
+    const pin = mapCustomEventToSynchronology({
+      id: 'ev-user-1',
+      title: 'My Exile Notes',
+      category: 'Exile',
+      description: 'Notes on Daniel 9:24',
+      dateDisplay: '605–536 BC',
+      yearNumeric: -605,
+      endYearNumeric: -536,
+      stream: 'personal',
+      dateBasis: 'estimated_historical',
+      dateExplanation: 'Personal pin',
+      keyVerses: ['DAN.9.24'],
+      isUserCreated: true,
+    });
+    expect(pin.stream).toBe('personal');
+    expect(pin.historicalStart).toBe(-605);
+    expect(pin.historicalEnd).toBe(-536);
+    expect(pin.isUserCreated).toBe(true);
   });
 });
