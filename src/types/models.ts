@@ -1,5 +1,6 @@
 export type SidebarSection =
   | 'bible'
+  | 'bookmarks'
   | 'devotionals'
   | 'discover'
   | 'assistant'

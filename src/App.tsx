@@ -5,6 +5,7 @@ import {
   Clock,
   FolderKanban,
   Hash,
+  Highlighter,
   Languages,
   Loader2,
   MapPin,
@@ -37,6 +38,7 @@ import type {
   SidebarSection,
 } from './types/models';
 import { BOOK_CHRONOLOGY, BOOKS, extractScriptureReferences, formatCanonicalRef, parseCanonicalId } from './data/books';
+import { loadHighlightLegend, saveHighlightLegend, type HighlightColorKey } from './data/highlights';
 import { loadBibleTranslation, loadTopics } from './engines/dataLoader';
 import { askLocalStudyAssistant, generateFullVerseStudySynthesis } from './engines/localAIEngine';
 import { ingestLocalBrowserDocument } from './engines/searchAndOcrEngine';
@@ -49,6 +51,7 @@ import {
 } from './engines/cryptoAndDriveSync';
 import { userDb } from './db/storage';
 import { BibleWorkspace } from './components/BibleWorkspace';
+import { BookmarksHighlightsView } from './components/BookmarksHighlightsView';
 import {
   DevotionalsView,
   DiscoverSearchView,
@@ -146,6 +149,12 @@ export function App() {
   const [selectedStrongs, setSelectedStrongs] = useState<string>('G2962');
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [selectedLibraryDocId, setSelectedLibraryDocId] = useState<string | null>(null);
+  const [highlightLegend, setHighlightLegend] = useState<Record<HighlightColorKey, string>>(() => loadHighlightLegend());
+
+  const handleUpdateHighlightLegend = useCallback((next: Record<HighlightColorKey, string>) => {
+    setHighlightLegend(next);
+    saveHighlightLegend(next);
+  }, []);
   const [selectedSermonId, setSelectedSermonId] = useState<string>('');
   const [selectedTimelineEventId, setSelectedTimelineEventId] = useState<string>('ev-creation');
 
@@ -287,23 +296,46 @@ export function App() {
       (async () => {
         let finishedJob: AppJob;
         try {
-          const outcome = await Promise.race([
-            nextItem.work(nextItem.id, (pct, msg) => {
-              setJobs((curr) =>
-                curr.map((j) =>
-                  j.id === nextItem.id
-                    ? { ...j, progress: Math.min(0.99, Math.max(0.05, pct)), statusMessage: msg }
-                    : j
-                )
+          // Stall-aware failsafe: resets every time progress ticks (prevents killing active WebGPU downloads/streaming or large PDF OCR)
+          const outcome = await new Promise<{ ok: boolean; summary: string; targetId?: string }>((resolve, reject) => {
+            let done = false;
+            let stallTimer: number | undefined;
+            const armStallTimer = () => {
+              if (done) return;
+              if (stallTimer !== undefined) window.clearTimeout(stallTimer);
+              stallTimer = window.setTimeout(() => {
+                if (done) return;
+                done = true;
+                reject(new Error('Job stalled with no progress for 3 minutes. Check your Local AI setting or use Deterministic Mode on mobile.'));
+              }, 180000);
+            };
+            armStallTimer();
+            nextItem
+              .work(nextItem.id, (pct, msg) => {
+                armStallTimer();
+                setJobs((curr) =>
+                  curr.map((j) =>
+                    j.id === nextItem.id
+                      ? { ...j, progress: Math.min(0.99, Math.max(0.05, pct)), statusMessage: msg }
+                      : j
+                  )
+                );
+              })
+              .then(
+                (res) => {
+                  if (done) return;
+                  done = true;
+                  if (stallTimer !== undefined) window.clearTimeout(stallTimer);
+                  resolve(res);
+                },
+                (err) => {
+                  if (done) return;
+                  done = true;
+                  if (stallTimer !== undefined) window.clearTimeout(stallTimer);
+                  reject(err);
+                }
               );
-            }),
-            new Promise<never>((_, reject) => {
-              window.setTimeout(
-                () => reject(new Error('Job timed out after 90s. Check your Local AI setting or use Deterministic Mode on mobile.')),
-                90000
-              );
-            }),
-          ]);
+          });
 
           finishedJob = {
             ...nextItem.job,
@@ -698,6 +730,7 @@ export function App() {
       title: 'STUDY',
       items: [
         { id: 'bible', label: 'Bible', icon: BookOpen },
+        { id: 'bookmarks', label: 'Bookmarks & Highlights', icon: Highlighter },
         { id: 'devotionals', label: 'Devotionals', icon: Sun },
         { id: 'discover', label: 'Discover & Search', icon: Search },
         { id: 'assistant', label: 'Study Assistant', icon: Sparkles },
@@ -925,6 +958,7 @@ export function App() {
               useSerif={useSerif}
               inspectorTab={inspectorTab}
               topics={topics}
+              highlightLegend={highlightLegend}
               onSetInspectorTab={setInspectorTab}
               onNavigateChapter={(bk, ch) => {
                 setActiveBookId(bk);
@@ -942,6 +976,12 @@ export function App() {
                 setMobileDeepLink(true);
                 setSection('wordStudies');
               }}
+              onOpenTopic={(id) => {
+                setSelectedTopicId(id);
+                setMobileDeepLink(true);
+                setSection('topics');
+              }}
+              onOpenBookmarks={() => setSection('bookmarks')}
               onOpenNote={(id) => {
                 setSelectedNoteId(id);
                 setMobileDeepLink(true);
@@ -950,6 +990,8 @@ export function App() {
               onCreateNoteForVerse={(cid, txt) =>
                 createNote(`Study: ${formatCanonicalRef(cid)}`, 'Scripture Notes', `# ${formatCanonicalRef(cid)}\n\n> "${txt}"\n\n`)
               }
+              onCreateNoteForPassages={(title, body) => createNote(title, 'Scripture Notes', body)}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
               onSaveCommentaryToNote={(entry: CommentaryEntry, refLabel: string) =>
                 createNote(`${entry.source}: ${refLabel}`, 'Commentaries', `# ${refLabel} — ${entry.source}\n\n${entry.text}`)
               }
@@ -981,10 +1023,24 @@ export function App() {
             />
           )}
 
+          {section === 'bookmarks' && (
+            <BookmarksHighlightsView
+              primaryTranslation={primaryTranslation}
+              highlightLegend={highlightLegend}
+              onUpdateHighlightLegend={handleUpdateHighlightLegend}
+              onNavigateVerse={navigateToVerse}
+            />
+          )}
+
           {section === 'devotionals' && (
             <DevotionalsView
               fontSize={fontSize}
               onNavigateVerse={navigateToVerse}
+              onOpenWordStudy={(strongs) => {
+                setSelectedStrongs(strongs);
+                setMobileDeepLink(true);
+                setSection('wordStudies');
+              }}
               onJournalDevotional={(dev: DailyDevotional, tod) => {
                 const r = tod === 'morning' ? dev.morning : dev.evening;
                 createNote(
@@ -993,10 +1049,7 @@ export function App() {
                   `# ${dev.dateLabel} — C. H. Spurgeon\n\n> "${r.quote}" — ${r.reference}\n\n## My Reflection\n\n`
                 );
               }}
-              onAskLocalAI={(p) => {
-                setSection('assistant');
-                handleAskAssistant(p, true);
-              }}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 
@@ -1042,10 +1095,21 @@ export function App() {
               responses={assistantResponses}
               aiConfig={aiConfig}
               selectedVerseId={selectedVerseId}
+              topics={topics}
               fontSize={fontSize}
               isRunningStudy={Boolean(runningJob && (runningJob.kind === 'studyAssistant' || runningJob.kind === 'studySynthesis'))}
               onAsk={handleAskAssistant}
               onNavigateVerse={navigateToVerse}
+              onOpenWordStudy={(strongs) => {
+                setSelectedStrongs(strongs);
+                setMobileDeepLink(true);
+                setSection('wordStudies');
+              }}
+              onOpenTopic={(id) => {
+                setSelectedTopicId(id);
+                setMobileDeepLink(true);
+                setSection('topics');
+              }}
               onSaveResponseToNote={(res) => createNote(res.question, 'Study Assistant', res.answer)}
               onOpenSettings={() => setSection('settings')}
             />
@@ -1071,6 +1135,11 @@ export function App() {
                 if (selectedNoteId === id) setSelectedNoteId(null);
               }}
               onNavigateVerse={navigateToVerse}
+              onOpenWordStudy={(strongs) => {
+                setSelectedStrongs(strongs);
+                setMobileDeepLink(true);
+                setSection('wordStudies');
+              }}
               onOpenTopic={(id) => {
                 setSelectedTopicId(id);
                 setMobileDeepLink(true);
@@ -1129,6 +1198,11 @@ export function App() {
               mobileInitialDetail={mobileDeepLink}
               onSelectSermon={setSelectedSermonId}
               onNavigateVerse={navigateToVerse}
+              onOpenWordStudy={(strongs) => {
+                setSelectedStrongs(strongs);
+                setMobileDeepLink(true);
+                setSection('wordStudies');
+              }}
               onOpenTopic={(topicId) => {
                 setSelectedTopicId(topicId);
                 setMobileDeepLink(true);
@@ -1147,10 +1221,7 @@ export function App() {
                   `# ${s.title}\n**Speaker:** ${s.speaker}\n\n${s.summary}\n\n${s.refs.length ? `**Scriptures:** ${s.refs.map(formatCanonicalRef).join(', ')}\n\n` : ''}## Notes\n\n`
                 )
               }
-              onAskLocalAI={(p) => {
-                setSection('assistant');
-                handleAskAssistant(p, true);
-              }}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 
@@ -1169,15 +1240,17 @@ export function App() {
                 await reloadUserData();
               }}
               onNavigateVerse={navigateToVerse}
+              onOpenWordStudy={(strongs) => {
+                setSelectedStrongs(strongs);
+                setMobileDeepLink(true);
+                setSection('wordStudies');
+              }}
               onOpenTopic={(id) => {
                 setSelectedTopicId(id);
                 setMobileDeepLink(true);
                 setSection('topics');
               }}
-              onAskLocalAI={(p) => {
-                setSection('assistant');
-                handleAskAssistant(p, true);
-              }}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 
@@ -1202,10 +1275,7 @@ export function App() {
                   { linkedEntityIds: [w.strongsNumber] }
                 )
               }
-              onAskLocalAI={(p) => {
-                setSection('assistant');
-                handleAskAssistant(p, true);
-              }}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 
@@ -1240,10 +1310,7 @@ export function App() {
                   { linkedTopicIds: [t.id] }
                 )
               }
-              onAskLocalAI={(p) => {
-                setSection('assistant');
-                handleAskAssistant(p, true);
-              }}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 
@@ -1268,10 +1335,7 @@ export function App() {
                   { linkedEntityIds: [p.id] }
                 )
               }
-              onAskLocalAI={(p) => {
-                setSection('assistant');
-                handleAskAssistant(p, true);
-              }}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 
@@ -1296,10 +1360,7 @@ export function App() {
                   { linkedEntityIds: [pl.id] }
                 )
               }
-              onAskLocalAI={(p) => {
-                setSection('assistant');
-                handleAskAssistant(p, true);
-              }}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 
@@ -1317,10 +1378,7 @@ export function App() {
                 await userDb.customTimelineEvents.put(created);
                 setSelectedTimelineEventId(created.id);
               }}
-              onAskLocalAI={(p) => {
-                setSection('assistant');
-                handleAskAssistant(p, true);
-              }}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 

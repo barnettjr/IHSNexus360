@@ -1,5 +1,12 @@
 import React from 'react';
-import { findScriptureRefSpans, formatCanonicalRef } from '../data/books';
+import {
+  extractScriptureReferences,
+  findScriptureRefSpans,
+  findStrongsRefSpans,
+  formatCanonicalRef,
+} from '../data/books';
+import { escapeRegex, foldSearchText, matchRelevantTopicsForDocument } from '../engines/searchRanking';
+import type { BiblicalTopic } from '../types/models';
 
 interface Props {
   content: string;
@@ -7,6 +14,10 @@ interface Props {
   highlightQuery?: string;
   filterMatchesOnly?: boolean;
   onNavigateVerse?: (canonicalId: string) => void;
+  onOpenWordStudy?: (strongsNumber: string) => void;
+  /** Optional Thompson Chain topics pool; when provided with onOpenTopic, displays pertinent topic pills below each paragraph */
+  topics?: BiblicalTopic[];
+  onOpenTopic?: (topicId: string) => void;
 }
 
 export type TableAlign = 'left' | 'center' | 'right';
@@ -136,38 +147,79 @@ export function parseEditorialBlocks(content: string): EditorialBlock[] {
   return out;
 }
 
+type InlineTokenSpan =
+  | { kind: 'verse'; start: number; end: number; raw: string; canonicalId: string }
+  | { kind: 'strongs'; start: number; end: number; raw: string; strongsNumber: string };
+
 /**
- * Turns canonical Scripture references directly inside plain text spans into crisp inline clickable chips.
+ * Turns canonical Scripture references AND Hebrew/Greek Strong's codes (H#, G#) directly inside
+ * plain text spans into crisp inline clickable chips.
  */
-function linkifyScriptureText(
+function linkifyScriptureAndStrongs(
   text: string,
   keyPrefix: string,
-  onNavigateVerse?: (canonicalId: string) => void
+  onNavigateVerse?: (canonicalId: string) => void,
+  onOpenWordStudy?: (strongsNumber: string) => void
 ): React.ReactNode[] {
-  if (!onNavigateVerse || !text || !/\d:\d/.test(text)) return [text];
-  const spans = findScriptureRefSpans(text);
-  if (spans.length === 0) return [text];
+  if (!text || (!onNavigateVerse && !onOpenWordStudy)) return [text];
+
+  const merged: InlineTokenSpan[] = [];
+  if (onNavigateVerse && /\d:\d/.test(text)) {
+    for (const sp of findScriptureRefSpans(text)) {
+      merged.push({ kind: 'verse', ...sp });
+    }
+  }
+  if (onOpenWordStudy && /[HG]#?\d/.test(text)) {
+    for (const sp of findStrongsRefSpans(text)) {
+      // Skip if overlapping an already-matched Scripture reference
+      if (!merged.some((m) => sp.start < m.end && sp.end > m.start)) {
+        merged.push({ kind: 'strongs', ...sp });
+      }
+    }
+  }
+  if (merged.length === 0) return [text];
+
+  merged.sort((a, b) => a.start - b.start);
 
   const out: React.ReactNode[] = [];
   let last = 0;
-  for (let i = 0; i < spans.length; i++) {
-    const sp = spans[i];
+  for (let i = 0; i < merged.length; i++) {
+    const sp = merged[i];
+    if (sp.start < last) continue;
     if (sp.start > last) out.push(text.slice(last, sp.start));
-    out.push(
-      <button
-        key={`${keyPrefix}-r${i}`}
-        type="button"
-        title={`Open ${formatCanonicalRef(sp.canonicalId)} in Bible Reader`}
-        onClick={(e) => {
-          e.stopPropagation();
-          onNavigateVerse(sp.canonicalId);
-        }}
-        className="inline-flex items-baseline px-1.5 py-0 mx-0.5 rounded-md bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:bg-[var(--bronze-btn)] hover:text-white hover:border-[var(--bronze-btn)] font-semibold not-italic cursor-pointer transition-colors align-baseline"
-        style={{ fontSize: '0.9em', lineHeight: 1.35 }}
-      >
-        {sp.raw}
-      </button>
-    );
+    if (sp.kind === 'verse' && onNavigateVerse) {
+      out.push(
+        <button
+          key={`${keyPrefix}-v${i}`}
+          type="button"
+          title={`Open ${formatCanonicalRef(sp.canonicalId)} in Bible Reader`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onNavigateVerse(sp.canonicalId);
+          }}
+          className="inline-flex items-baseline px-1.5 py-0 mx-0.5 rounded-md bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:bg-[var(--bronze-btn)] hover:text-white hover:border-[var(--bronze-btn)] font-semibold not-italic cursor-pointer transition-colors align-baseline"
+          style={{ fontSize: '0.9em', lineHeight: 1.35 }}
+        >
+          {sp.raw}
+        </button>
+      );
+    } else if (sp.kind === 'strongs' && onOpenWordStudy) {
+      out.push(
+        <button
+          key={`${keyPrefix}-s${i}`}
+          type="button"
+          title={`Open Strong's Word Study for ${sp.strongsNumber}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenWordStudy(sp.strongsNumber);
+          }}
+          className="inline-flex items-baseline px-1.5 py-0 mx-0.5 rounded-md bg-indigo-500/10 text-indigo-800 dark:text-indigo-300 border border-indigo-500/30 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 font-mono font-bold not-italic cursor-pointer transition-colors align-baseline"
+          style={{ fontSize: '0.86em', lineHeight: 1.35 }}
+        >
+          {sp.raw}
+        </button>
+      );
+    }
     last = sp.end;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -175,11 +227,13 @@ function linkifyScriptureText(
 }
 
 /**
- * Pure-React inline Markdown formatter (bold, italic, inline code, AND inline clickable Scripture links) — zero raw innerHTML!
+ * Pure-React inline Markdown formatter (bold, italic, inline code, clickable Scripture links,
+ * AND clickable Strong's H#/G# codes) — zero raw innerHTML!
  */
 function renderInline(
   text: string,
-  onNavigateVerse?: (canonicalId: string) => void
+  onNavigateVerse?: (canonicalId: string) => void,
+  onOpenWordStudy?: (strongsNumber: string) => void
 ): React.ReactNode[] {
   const parts: React.ReactNode[] = [];
   const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
@@ -188,37 +242,90 @@ function renderInline(
   let key = 0;
   while ((m = regex.exec(text)) !== null) {
     if (m.index > last) {
-      parts.push(...linkifyScriptureText(text.slice(last, m.index), `p${key++}`, onNavigateVerse));
+      parts.push(...linkifyScriptureAndStrongs(text.slice(last, m.index), `p${key++}`, onNavigateVerse, onOpenWordStudy));
     }
     const tok = m[0];
     if (tok.startsWith('**') && tok.endsWith('**')) {
       parts.push(
         <strong key={`b${key++}`} className="font-semibold">
-          {linkifyScriptureText(tok.slice(2, -2), `bi${key}`, onNavigateVerse)}
+          {linkifyScriptureAndStrongs(tok.slice(2, -2), `bi${key}`, onNavigateVerse, onOpenWordStudy)}
         </strong>
       );
     } else if (tok.startsWith('*') && tok.endsWith('*')) {
       parts.push(
         <em key={`i${key++}`} className="italic">
-          {linkifyScriptureText(tok.slice(1, -1), `ii${key}`, onNavigateVerse)}
+          {linkifyScriptureAndStrongs(tok.slice(1, -1), `ii${key}`, onNavigateVerse, onOpenWordStudy)}
         </em>
       );
     } else if (tok.startsWith('`') && tok.endsWith('`')) {
-      parts.push(
-        <code
-          key={`c${key++}`}
-          className="px-1.5 py-0.5 rounded text-[0.88em] font-mono bg-[var(--bg-insight)] text-[var(--bronze-btn)]"
-        >
-          {tok.slice(1, -1)}
-        </code>
-      );
+      const codeInner = tok.slice(1, -1);
+      const strongsSpans = onOpenWordStudy ? findStrongsRefSpans(codeInner) : [];
+      if (onOpenWordStudy && strongsSpans.length === 1 && strongsSpans[0].raw === codeInner.trim()) {
+        const sn = strongsSpans[0].strongsNumber;
+        parts.push(
+          <button
+            key={`cs${key++}`}
+            type="button"
+            title={`Open Strong's Word Study for ${sn}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenWordStudy(sn);
+            }}
+            className="inline-flex items-baseline px-1.5 py-0 mx-0.5 rounded-md bg-indigo-500/12 text-indigo-800 dark:text-indigo-300 border border-indigo-500/30 hover:bg-indigo-600 hover:text-white font-mono font-bold cursor-pointer transition-colors align-baseline"
+            style={{ fontSize: '0.88em', lineHeight: 1.35 }}
+          >
+            {codeInner}
+          </button>
+        );
+      } else {
+        parts.push(
+          <code
+            key={`c${key++}`}
+            className="px-1.5 py-0.5 rounded text-[0.88em] font-mono bg-[var(--bg-insight)] text-[var(--bronze-btn)]"
+          >
+            {codeInner}
+          </code>
+        );
+      }
     }
     last = m.index + tok.length;
   }
   if (last < text.length) {
-    parts.push(...linkifyScriptureText(text.slice(last), `t${key++}`, onNavigateVerse));
+    parts.push(...linkifyScriptureAndStrongs(text.slice(last), `t${key++}`, onNavigateVerse, onOpenWordStudy));
   }
   return parts;
+}
+
+interface CandidateTopicMatcher {
+  topic: BiblicalTopic;
+  nameFolded: string;
+  rx: RegExp;
+  verseSet: Set<string>;
+}
+
+function matchTopicsForParagraph(blockText: string, candidates: CandidateTopicMatcher[]): BiblicalTopic[] {
+  if (!blockText || candidates.length === 0) return [];
+  const folded = foldSearchText(blockText);
+  const blockRefs = /\d:\d/.test(blockText) ? extractScriptureReferences(blockText) : [];
+  const scored: Array<{ score: number; topic: BiblicalTopic }> = [];
+
+  for (const c of candidates) {
+    let score = 0;
+    if (blockRefs.length > 0 && c.verseSet.size > 0) {
+      let shared = 0;
+      for (const r of blockRefs) {
+        if (c.verseSet.has(r)) shared++;
+      }
+      if (shared > 0) score += shared * 36;
+    }
+    if (c.nameFolded.length >= 4 && folded.includes(c.nameFolded) && c.rx.test(folded)) {
+      score += c.nameFolded.includes(' ') ? 80 : c.nameFolded.length >= 6 ? 55 : 40;
+    }
+    if (score >= 36) scored.push({ score, topic: c.topic });
+  }
+
+  scored.sort((a, b) => b.score - a.score || b.topic.keyVerses.length - a.topic.keyVerses.length);
+  return scored.slice(0, 4).map((x) => x.topic);
 }
 
 const ALIGN_CLASS: Record<TableAlign, string> = {
@@ -233,6 +340,9 @@ export const RichEditorialPreview: React.FC<Props> = ({
   highlightQuery = '',
   filterMatchesOnly = false,
   onNavigateVerse,
+  onOpenWordStudy,
+  topics,
+  onOpenTopic,
 }) => {
   const q = highlightQuery.trim().toLowerCase();
   const blocks = React.useMemo(() => parseEditorialBlocks(content), [content]);
@@ -240,6 +350,28 @@ export const RichEditorialPreview: React.FC<Props> = ({
     () => (q && filterMatchesOnly ? blocks.filter((b) => b.text.toLowerCase().includes(q)) : blocks),
     [blocks, q, filterMatchesOnly]
   );
+
+  // Pre-filter top candidate Thompson Chain topics ONCE per document so per-paragraph attribution stays instant (< 4ms)
+  const candidateTopics = React.useMemo<CandidateTopicMatcher[]>(() => {
+    if (!topics || topics.length === 0 || !onOpenTopic || !content.trim()) return [];
+    const docRefs = extractScriptureReferences(content);
+    const matchedIds = matchRelevantTopicsForDocument('', content, docRefs, topics, 40);
+    const byId = new Map(topics.map((t) => [t.id, t]));
+    const out: CandidateTopicMatcher[] = [];
+    for (const id of matchedIds) {
+      const topic = byId.get(id);
+      if (!topic) continue;
+      const nameFolded = foldSearchText(topic.name);
+      if (nameFolded.length < 3) continue;
+      out.push({
+        topic,
+        nameFolded,
+        rx: new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegex(nameFolded)}(?:$|[^\\p{L}\\p{N}])`, 'u'),
+        verseSet: new Set(topic.keyVerses),
+      });
+    }
+    return out;
+  }, [topics, onOpenTopic, content]);
 
   if (visible.length === 0) {
     return (
@@ -253,6 +385,11 @@ export const RichEditorialPreview: React.FC<Props> = ({
     <div className="w-full min-w-0 max-w-[840px] space-y-3.5 select-text break-words [overflow-wrap:anywhere]">
       {visible.map((b, idx) => {
         const isMatch = Boolean(q && b.text.toLowerCase().includes(q));
+        const showInlineTopics =
+          onOpenTopic &&
+          candidateTopics.length > 0 &&
+          (b.type === 'paragraph' || b.type === 'quote' || b.type === 'bullet' || b.type === 'numbered' || b.type === 'table');
+        const paraTopics = showInlineTopics ? matchTopicsForParagraph(b.text, candidateTopics) : [];
 
         return (
           <div
@@ -266,20 +403,20 @@ export const RichEditorialPreview: React.FC<Props> = ({
             {b.type === 'h1' && (
               <div className="pt-2 pb-1 border-b border-[var(--gold-accent)]/40">
                 <h1 className="font-serif-editorial font-bold text-[var(--ink-primary)]" style={{ fontSize: fontSize + 10 }}>
-                  {renderInline(b.text, onNavigateVerse)}
+                  {renderInline(b.text, onNavigateVerse, onOpenWordStudy)}
                 </h1>
               </div>
             )}
             {b.type === 'h2' && (
               <div className="pt-3 pb-1 border-b border-[var(--border-warm)]">
                 <h2 className="font-serif-editorial font-bold text-[var(--ink-primary)]" style={{ fontSize: fontSize + 5 }}>
-                  {renderInline(b.text, onNavigateVerse)}
+                  {renderInline(b.text, onNavigateVerse, onOpenWordStudy)}
                 </h2>
               </div>
             )}
             {b.type === 'h3' && (
               <h3 className="pt-2 font-serif-editorial font-bold text-[var(--bronze-btn)]" style={{ fontSize: fontSize + 2 }}>
-                {renderInline(b.text, onNavigateVerse)}
+                {renderInline(b.text, onNavigateVerse, onOpenWordStudy)}
               </h3>
             )}
             {b.type === 'quote' && (
@@ -287,13 +424,13 @@ export const RichEditorialPreview: React.FC<Props> = ({
                 className="border-l-4 border-[var(--bronze-btn)] bg-[var(--bg-insight)] px-4 py-2.5 rounded-r-lg italic font-serif-editorial text-[var(--ink-primary)] leading-relaxed"
                 style={{ fontSize }}
               >
-                {renderInline(b.text, onNavigateVerse)}
+                {renderInline(b.text, onNavigateVerse, onOpenWordStudy)}
               </blockquote>
             )}
             {b.type === 'bullet' && (
               <div className="flex items-start gap-2.5 pl-1 sm:pl-2 font-serif-editorial leading-relaxed min-w-0" style={{ fontSize }}>
                 <span className="mt-2.5 w-1.5 h-1.5 rounded-full bg-[var(--bronze-btn)] shrink-0" />
-                <div className="min-w-0 flex-1">{renderInline(b.text, onNavigateVerse)}</div>
+                <div className="min-w-0 flex-1">{renderInline(b.text, onNavigateVerse, onOpenWordStudy)}</div>
               </div>
             )}
             {b.type === 'numbered' && (
@@ -301,7 +438,7 @@ export const RichEditorialPreview: React.FC<Props> = ({
                 <span className="font-mono font-bold text-[var(--bronze-btn)] min-w-[24px] text-right shrink-0">
                   {b.num}
                 </span>
-                <div className="min-w-0 flex-1">{renderInline(b.text, onNavigateVerse)}</div>
+                <div className="min-w-0 flex-1">{renderInline(b.text, onNavigateVerse, onOpenWordStudy)}</div>
               </div>
             )}
             {b.type === 'divider' && <hr className="border-[var(--border-warm)] my-3" />}
@@ -322,7 +459,7 @@ export const RichEditorialPreview: React.FC<Props> = ({
                     <tr>
                       {b.headers.map((h, ci) => (
                         <th key={ci} scope="col" className={ALIGN_CLASS[b.alignments[ci] || 'left']}>
-                          {renderInline(h, onNavigateVerse)}
+                          {renderInline(h, onNavigateVerse, onOpenWordStudy)}
                         </th>
                       ))}
                     </tr>
@@ -333,7 +470,7 @@ export const RichEditorialPreview: React.FC<Props> = ({
                         {row.map((cell, ci) =>
                           ci === 0 ? (
                             <th key={ci} scope="row" className={ALIGN_CLASS[b.alignments[ci] || 'left']}>
-                              {renderInline(cell, onNavigateVerse)}
+                              {renderInline(cell, onNavigateVerse, onOpenWordStudy)}
                             </th>
                           ) : (
                             <td
@@ -341,7 +478,7 @@ export const RichEditorialPreview: React.FC<Props> = ({
                               data-label={b.headers[ci] || ''}
                               className={ALIGN_CLASS[b.alignments[ci] || 'left']}
                             >
-                              {renderInline(cell, onNavigateVerse)}
+                              {renderInline(cell, onNavigateVerse, onOpenWordStudy)}
                             </td>
                           )
                         )}
@@ -353,8 +490,25 @@ export const RichEditorialPreview: React.FC<Props> = ({
             )}
             {b.type === 'paragraph' && (
               <p className="font-serif-editorial leading-[1.72] text-[var(--ink-primary)]" style={{ fontSize }}>
-                {renderInline(b.text, onNavigateVerse)}
+                {renderInline(b.text, onNavigateVerse, onOpenWordStudy)}
               </p>
+            )}
+
+            {/* Inline pertinent Thompson Chain topic pills right below the paragraph they pertain to */}
+            {paraTopics.length > 0 && onOpenTopic && (
+              <div className="flex flex-wrap items-center gap-1.5 mt-1.5 pl-0.5">
+                {paraTopics.map((tp) => (
+                  <button
+                    key={tp.id}
+                    type="button"
+                    onClick={() => onOpenTopic(tp.id)}
+                    title={`Open Thompson Chain #${tp.chainNumber}: ${tp.name}`}
+                    className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-800 dark:text-purple-300 border border-purple-500/25 hover:border-[var(--bronze-btn)] hover:bg-purple-500/20 cursor-pointer transition-colors"
+                  >
+                    #{tp.chainNumber} {tp.name} →
+                  </button>
+                ))}
+              </div>
             )}
           </div>
         );

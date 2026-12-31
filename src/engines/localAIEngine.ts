@@ -140,10 +140,74 @@ export async function testLocalLLMConnection(config: LocalAIConfig): Promise<{ o
   }
 }
 
+/**
+ * Stall-aware promise timeout: only rejects if no progress heartbeat fires for `stallMs`,
+ * or if overall wall-clock exceeds `maxMs`. Prevents killing active WebGPU downloads/streaming!
+ */
+async function withActivityTimeout<T>(
+  work: (heartbeat: () => void) => Promise<T>,
+  stallMs: number,
+  maxMs: number,
+  label: string
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    let stallTimer: ReturnType<typeof setTimeout> | undefined;
+    let maxTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const cleanup = () => {
+      if (stallTimer) globalThis.clearTimeout(stallTimer);
+      if (maxTimer) globalThis.clearTimeout(maxTimer);
+    };
+
+    const fail = (msg: string) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error(msg));
+    };
+
+    const resetStall = () => {
+      if (settled) return;
+      if (stallTimer) globalThis.clearTimeout(stallTimer);
+      stallTimer = globalThis.setTimeout(
+        () => fail(`${label} stalled with no progress for ${Math.round(stallMs / 1000)}s.`),
+        stallMs
+      );
+    };
+
+    maxTimer = globalThis.setTimeout(
+      () => fail(`${label} exceeded maximum runtime (${Math.round(maxMs / 1000)}s).`),
+      maxMs
+    );
+    resetStall();
+
+    work(resetStall).then(
+      (val) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(val);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      }
+    );
+  });
+}
+
 // Optional WebGPU engine cache (loaded lazily via ESM CDN only if user chooses WebGPU mode)
+type WebGpuChunk = { choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }> };
 let webGpuEngine: {
   modelId: string;
-  chat: { completions: { create: (req: unknown) => Promise<{ choices?: Array<{ message?: { content?: string } }> }> } };
+  chat: {
+    completions: {
+      create: (req: unknown) => Promise<WebGpuChunk | AsyncIterable<WebGpuChunk>>;
+    };
+  };
 } | null = null;
 
 async function invokeWebGpuLLM(
@@ -156,46 +220,80 @@ async function invokeWebGpuLLM(
   if (!navGpu) {
     throw new Error('WebGPU is not available in this mobile/desktop browser.');
   }
-  const adapter = await withTimeout(navGpu.requestAdapter(), 4000, 'WebGPU adapter check');
+  const adapter = await withTimeout(navGpu.requestAdapter(), 5000, 'WebGPU adapter check');
   if (!adapter) {
     throw new Error('No WebGPU hardware adapter available on this device.');
   }
   if (!webGpuEngine || webGpuEngine.modelId !== modelId) {
-    onProgress?.(0.15, `Loading WebGPU local model (${modelId}) — cached in browser storage...`);
-    // Dynamic ESM import from jsDelivr so initial bundle stays tiny and zero cloud inference occurs
+    onProgress?.(0.1, `Loading WebGPU local model (${modelId}) — first run downloads & caches weights locally...`);
     const webllmUrl = 'https://esm.run/@mlc-ai/web-llm';
-    const mod = (await withTimeout(import(/* @vite-ignore */ webllmUrl), 20000, 'WebLLM module load')) as {
+    const mod = (await withTimeout(import(/* @vite-ignore */ webllmUrl), 45000, 'WebLLM module load')) as {
       CreateMLCEngine: (
         id: string,
         opts?: { initProgressCallback?: (r: { progress?: number; text?: string }) => void }
       ) => Promise<typeof webGpuEngine>;
     };
-    const eng = await withTimeout(
-      mod.CreateMLCEngine(modelId, {
-        initProgressCallback: (r) => {
-          onProgress?.(0.15 + (r.progress || 0) * 0.6, r.text || 'Preparing local WebGPU weights...');
-        },
-      }),
-      60000,
+    // Stall timeout (180s without progress, 15m max) so large first-time model downloads finish cleanly
+    const eng = await withActivityTimeout(
+      (heartbeat) =>
+        mod.CreateMLCEngine(modelId, {
+          initProgressCallback: (r) => {
+            heartbeat();
+            onProgress?.(0.1 + (r.progress || 0) * 0.55, r.text || 'Preparing local WebGPU weights...');
+          },
+        }),
+      180000,
+      900000,
       'WebGPU model initialization'
     );
     if (!eng) throw new Error('Failed to initialize WebGPU engine.');
     webGpuEngine = { ...eng, modelId };
   }
-  onProgress?.(0.8, 'Generating local study response on your GPU...');
-  const reply = await withTimeout(
-    webGpuEngine.chat.completions.create({
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      temperature: 0.3,
-      max_tokens: 1400,
-    }),
-    60000,
+
+  // Trim oversized context slightly for WebGPU so prompt prefill stays snappy on browser GPUs
+  const compactPrompt = userPrompt.length > 5200 ? `${userPrompt.slice(0, 5200)}\n\n[Additional sources summarized for fast local WebGPU inference.]` : userPrompt;
+  onProgress?.(0.68, `Running ${modelId} locally on your GPU (streaming tokens)...`);
+
+  // Stream tokens with an activity-resettable stall timeout (180s prefill / stall, 10m max)
+  return await withActivityTimeout(
+    async (heartbeat) => {
+      const resp = await webGpuEngine!.chat.completions.create({
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: compactPrompt },
+        ],
+        temperature: 0.3,
+        max_tokens: 1100,
+        stream: true,
+      });
+
+      // Handle async iterable stream (standard @mlc-ai/web-llm streaming)
+      if (resp && typeof (resp as AsyncIterable<WebGpuChunk>)[Symbol.asyncIterator] === 'function') {
+        let fullText = '';
+        let chunkCount = 0;
+        for await (const chunk of resp as AsyncIterable<WebGpuChunk>) {
+          const delta = chunk.choices?.[0]?.delta?.content || chunk.choices?.[0]?.message?.content || '';
+          if (delta) {
+            fullText += delta;
+            chunkCount++;
+            heartbeat();
+            if (chunkCount === 1 || chunkCount % 16 === 0) {
+              const pct = Math.min(0.96, 0.7 + (chunkCount / 900) * 0.26);
+              onProgress?.(pct, `Generating locally on GPU (${chunkCount} tokens)...`);
+            }
+          }
+        }
+        return fullText;
+      }
+
+      // Fallback if runtime returned a non-streaming completion object
+      heartbeat();
+      return (resp as WebGpuChunk)?.choices?.[0]?.message?.content || '';
+    },
+    180000,
+    600000,
     'WebGPU local inference'
   );
-  return reply.choices?.[0]?.message?.content || '';
 }
 
 async function invokeLoopbackLLM(config: LocalAIConfig, systemPrompt: string, userPrompt: string): Promise<string> {
@@ -234,7 +332,7 @@ async function invokeLoopbackLLM(config: LocalAIConfig, systemPrompt: string, us
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     },
-    45000
+    180000
   );
   if (!resp.ok) throw new Error(`Local server returned HTTP ${resp.status}`);
   const json = (await resp.json()) as {

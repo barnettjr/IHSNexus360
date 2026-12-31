@@ -16,6 +16,7 @@ import {
   Minus,
   Navigation,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -27,7 +28,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { formatCanonicalRef } from '../data/books';
+import { findStrongsRefSpans, formatCanonicalRef } from '../data/books';
 import type {
   BiblicalEvent,
   BiblicalPerson,
@@ -50,8 +51,11 @@ import {
   loadPlaces,
   loadSermons,
   loadStepBibleInterlinear,
+  loadStrongsLexicon,
+  loadStrongsOccurrences,
   loadTimelineEvents,
 } from '../engines/dataLoader';
+import { printStudyDocument } from '../engines/printHelper';
 import { normalizeTopicKey } from '../engines/topicChainEngine';
 import {
   compileSearchQuery,
@@ -200,6 +204,7 @@ export const TopicsView: React.FC<{
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
           <input
             type="search"
+            autoComplete="off"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search topics or #chain..."
@@ -293,6 +298,32 @@ export const TopicsView: React.FC<{
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${rebuilding ? 'animate-spin' : ''}`} />
                       {rebuilding ? 'Building Chain...' : active.keyVerses.length === 0 ? 'Auto-Build Chain' : 'Expand Chain'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        printStudyDocument({
+                          title: `Thompson Chain #${active.chainNumber}: ${active.name}`,
+                          subtitle: `${active.category} · ${active.keyVerses.length} Canonical Scriptures`,
+                          sections: [
+                            ...(active.description ? [{ kind: 'markdown' as const, content: active.description }] : []),
+                            ...(relatedObjs.length > 0
+                              ? [{ kind: 'chips' as const, heading: 'Related Thompson Chains', items: relatedObjs.map((r) => `#${r.chainNumber} ${r.name}`) }]
+                              : []),
+                            {
+                              kind: 'verses' as const,
+                              heading: `Canonical Scripture Chain (${active.keyVerses.length} verses)`,
+                              items: active.keyVerses.map((cid) => ({
+                                ref: formatCanonicalRef(cid),
+                                text: getVerseTextSync(primaryTranslation, cid) || '(Open in Bible Reader)',
+                              })),
+                            },
+                          ],
+                        })
+                      }
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Print
                     </button>
                     <button
                       type="button"
@@ -642,6 +673,7 @@ export const PeopleView: React.FC<{
         </div>
         <input
           type="search"
+          autoComplete="off"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search Job, Eliphaz, David, Paul..."
@@ -691,6 +723,29 @@ export const PeopleView: React.FC<{
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      printStudyDocument({
+                        title: active.name,
+                        subtitle: `Biblical Person${(active.alt || []).length ? ` · Also known as ${(active.alt || []).join(', ')}` : ''}`,
+                        sections: [
+                          ...(active.bio ? [{ kind: 'markdown' as const, heading: 'Biography', content: active.bio }] : []),
+                          ...((active.rels || []).length > 0
+                            ? [{ kind: 'chips' as const, heading: 'Biblical Relationships', items: (active.rels || []).map((r) => `${r.name} (${r.rel})`) }]
+                            : []),
+                          {
+                            kind: 'verses' as const,
+                            heading: `Scripture References (${matchedVerses.length})`,
+                            items: matchedVerses.map((v) => ({ ref: formatCanonicalRef(v.cid), text: v.text })),
+                          },
+                        ],
+                      })
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Print
+                  </button>
                   <button
                     type="button"
                     onClick={() => onAddNoteForPerson(active, matchedVerses.slice(0, 6).map((v) => v.cid))}
@@ -1013,6 +1068,7 @@ export const PlacesView: React.FC<{
         </div>
         <input
           type="search"
+          autoComplete="off"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search Jerusalem, Galilee, Babylon..."
@@ -1065,6 +1121,28 @@ export const PlacesView: React.FC<{
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      printStudyDocument({
+                        title: active.name,
+                        subtitle: `Biblical Place${active.type ? ` · ${active.type}` : ''}${
+                          active.lat != null && active.lon != null ? ` · ${active.lat.toFixed(4)}° N, ${active.lon.toFixed(4)}° E` : ''
+                        }`,
+                        sections: [
+                          ...(active.desc ? [{ kind: 'markdown' as const, heading: 'Historical & Geographical Setting', content: active.desc }] : []),
+                          {
+                            kind: 'verses' as const,
+                            heading: `Scripture Passages (${matchedVerses.length})`,
+                            items: matchedVerses.map((v) => ({ ref: formatCanonicalRef(v.cid), text: v.text })),
+                          },
+                        ],
+                      })
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Print
+                  </button>
                   <button
                     type="button"
                     onClick={() => onAddNoteForPlace(active, matchedVerses.slice(0, 6).map((v) => v.cid))}
@@ -1249,15 +1327,42 @@ export const KnowledgeGraphView: React.FC<{
   onOpenWordStudy,
 }) => {
   type GraphKind = 'verse' | 'topic' | 'note' | 'library' | 'person' | 'place' | 'lexicon';
-  interface GraphItem {
-    id: string;
+  interface FocusedNode {
     kind: GraphKind;
+    targetId: string;
     label: string;
     sub: string;
     color: string;
-    onClick: () => void;
+  }
+  interface GraphItem {
+    id: string;
+    kind: GraphKind;
+    targetId: string;
+    label: string;
+    sub: string;
+    color: string;
   }
 
+  const KIND_META: Record<GraphKind, { color: string; badge: string }> = {
+    verse: { color: '#8E622B', badge: 'SCRIPTURE' },
+    topic: { color: '#7C3AED', badge: 'TOPIC' },
+    note: { color: '#B45309', badge: 'NOTE' },
+    library: { color: '#0D9488', badge: 'LIBRARY' },
+    person: { color: '#D97706', badge: 'PERSON' },
+    place: { color: '#059669', badge: 'PLACE' },
+    lexicon: { color: '#4F46E5', badge: 'LEXICON' },
+  };
+
+  const makeVerseFocus = (cid: string): FocusedNode => ({
+    kind: 'verse',
+    targetId: cid,
+    label: formatCanonicalRef(cid),
+    sub: 'Scripture Passage',
+    color: KIND_META.verse.color,
+  });
+
+  const [focused, setFocused] = useState<FocusedNode>(() => makeVerseFocus(anchorVerseId));
+  const [history, setHistory] = useState<FocusedNode[]>([]);
   const [mode, setMode] = useState<'Mind Map' | 'Radial' | 'Hierarchy'>('Mind Map');
   const [filterKind, setFilterKind] = useState<'ALL' | GraphKind>('ALL');
   const [search, setSearch] = useState('');
@@ -1265,166 +1370,301 @@ export const KnowledgeGraphView: React.FC<{
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, px: 0, py: 0 });
+  const movedDuringDrag = useRef(false);
+  const [allItems, setAllItems] = useState<GraphItem[]>([]);
+  const [loadingNode, setLoadingNode] = useState(false);
 
-  const [conns, setConns] = useState<Array<{ ref: string; label: string; type: string }>>([]);
-  const [matchedPeople, setMatchedPeople] = useState<BiblicalPerson[]>([]);
-  const [matchedPlaces, setMatchedPlaces] = useState<BiblicalPlace[]>([]);
-  const [lexTokens, setLexTokens] = useState<Array<{ strongs: string; orig: string; gloss: string }>>([]);
+  // Sync if the external active verse changes while user is on the anchor verse
+  useEffect(() => {
+    setFocused(makeVerseFocus(anchorVerseId));
+    setHistory([]);
+    setPan({ x: 0, y: 0 });
+  }, [anchorVerseId]);
 
-  const chapPrefix = anchorVerseId.split('.').slice(0, 2).join('.') + '.';
-  const bookId = anchorVerseId.split('.')[0];
-  const chapNum = Number(anchorVerseId.split('.')[1]) || 1;
+  // Clicking ANY outer node re-centers the graph on that node WITHOUT leaving Knowledge Graph!
+  const focusInGraph = (item: GraphItem) => {
+    if (movedDuringDrag.current) return;
+    setHistory((prev) => [...prev.slice(-24), focused]);
+    setFocused({
+      kind: item.kind,
+      targetId: item.targetId,
+      label: item.label,
+      sub: item.sub,
+      color: KIND_META[item.kind].color,
+    });
+    setFilterKind('ALL');
+    setSearch('');
+    setPan({ x: 0, y: 0 });
+  };
 
+  // ONLY clicking the center focused circle opens that item in its workspace!
+  const openFocusedInWorkspace = () => {
+    if (movedDuringDrag.current) return;
+    switch (focused.kind) {
+      case 'verse':
+        onNavigateVerse(focused.targetId);
+        break;
+      case 'topic':
+        onOpenTopic(focused.targetId);
+        break;
+      case 'note':
+        onOpenNote(focused.targetId);
+        break;
+      case 'library':
+        onOpenLibraryDoc(focused.targetId);
+        break;
+      case 'person':
+        onOpenPerson(focused.targetId);
+        break;
+      case 'place':
+        onOpenPlace(focused.targetId);
+        break;
+      case 'lexicon':
+        onOpenWordStudy(focused.targetId);
+        break;
+    }
+  };
+
+  // Dynamically load ALL real database connections for the currently focused entity (any of the 7 types!)
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      getConnectionsForVerse(anchorVerseId),
-      loadPeople(),
-      loadPlaces(),
-      loadStepBibleInterlinear(anchorVerseId),
-      loadBibleTranslation(primaryTranslation),
-    ]).then(([connList, allPeople, allPlaces, interlinear, bible]) => {
+    setLoadingNode(true);
+
+    (async () => {
+      const items: GraphItem[] = [];
+      const seen = new Set<string>();
+      const push = (it: GraphItem) => {
+        if (it.kind === focused.kind && it.targetId === focused.targetId) return;
+        if (seen.has(it.id)) return;
+        seen.add(it.id);
+        items.push(it);
+      };
+
+      const [allPeople, allPlaces, bible, strongsData, occMap] = await Promise.all([
+        loadPeople(),
+        loadPlaces(),
+        loadBibleTranslation(primaryTranslation),
+        loadStrongsLexicon(),
+        loadStrongsOccurrences(),
+      ]);
       if (cancelled) return;
-      setConns(connList.slice(0, 8).map((c) => ({ ref: c.otherRef, label: c.otherLabel, type: c.relationshipType })));
 
-      // Match People & Places mentioned in this verse or its chapter!
-      const chapText = (bible[bookId]?.[chapNum - 1] || []).join(' ');
-      const verseText = getVerseTextSync(primaryTranslation, anchorVerseId);
       const stopNames = new Set(['God', 'Lord', 'Man', 'Son', 'King', 'City', 'Land', 'East', 'West', 'North', 'South', 'One', 'All', 'Dan', 'Gad', 'Ram', 'Sin', 'Ai', 'Ar']);
+      const topicById = new Map(topics.map((t) => [t.id, t]));
+      const personByName = new Map(allPeople.map((p) => [p.name.toLowerCase(), p]));
 
-      const pMatches: BiblicalPerson[] = [];
-      for (const p of allPeople) {
-        const base = p.name.split('(')[0].trim();
-        if (base.length < 3 || stopNames.has(base)) continue;
-        const rx = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
-        if (rx.test(verseText) || rx.test(chapText)) {
-          pMatches.push(p);
-          if (pMatches.length >= 6) break;
+      const addVerseNode = (cid: string, sub: string) =>
+        push({ id: `v:${cid}`, kind: 'verse', targetId: cid, label: formatCanonicalRef(cid), sub, color: '#2563EB' });
+      const addTopicNode = (t: BiblicalTopic, sub?: string) =>
+        push({ id: `t:${t.id}`, kind: 'topic', targetId: t.id, label: `#${t.chainNumber} ${t.name}`, sub: sub || `${t.keyVerses.length} verses`, color: '#7C3AED' });
+      const addNoteNode = (n: PersonalNote) =>
+        push({ id: `n:${n.id}`, kind: 'note', targetId: n.id, label: n.title, sub: `Note · ${n.folder}`, color: '#B45309' });
+      const addDocNode = (d: LibraryDocument) =>
+        push({ id: `d:${d.id}`, kind: 'library', targetId: d.id, label: d.title, sub: `Library · ${d.fileType}`, color: '#0D9488' });
+      const addPersonNode = (p: BiblicalPerson, sub?: string) =>
+        push({ id: `p:${p.id}`, kind: 'person', targetId: p.id, label: p.name, sub: sub || `Person · ${(p.rels || []).length} rels`, color: '#D97706' });
+      const addPlaceNode = (pl: BiblicalPlace, sub?: string) =>
+        push({ id: `pl:${pl.id}`, kind: 'place', targetId: pl.id, label: pl.name, sub: sub || pl.type || 'Biblical Place', color: '#059669' });
+      const addLexNode = (sn: string, orig?: string, gloss?: string) => {
+        const w = strongsData.map.get(sn);
+        push({
+          id: `l:${sn}`,
+          kind: 'lexicon',
+          targetId: sn,
+          label: `${orig || w?.originalScript || sn} (${sn})`,
+          sub: gloss || w?.shortDefinition || w?.transliteration || sn,
+          color: '#4F46E5',
+        });
+      };
+
+      if (focused.kind === 'verse') {
+        const cid = focused.targetId;
+        const [bk, chStr] = cid.split('.');
+        const chNum = Number(chStr) || 1;
+        const chPref = `${bk}.${chNum}.`;
+        const [connList, interlinear] = await Promise.all([
+          getConnectionsForVerse(cid),
+          loadStepBibleInterlinear(cid),
+        ]);
+        if (cancelled) return;
+
+        for (const c of connList.slice(0, 10)) addVerseNode(c.otherRef, c.relationshipType.replace(/_/g, ' '));
+        const exactT = topics.filter((t) => t.keyVerses.includes(cid));
+        const chapT = topics.filter((t) => !exactT.some((e) => e.id === t.id) && t.keyVerses.some((v) => v.startsWith(chPref)));
+        for (const t of [...exactT, ...chapT].slice(0, 8)) addTopicNode(t);
+        for (const n of notes.filter((n) => n.linkedRefs.includes(cid) || n.linkedRefs.some((r) => r.startsWith(chPref))).slice(0, 6)) addNoteNode(n);
+        for (const d of libraryDocs.filter((d) => d.linkedRefs.includes(cid) || d.linkedRefs.some((r) => r.startsWith(chPref))).slice(0, 6)) addDocNode(d);
+
+        const chapText = (bible[bk]?.[chNum - 1] || []).join(' ');
+        const verseText = getVerseTextSync(primaryTranslation, cid);
+        let pCnt = 0;
+        for (const p of allPeople) {
+          const base = p.name.split('(')[0].trim();
+          if (base.length < 3 || stopNames.has(base)) continue;
+          const rx = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+          if (rx.test(verseText) || rx.test(chapText)) {
+            addPersonNode(p);
+            if (++pCnt >= 6) break;
+          }
+        }
+        let plCnt = 0;
+        for (const pl of allPlaces) {
+          const base = pl.name.split('(')[0].trim();
+          if (base.length < 4 || stopNames.has(base)) continue;
+          const rx = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+          if (rx.test(verseText) || rx.test(chapText)) {
+            addPlaceNode(pl);
+            if (++plCnt >= 6) break;
+          }
+        }
+        let lexCnt = 0;
+        for (const tok of interlinear) {
+          if (tok.strongsNumber) {
+            addLexNode(tok.strongsNumber, tok.originalWord, tok.englishGloss || tok.transliteration);
+            if (++lexCnt >= 7) break;
+          }
+        }
+      } else if (focused.kind === 'topic') {
+        const tp = topicById.get(focused.targetId);
+        if (tp) {
+          for (const cid of tp.keyVerses.slice(0, 12)) addVerseNode(cid, `Chain #${tp.chainNumber}`);
+          for (const relId of tp.relatedTopics.slice(0, 10)) {
+            const rel = topicById.get(relId);
+            if (rel) addTopicNode(rel, 'Related Chain');
+          }
+          const vSet = new Set(tp.keyVerses);
+          for (const n of notes.filter((n) => n.linkedTopicIds.includes(tp.id) || n.linkedRefs.some((r) => vSet.has(r))).slice(0, 6)) addNoteNode(n);
+          for (const d of libraryDocs.filter((d) => d.linkedTopicIds.includes(tp.id) || d.linkedRefs.some((r) => vSet.has(r))).slice(0, 6)) addDocNode(d);
+          const combinedText = tp.keyVerses.slice(0, 12).map((c) => getVerseTextSync(primaryTranslation, c)).join(' ');
+          let pCnt = 0;
+          for (const p of allPeople) {
+            const base = p.name.split('(')[0].trim();
+            if (base.length < 4 || stopNames.has(base)) continue;
+            if (new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(combinedText)) {
+              addPersonNode(p);
+              if (++pCnt >= 5) break;
+            }
+          }
+        }
+      } else if (focused.kind === 'person') {
+        const person = allPeople.find((p) => p.id === focused.targetId);
+        if (person) {
+          for (const rel of (person.rels || []).slice(0, 12)) {
+            const target = personByName.get(rel.name.toLowerCase());
+            if (target) addPersonNode(target, rel.rel);
+          }
+          const matchedV = await findVersesMentioningName(primaryTranslation, person.name, 10);
+          if (cancelled) return;
+          for (const v of matchedV) addVerseNode(v.cid, `Mentions ${person.name}`);
+          const vSet = new Set(matchedV.map((v) => v.cid));
+          for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 6)) addTopicNode(t);
+          const nameLow = person.name.toLowerCase();
+          for (const n of notes.filter((n) => (n.linkedEntityIds || []).includes(person.id) || n.title.toLowerCase().includes(nameLow) || n.content.toLowerCase().includes(nameLow)).slice(0, 6)) addNoteNode(n);
+          const bioAndVerses = `${person.bio || ''} ${matchedV.map((v) => v.text).join(' ')}`;
+          let plCnt = 0;
+          for (const pl of allPlaces) {
+            const base = pl.name.split('(')[0].trim();
+            if (base.length < 4 || stopNames.has(base)) continue;
+            if (new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(bioAndVerses)) {
+              addPlaceNode(pl);
+              if (++plCnt >= 6) break;
+            }
+          }
+        }
+      } else if (focused.kind === 'place') {
+        const place = allPlaces.find((pl) => pl.id === focused.targetId);
+        if (place) {
+          const matchedV = await findVersesMentioningName(primaryTranslation, place.name, 10);
+          if (cancelled) return;
+          for (const v of matchedV) addVerseNode(v.cid, `Mentions ${place.name}`);
+          const vSet = new Set(matchedV.map((v) => v.cid));
+          for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 6)) addTopicNode(t);
+          const nameLow = place.name.toLowerCase();
+          for (const n of notes.filter((n) => (n.linkedEntityIds || []).includes(place.id) || n.title.toLowerCase().includes(nameLow) || n.content.toLowerCase().includes(nameLow)).slice(0, 6)) addNoteNode(n);
+          // Nearby mapped biblical places
+          if (place.lat != null && place.lon != null) {
+            const nearby = allPlaces
+              .filter((o) => o.id !== place.id && o.lat != null && o.lon != null)
+              .map((o) => ({ o, d: Math.hypot((o.lat! - place.lat!), (o.lon! - place.lon!)) }))
+              .sort((a, b) => a.d - b.d)
+              .slice(0, 6);
+            for (const { o, d } of nearby) addPlaceNode(o, `~${Math.round(d * 111)} km away`);
+          }
+          const descAndVerses = `${place.desc || ''} ${matchedV.map((v) => v.text).join(' ')}`;
+          let pCnt = 0;
+          for (const p of allPeople) {
+            const base = p.name.split('(')[0].trim();
+            if (base.length < 4 || stopNames.has(base)) continue;
+            if (new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(descAndVerses)) {
+              addPersonNode(p);
+              if (++pCnt >= 6) break;
+            }
+          }
+        }
+      } else if (focused.kind === 'note') {
+        const note = notes.find((n) => n.id === focused.targetId);
+        if (note) {
+          for (const cid of note.linkedRefs.slice(0, 12)) addVerseNode(cid, 'Cited in Note');
+          for (const tid of note.linkedTopicIds.slice(0, 8)) {
+            const tp = topicById.get(tid);
+            if (tp) addTopicNode(tp);
+          }
+          const refSet = new Set(note.linkedRefs);
+          const tpSet = new Set(note.linkedTopicIds);
+          for (const other of notes) {
+            if (other.id === note.id) continue;
+            if (other.linkedRefs.some((r) => refSet.has(r)) || other.linkedTopicIds.some((t) => tpSet.has(t))) {
+              addNoteNode(other);
+              if (items.filter((x) => x.kind === 'note').length >= 6) break;
+            }
+          }
+          for (const d of libraryDocs.filter((d) => d.linkedRefs.some((r) => refSet.has(r))).slice(0, 5)) addDocNode(d);
+          for (const sp of findStrongsRefSpans(note.content).slice(0, 8)) addLexNode(sp.strongsNumber);
+          for (const eid of note.linkedEntityIds || []) {
+            const p = allPeople.find((x) => x.id === eid);
+            if (p) addPersonNode(p);
+            const pl = allPlaces.find((x) => x.id === eid);
+            if (pl) addPlaceNode(pl);
+            if (/^[HG]\d+$/i.test(eid)) addLexNode(eid.toUpperCase());
+          }
+        }
+      } else if (focused.kind === 'library') {
+        const doc = libraryDocs.find((d) => d.id === focused.targetId);
+        if (doc) {
+          for (const cid of doc.linkedRefs.slice(0, 12)) addVerseNode(cid, 'Cited in Document');
+          for (const tid of doc.linkedTopicIds.slice(0, 8)) {
+            const tp = topicById.get(tid);
+            if (tp) addTopicNode(tp);
+          }
+          const refSet = new Set(doc.linkedRefs);
+          for (const n of notes.filter((n) => n.linkedRefs.some((r) => refSet.has(r))).slice(0, 6)) addNoteNode(n);
+          for (const sp of findStrongsRefSpans(doc.extractedText.slice(0, 15000)).slice(0, 6)) addLexNode(sp.strongsNumber);
+        }
+      } else if (focused.kind === 'lexicon') {
+        const sn = focused.targetId;
+        const w = strongsData.map.get(sn);
+        const occRows = occMap[sn] || [];
+        for (const [cid, cnt] of occRows.slice(0, 12)) {
+          addVerseNode(cid, cnt > 1 ? `${cnt}× in verse` : `Uses ${sn}`);
+        }
+        const vSet = new Set(occRows.slice(0, 60).map(([c]) => c));
+        for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 6)) addTopicNode(t);
+        for (const n of notes.filter((n) => (n.linkedEntityIds || []).includes(sn) || n.content.includes(sn) || n.title.includes(sn)).slice(0, 6)) addNoteNode(n);
+        if (w?.rootWord) {
+          for (const sp of findStrongsRefSpans(w.rootWord).slice(0, 6)) addLexNode(sp.strongsNumber);
         }
       }
-      setMatchedPeople(pMatches);
 
-      const plMatches: BiblicalPlace[] = [];
-      for (const pl of allPlaces) {
-        const base = pl.name.split('(')[0].trim();
-        if (base.length < 4 || stopNames.has(base)) continue;
-        const rx = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
-        if (rx.test(verseText) || rx.test(chapText)) {
-          plMatches.push(pl);
-          if (plMatches.length >= 6) break;
-        }
+      if (!cancelled) {
+        setAllItems(items);
+        setLoadingNode(false);
       }
-      setMatchedPlaces(plMatches);
+    })();
 
-      const seenLex = new Set<string>();
-      const lexOut: Array<{ strongs: string; orig: string; gloss: string }> = [];
-      for (const tok of interlinear) {
-        if (tok.strongsNumber && !seenLex.has(tok.strongsNumber)) {
-          seenLex.add(tok.strongsNumber);
-          lexOut.push({ strongs: tok.strongsNumber, orig: tok.originalWord, gloss: tok.englishGloss || tok.transliteration });
-          if (lexOut.length >= 6) break;
-        }
-      }
-      setLexTokens(lexOut);
-    });
     return () => {
       cancelled = true;
     };
-  }, [anchorVerseId, primaryTranslation, bookId, chapNum]);
-
-  const linkedTopics = useMemo(() => {
-    const exact = topics.filter((t) => t.keyVerses.includes(anchorVerseId));
-    const chap = topics.filter((t) => !exact.some((e) => e.id === t.id) && t.keyVerses.some((v) => v.startsWith(chapPrefix)));
-    return [...exact, ...chap].slice(0, 7);
-  }, [topics, anchorVerseId, chapPrefix]);
-
-  const linkedNotes = useMemo(() => {
-    return notes
-      .filter((n) => n.linkedRefs.includes(anchorVerseId) || n.linkedRefs.some((r) => r.startsWith(chapPrefix)))
-      .slice(0, 6);
-  }, [notes, anchorVerseId, chapPrefix]);
-
-  const linkedDocs = useMemo(() => {
-    return libraryDocs
-      .filter((d) => d.linkedRefs.includes(anchorVerseId) || d.linkedRefs.some((r) => r.startsWith(chapPrefix)))
-      .slice(0, 6);
-  }, [libraryDocs, anchorVerseId, chapPrefix]);
-
-  const allItems = useMemo<GraphItem[]>(() => {
-    return [
-      ...conns.map((c) => ({
-        id: `v:${c.ref}`,
-        kind: 'verse' as const,
-        label: c.label,
-        sub: c.type.replace(/_/g, ' '),
-        color: '#2563EB',
-        onClick: () => onNavigateVerse(c.ref),
-      })),
-      ...linkedTopics.map((t) => ({
-        id: `t:${t.id}`,
-        kind: 'topic' as const,
-        label: `#${t.chainNumber} ${t.name}`,
-        sub: `${t.keyVerses.length} verses`,
-        color: '#7C3AED',
-        onClick: () => onOpenTopic(t.id),
-      })),
-      ...linkedNotes.map((n) => ({
-        id: `n:${n.id}`,
-        kind: 'note' as const,
-        label: n.title,
-        sub: `Note · ${n.folder}`,
-        color: '#B45309',
-        onClick: () => onOpenNote(n.id),
-      })),
-      ...linkedDocs.map((d) => ({
-        id: `d:${d.id}`,
-        kind: 'library' as const,
-        label: d.title,
-        sub: `Library · ${d.fileType}`,
-        color: '#0D9488',
-        onClick: () => onOpenLibraryDoc(d.id),
-      })),
-      ...matchedPeople.map((p) => ({
-        id: `p:${p.id}`,
-        kind: 'person' as const,
-        label: p.name,
-        sub: `Person · ${(p.rels || []).length} rels`,
-        color: '#D97706',
-        onClick: () => onOpenPerson(p.id),
-      })),
-      ...matchedPlaces.map((pl) => ({
-        id: `pl:${pl.id}`,
-        kind: 'place' as const,
-        label: pl.name,
-        sub: pl.type || 'Biblical Place',
-        color: '#059669',
-        onClick: () => onOpenPlace(pl.id),
-      })),
-      ...lexTokens.map((l) => ({
-        id: `l:${l.strongs}`,
-        kind: 'lexicon' as const,
-        label: `${l.orig} (${l.strongs})`,
-        sub: l.gloss,
-        color: '#4F46E5',
-        onClick: () => onOpenWordStudy(l.strongs),
-      })),
-    ];
-  }, [
-    conns,
-    linkedTopics,
-    linkedNotes,
-    linkedDocs,
-    matchedPeople,
-    matchedPlaces,
-    lexTokens,
-    onNavigateVerse,
-    onOpenTopic,
-    onOpenNote,
-    onOpenLibraryDoc,
-    onOpenPerson,
-    onOpenPlace,
-    onOpenWordStudy,
-  ]);
+  }, [focused, primaryTranslation, topics, notes, libraryDocs]);
 
   const visibleItems = useMemo(() => {
     const compiled = compileSearchQuery(search);
@@ -1446,7 +1686,7 @@ export const KnowledgeGraphView: React.FC<{
   const H = Math.max(760, Math.ceil(visibleItems.length / 2) * 74 + 140);
   const cx = W / 2;
   const cy = H / 2;
-  const centerY = mode === 'Hierarchy' ? 110 : cy;
+  const centerY = mode === 'Hierarchy' ? 115 : cy;
 
   const placedNodes = useMemo(() => {
     const out: Array<GraphItem & { x: number; y: number }> = [];
@@ -1476,37 +1716,72 @@ export const KnowledgeGraphView: React.FC<{
         const col = i % cols;
         const rowCount = Math.min(cols, visibleItems.length - row * cols);
         const x = 150 + (col * (W - 300)) / Math.max(1, rowCount - 1);
-        out.push({ ...item, x: rowCount === 1 ? cx : x, y: 270 + row * 95 });
+        out.push({ ...item, x: rowCount === 1 ? cx : x, y: 275 + row * 95 });
       });
     }
     return out;
   }, [mode, visibleItems, cx, cy, H]);
 
+  const countByKind = (k: GraphKind) => allItems.filter((it) => it.kind === k).length;
   const filterButtons: Array<{ id: 'ALL' | GraphKind; label: string; count: number; dot: string }> = [
     { id: 'ALL', label: 'All Connections', count: allItems.length, dot: '#8E622B' },
-    { id: 'verse', label: 'Scriptures', count: conns.length, dot: '#2563EB' },
-    { id: 'topic', label: 'Topics & Chains', count: linkedTopics.length, dot: '#7C3AED' },
-    { id: 'note', label: 'Personal Notes', count: linkedNotes.length, dot: '#B45309' },
-    { id: 'library', label: 'Library Docs', count: linkedDocs.length, dot: '#0D9488' },
-    { id: 'person', label: 'People', count: matchedPeople.length, dot: '#D97706' },
-    { id: 'place', label: 'Places', count: matchedPlaces.length, dot: '#059669' },
-    { id: 'lexicon', label: 'Lexicon', count: lexTokens.length, dot: '#4F46E5' },
+    { id: 'verse', label: 'Scriptures', count: countByKind('verse'), dot: '#2563EB' },
+    { id: 'topic', label: 'Topics & Chains', count: countByKind('topic'), dot: '#7C3AED' },
+    { id: 'note', label: 'Personal Notes', count: countByKind('note'), dot: '#B45309' },
+    { id: 'library', label: 'Library Docs', count: countByKind('library'), dot: '#0D9488' },
+    { id: 'person', label: 'People', count: countByKind('person'), dot: '#D97706' },
+    { id: 'place', label: 'Places', count: countByKind('place'), dot: '#059669' },
+    { id: 'lexicon', label: 'Lexicon', count: countByKind('lexicon'), dot: '#4F46E5' },
   ];
 
   return (
     <div className="flex flex-col h-full min-w-0 overflow-hidden bg-[var(--bg-paper)]">
-      {/* Top Toolbar with Always-Visible Zoom In/Out/Fit Controls */}
+      {/* Top Toolbar with History Breadcrumbs + Always-Visible Zoom In/Out/Fit Controls */}
       <div className="px-3.5 sm:px-5 py-3 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center justify-between gap-2.5 min-w-0">
-        <div className="min-w-0">
-          <h1 className="font-serif-editorial text-lg sm:text-xl font-bold">Knowledge Graph</h1>
-          <p className="text-xs text-[var(--ink-secondary)] truncate">
-            {formatCanonicalRef(anchorVerseId)} · {allItems.length} connections across all 7 categories
-          </p>
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          {history.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const prev = history[history.length - 1];
+                setHistory((h) => h.slice(0, -1));
+                setFocused(prev);
+                setPan({ x: 0, y: 0 });
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--bronze-btn)] bg-[var(--bg-card)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Back
+            </button>
+          )}
+          <div className="min-w-0">
+            <h1 className="font-serif-editorial text-lg sm:text-xl font-bold truncate">
+              Knowledge Graph · {focused.label}
+            </h1>
+            <p className="text-xs text-[var(--ink-secondary)] truncate">
+              {loadingNode
+                ? 'Loading connections...'
+                : `${allItems.length} connections · Tap any node to focus inside graph · Tap center circle to open`}
+            </p>
+          </div>
+          {(focused.kind !== 'verse' || focused.targetId !== anchorVerseId) && (
+            <button
+              type="button"
+              onClick={() => {
+                setFocused(makeVerseFocus(anchorVerseId));
+                setHistory([]);
+                setPan({ x: 0, y: 0 });
+              }}
+              className="px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold text-[var(--bronze-btn)] hover:border-[var(--bronze-btn)] cursor-pointer shrink-0"
+            >
+              Reset to {formatCanonicalRef(anchorVerseId)}
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <input
             type="search"
+            autoComplete="off"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter graph..."
@@ -1590,26 +1865,31 @@ export const KnowledgeGraphView: React.FC<{
           className="flex-1 min-w-0 overflow-hidden relative select-none touch-none cursor-grab active:cursor-grabbing"
           onMouseDown={(e) => {
             setDragging(true);
+            movedDuringDrag.current = false;
             dragStart.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
           }}
           onMouseMove={(e) => {
             if (!dragging) return;
-            setPan({ x: dragStart.current.px + (e.clientX - dragStart.current.x), y: dragStart.current.py + (e.clientY - dragStart.current.y) });
+            const dx = e.clientX - dragStart.current.x;
+            const dy = e.clientY - dragStart.current.y;
+            if (Math.hypot(dx, dy) > 5) movedDuringDrag.current = true;
+            setPan({ x: dragStart.current.px + dx, y: dragStart.current.py + dy });
           }}
           onMouseUp={() => setDragging(false)}
           onMouseLeave={() => setDragging(false)}
           onTouchStart={(e) => {
             if (e.touches.length === 1) {
               setDragging(true);
+              movedDuringDrag.current = false;
               dragStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, px: pan.x, py: pan.y };
             }
           }}
           onTouchMove={(e) => {
             if (!dragging || e.touches.length !== 1) return;
-            setPan({
-              x: dragStart.current.px + (e.touches[0].clientX - dragStart.current.x),
-              y: dragStart.current.py + (e.touches[0].clientY - dragStart.current.y),
-            });
+            const dx = e.touches[0].clientX - dragStart.current.x;
+            const dy = e.touches[0].clientY - dragStart.current.y;
+            if (Math.hypot(dx, dy) > 6) movedDuringDrag.current = true;
+            setPan({ x: dragStart.current.px + dx, y: dragStart.current.py + dy });
           }}
           onTouchEnd={() => setDragging(false)}
           onWheel={(e) => {
@@ -1639,21 +1919,29 @@ export const KnowledgeGraphView: React.FC<{
                 />
               ))}
 
-              {/* Center Anchor Medallion */}
-              <g className="cursor-pointer" onClick={() => onNavigateVerse(anchorVerseId)}>
-                <circle cx={cx} cy={centerY} r={60} fill="#8E622B" stroke="#E7C67A" strokeWidth={3} />
-                <text x={cx} y={centerY + 4} textAnchor="middle" fill="#FFFFFF" fontSize="14" fontWeight="700">
-                  {formatCanonicalRef(anchorVerseId)}
+              {/* Center Focused Medallion — ONLY clicking this circle opens the item outside the graph */}
+              <g className="cursor-pointer" onClick={openFocusedInWorkspace}>
+                <title>{`Click circle to open ${focused.label}`}</title>
+                <circle cx={cx} cy={centerY} r={72} fill={focused.color} stroke="#E7C67A" strokeWidth={3.5} />
+                <text x={cx} y={centerY - 22} textAnchor="middle" fill="#FDE68A" fontSize="9.5" fontWeight="700" letterSpacing="1">
+                  {KIND_META[focused.kind].badge}
+                </text>
+                <text x={cx} y={centerY + 2} textAnchor="middle" fill="#FFFFFF" fontSize="13.5" fontWeight="700">
+                  {focused.label.length > 18 ? `${focused.label.slice(0, 17)}…` : focused.label}
+                </text>
+                <text x={cx} y={centerY + 24} textAnchor="middle" fill="#FEF3C7" fontSize="9.5" fontWeight="600">
+                  Click circle to open ↗
                 </text>
               </g>
 
-              {/* Connected Multi-Entity Nodes */}
+              {/* Connected Multi-Entity Nodes — clicking re-centers graph on this item without leaving */}
               {placedNodes.map((n) => (
-                <g key={n.id} className="cursor-pointer" onClick={n.onClick}>
+                <g key={n.id} className="cursor-pointer" onClick={() => focusInGraph(n)}>
+                  <title>{`Click to explore connections for ${n.label} inside Knowledge Graph`}</title>
                   <rect
-                    x={n.x - 102}
+                    x={n.x - 106}
                     y={n.y - 24}
-                    width={204}
+                    width={212}
                     height={48}
                     rx={12}
                     fill="var(--bg-card)"
@@ -1804,6 +2092,7 @@ export const TimelineView: React.FC<{
         <div className="hidden lg:block flex-1" />
         <input
           type="search"
+          autoComplete="off"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search events, years..."
@@ -1822,6 +2111,45 @@ export const TimelineView: React.FC<{
             Fit
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() =>
+            printStudyDocument({
+              title: category === 'ALL' ? 'Biblical Chronological Timeline' : `Biblical Timeline — ${category}`,
+              subtitle: `${filtered.length} historical events${active ? ` · Highlighted: ${active.title} (${active.dateDisplay})` : ''}`,
+              sections: [
+                ...(active
+                  ? [
+                      {
+                        kind: 'meta' as const,
+                        heading: `Selected Event: ${active.title}`,
+                        items: [
+                          { label: 'Era', value: active.category },
+                          { label: 'Date', value: `${active.dateDisplay} (${active.dateBasis === 'explicit_scripture' ? 'Explicit Biblical Anchor' : 'Estimated Historical'})` },
+                          { label: 'Chronological Basis', value: active.dateExplanation },
+                          { label: 'Key Scriptures', value: active.keyVerses.map(formatCanonicalRef).join(', ') },
+                        ],
+                      },
+                      { kind: 'markdown' as const, content: active.description },
+                    ]
+                  : []),
+                {
+                  kind: 'list' as const,
+                  heading: `Chronological Events (${filtered.length})`,
+                  items: filtered.map(
+                    (ev) =>
+                      `${ev.dateDisplay} [${ev.category}] — ${ev.title}: ${ev.description}${
+                        ev.keyVerses.length ? ` (${ev.keyVerses.slice(0, 4).map(formatCanonicalRef).join(', ')})` : ''
+                      }`
+                  ),
+                },
+              ],
+            })
+          }
+          className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer shrink-0"
+        >
+          <Printer className="w-3.5 h-3.5" /> Print
+        </button>
         <button
           type="button"
           onClick={() => dialogRef.current?.showModal()}

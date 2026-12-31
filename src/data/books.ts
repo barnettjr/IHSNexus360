@@ -166,6 +166,41 @@ export function findScriptureRefSpans(text: string): ScriptureRefSpan[] {
   return spans;
 }
 
+export interface StrongsRefSpan {
+  start: number;
+  end: number;
+  raw: string;
+  strongsNumber: string;
+}
+
+const STRONGS_SPAN_RE = /(?:^|[^\p{L}\p{N}])([HG])#?0*([1-9]\d{0,4})(?=$|[^\p{L}\p{N}])/gu;
+
+/**
+ * Locates valid Hebrew (H1–H8674) and Greek (G1–G5624) Strong's references in prose,
+ * supporting standard ("H2617", "G5485"), zero-padded ("G0005", "H0430"), and "#" ("H#430", "G#5") formats.
+ */
+export function findStrongsRefSpans(text: string): StrongsRefSpan[] {
+  if (!text || !/[HG]#?\d/.test(text)) return [];
+  const spans: StrongsRefSpan[] = [];
+  let match: RegExpExecArray | null;
+  STRONGS_SPAN_RE.lastIndex = 0;
+  while ((match = STRONGS_SPAN_RE.exec(text)) !== null) {
+    const prefix = match[1];
+    const num = parseInt(match[2], 10);
+    if (prefix === 'H' && (num < 1 || num > 8674)) continue;
+    if (prefix === 'G' && (num < 1 || num > 5624)) continue;
+    const rawToken = match[0].replace(/^[^\p{L}\p{N}]/u, '');
+    const start = match.index + (match[0].length - rawToken.length);
+    spans.push({
+      start,
+      end: start + rawToken.length,
+      raw: rawToken,
+      strongsNumber: `${prefix}${num}`,
+    });
+  }
+  return spans;
+}
+
 export function validateScriptureReferences(text: string): { valid: string[]; invalidRaw: string[] } {
   const valid: string[] = [];
   const invalidRaw: string[] = [];

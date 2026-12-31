@@ -2,14 +2,18 @@ import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Bookmark,
+  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
   Copy,
   FileText,
+  Highlighter,
   Languages,
   Link2,
+  ListChecks,
   PlusCircle,
+  Printer,
   Sparkles,
   StickyNote,
   Upload,
@@ -19,10 +23,12 @@ import {
   BOOK_BY_ID,
   BOOK_CHRONOLOGY,
   BOOKS,
+  compareCanonicalIds,
   extractScriptureReferences,
   formatCanonicalRef,
   parseVerseEmbeddedReferences,
 } from '../data/books';
+import { HIGHLIGHT_COLOR_BG, HIGHLIGHT_PALETTE, type HighlightColorKey } from '../data/highlights';
 import type {
   BiblicalEvent,
   BiblicalTopic,
@@ -39,7 +45,9 @@ import {
   loadStepBibleInterlinear,
   loadTimelineEvents,
 } from '../engines/dataLoader';
+import { printStudyDocument } from '../engines/printHelper';
 import { userDb, type HighlightRecord } from '../db/storage';
+import { RichEditorialPreview } from './RichEditorialPreview';
 
 interface Props {
   activeBookId: string;
@@ -52,6 +60,7 @@ interface Props {
   useSerif: boolean;
   inspectorTab: 'context' | 'commentary' | 'notes' | 'lexicon' | 'study';
   topics: BiblicalTopic[];
+  highlightLegend: Record<HighlightColorKey, string>;
   onSetInspectorTab: (tab: 'context' | 'commentary' | 'notes' | 'lexicon' | 'study') => void;
   onNavigateChapter: (bookId: string, chapter: number) => void;
   onSelectVerse: (canonicalId: string) => void;
@@ -61,8 +70,12 @@ interface Props {
   onChangeFontSize: (delta: number) => void;
   onToggleSerif: () => void;
   onOpenWordStudy: (strongs: string) => void;
+  onOpenTopic: (topicId: string) => void;
+  onOpenBookmarks: () => void;
   onOpenNote: (noteId: string) => void;
   onCreateNoteForVerse: (canonicalId: string, verseText: string) => void;
+  onCreateNoteForPassages: (title: string, body: string) => void;
+  onAskLocalAI: (prompt: string) => void;
   onSaveCommentaryToNote: (entry: CommentaryEntry, refLabel: string) => void;
   onOpenTimelineEvent: (eventId: string) => void;
   onPinVerseToTimeline: (canonicalId: string, verseText: string) => void;
@@ -70,13 +83,24 @@ interface Props {
   onImportCustomBibleFiles: (files: FileList | File[]) => Promise<string[]>;
 }
 
-const HIGHLIGHT_COLORS: Record<string, string> = {
-  gold: 'rgba(229, 184, 75, 0.28)',
-  green: 'rgba(92, 184, 124, 0.25)',
-  blue: 'rgba(96, 165, 250, 0.24)',
-  purple: 'rgba(167, 139, 250, 0.25)',
-  rose: 'rgba(244, 114, 182, 0.24)',
-};
+function formatSelectionRangeLabel(bookName: string, chapter: number, verseNums: number[]): string {
+  if (verseNums.length === 0) return `${bookName} ${chapter}`;
+  const sorted = [...new Set(verseNums)].sort((a, b) => a - b);
+  const ranges: string[] = [];
+  let start = sorted[0];
+  let prev = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === prev + 1) {
+      prev = sorted[i];
+    } else {
+      ranges.push(start === prev ? `${start}` : `${start}–${prev}`);
+      start = sorted[i];
+      prev = sorted[i];
+    }
+  }
+  ranges.push(start === prev ? `${start}` : `${start}–${prev}`);
+  return `${bookName} ${chapter}:${ranges.join(', ')}`;
+}
 
 interface VerseTextProps {
   text: string;
@@ -142,6 +166,7 @@ export const BibleWorkspace: React.FC<Props> = ({
   useSerif,
   inspectorTab,
   topics,
+  highlightLegend,
   onSetInspectorTab,
   onNavigateChapter,
   onSelectVerse,
@@ -151,8 +176,12 @@ export const BibleWorkspace: React.FC<Props> = ({
   onChangeFontSize,
   onToggleSerif,
   onOpenWordStudy,
+  onOpenTopic,
+  onOpenBookmarks,
   onOpenNote,
   onCreateNoteForVerse,
+  onCreateNoteForPassages,
+  onAskLocalAI,
   onSaveCommentaryToNote,
   onOpenTimelineEvent,
   onPinVerseToTimeline,
@@ -173,10 +202,20 @@ export const BibleWorkspace: React.FC<Props> = ({
   const [testamentFilter, setTestamentFilter] = useState<'ALL' | 'OT' | 'NT'>('ALL');
   const [copiedToast, setCopiedToast] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
+  const [multiSelectMode, setMultiSelectMode] = useState(false);
+  const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
+  const lastClickedVerseRef = React.useRef<number | null>(null);
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
 
   const book = BOOK_BY_ID[activeBookId] || BOOKS[0];
   const eraCtx = BOOK_CHRONOLOGY[activeBookId];
+
+  // Reset multi-verse selection when switching book or chapter
+  useEffect(() => {
+    setMultiSelectedIds([]);
+    setMultiSelectMode(false);
+    lastClickedVerseRef.current = null;
+  }, [activeBookId, activeChapter]);
 
   // Auto-scroll to the selected verse when navigating via a clickable reference chip or jump link
   useEffect(() => {
@@ -278,32 +317,151 @@ export const BibleWorkspace: React.FC<Props> = ({
     return out;
   }, [interlinear]);
 
+  // Active target verses (either multi-selected set or single active verse)
+  const activeTargetIds = React.useMemo(() => {
+    if (multiSelectedIds.length > 0) return [...multiSelectedIds].sort(compareCanonicalIds);
+    return [selectedVerseId];
+  }, [multiSelectedIds, selectedVerseId]);
+
+  const activeTargetSet = React.useMemo(() => new Set(activeTargetIds), [activeTargetIds]);
+  const isMultiActive = multiSelectedIds.length > 1 || multiSelectMode;
+
+  const selectionRangeLabel = React.useMemo(() => {
+    const nums = activeTargetIds
+      .map((id) => Number(id.split('.')[2]))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    return formatSelectionRangeLabel(book.name, activeChapter, nums);
+  }, [activeTargetIds, book.name, activeChapter]);
+
+  const handleVerseClick = (cid: string, vNum: number, e: React.MouseEvent) => {
+    if (e.shiftKey && lastClickedVerseRef.current !== null) {
+      const lo = Math.min(lastClickedVerseRef.current, vNum);
+      const hi = Math.max(lastClickedVerseRef.current, vNum);
+      const range: string[] = [];
+      for (let v = lo; v <= hi; v++) range.push(`${activeBookId}.${activeChapter}.${v}`);
+      setMultiSelectedIds(range);
+      setMultiSelectMode(true);
+      onSelectVerse(cid);
+      return;
+    }
+
+    if (multiSelectMode || e.metaKey || e.ctrlKey) {
+      const base = multiSelectedIds.length > 0 ? multiSelectedIds : [selectedVerseId];
+      const next = base.includes(cid) ? base.filter((x) => x !== cid) : [...base, cid];
+      setMultiSelectedIds(next);
+      if (!multiSelectMode && next.length > 1) setMultiSelectMode(true);
+      lastClickedVerseRef.current = vNum;
+      onSelectVerse(cid);
+      return;
+    }
+
+    lastClickedVerseRef.current = vNum;
+    if (multiSelectedIds.length > 0) setMultiSelectedIds([]);
+    onSelectVerse(cid);
+  };
+
   const toggleHighlight = async (color: string) => {
-    if (highlights[selectedVerseId]?.color === color) {
-      await userDb.highlights.delete(selectedVerseId);
+    const targets = activeTargetIds;
+    const allHaveSameColor = targets.every((cid) => highlights[cid]?.color === color);
+    if (allHaveSameColor) {
+      await userDb.highlights.bulkDelete(targets);
     } else {
-      await userDb.highlights.put({ canonicalId: selectedVerseId, color, updatedAt: new Date().toISOString() });
+      const now = new Date().toISOString();
+      await userDb.highlights.bulkPut(targets.map((canonicalId) => ({ canonicalId, color, updatedAt: now })));
     }
     reloadUserMarks();
   };
 
   const toggleBookmark = async () => {
-    if (bookmarks.has(selectedVerseId)) {
-      await userDb.bookmarks.delete(selectedVerseId);
+    const targets = activeTargetIds;
+    const allBookmarked = targets.every((cid) => bookmarks.has(cid));
+    if (allBookmarked) {
+      await userDb.bookmarks.bulkDelete(targets);
     } else {
-      await userDb.bookmarks.put({
-        canonicalId: selectedVerseId,
-        label: formatCanonicalRef(selectedVerseId),
-        createdAt: new Date().toISOString(),
-      });
+      const now = new Date().toISOString();
+      await userDb.bookmarks.bulkPut(
+        targets.map((canonicalId) => ({
+          canonicalId,
+          label: formatCanonicalRef(canonicalId),
+          createdAt: now,
+        }))
+      );
     }
     reloadUserMarks();
   };
 
+  const formatSelectedPassagesText = () => {
+    if (activeTargetIds.length <= 1) {
+      return `${formatCanonicalRef(selectedVerseId)} (${primaryTranslation}) — "${selectedVerseText}"`;
+    }
+    const lines = activeTargetIds.map((cid) => {
+      const vn = Number(cid.split('.')[2]) || 1;
+      const txt = verses[vn - 1] || '';
+      return `[${vn}] ${txt}`;
+    });
+    return `${selectionRangeLabel} (${primaryTranslation})\n${lines.join('\n')}`;
+  };
+
   const copySelectedVerse = () => {
-    navigator.clipboard.writeText(`${formatCanonicalRef(selectedVerseId)} (${primaryTranslation}) — "${selectedVerseText}"`);
+    navigator.clipboard.writeText(formatSelectedPassagesText());
     setCopiedToast(true);
     setTimeout(() => setCopiedToast(false), 1800);
+  };
+
+  const handleAddNoteForSelection = () => {
+    if (activeTargetIds.length <= 1) {
+      onCreateNoteForVerse(selectedVerseId, selectedVerseText);
+      return;
+    }
+    const quotedLines = activeTargetIds
+      .map((cid) => {
+        const vn = Number(cid.split('.')[2]) || 1;
+        const txt = verses[vn - 1] || '';
+        return `> **${formatCanonicalRef(cid)}** — "${txt}"`;
+      })
+      .join('\n\n');
+    onCreateNoteForPassages(`Study: ${selectionRangeLabel}`, `# ${selectionRangeLabel} (${primaryTranslation})\n\n${quotedLines}\n\n## My Notes\n\n`);
+  };
+
+  const handleStudySelectionWithAI = () => {
+    if (activeTargetIds.length <= 1) {
+      onGenerateFullStudySynthesis(selectedVerseId);
+      return;
+    }
+    const passageText = activeTargetIds
+      .map((cid) => {
+        const vn = Number(cid.split('.')[2]) || 1;
+        return `${formatCanonicalRef(cid)}: "${verses[vn - 1] || ''}"`;
+      })
+      .join('\n');
+    onAskLocalAI(
+      `Provide a structured biblical study synthesizing ${selectionRangeLabel} (${primaryTranslation}), including historical context, key cross-references, theological themes, and practical application:\n\n${passageText}`
+    );
+  };
+
+  const handlePrintChapter = () => {
+    const printIds = activeTargetIds.length > 1 ? activeTargetIds : verses.map((_, i) => `${activeBookId}.${activeChapter}.${i + 1}`);
+    const title = activeTargetIds.length > 1 ? selectionRangeLabel : `${book.name} ${activeChapter}`;
+    const items = printIds.map((cid) => {
+      const idx = (Number(cid.split('.')[2]) || 1) - 1;
+      const rawTxt = verses[idx] || '';
+      const cleanTxt = parseVerseEmbeddedReferences(rawTxt, activeBookId, activeChapter).displayText;
+      const rawPar = parallelVerses?.[idx];
+      const cleanPar = rawPar ? parseVerseEmbeddedReferences(rawPar, activeBookId, activeChapter).displayText : undefined;
+      return {
+        ref: `${idx + 1}`,
+        text: cleanTxt,
+        parallelText: cleanPar,
+        parallelLabel: parallelTranslation || undefined,
+      };
+    });
+    printStudyDocument({
+      title,
+      subtitle: `${book.testament === 'OT' ? 'Old Testament' : 'New Testament'} · ${book.category} · ${primaryTranslation}${
+        parallelTranslation ? ` / ${parallelTranslation}` : ''
+      }`,
+      sections: [{ kind: 'verses', items }],
+    });
   };
 
   const stepChapter = (delta: number) => {
@@ -366,21 +524,52 @@ export const BibleWorkspace: React.FC<Props> = ({
           ))}
         </select>
 
-        {/* Highlights */}
+        {/* Highlights with Legend Tooltips + Quick Finder */}
         <div className="flex items-center gap-1.5 px-1 sm:px-2">
-          {Object.keys(HIGHLIGHT_COLORS).map((c) => (
+          {HIGHLIGHT_PALETTE.map((c) => (
             <button
-              key={c}
+              key={c.key}
               type="button"
-              onClick={() => toggleHighlight(c)}
-              title={`Highlight ${c}`}
+              onClick={() => toggleHighlight(c.key)}
+              title={`${c.name}: ${highlightLegend[c.key] || c.defaultMeaning}`}
               className={`w-4 h-4 rounded-full cursor-pointer border ${
-                highlights[selectedVerseId]?.color === c ? 'ring-2 ring-[var(--bronze-btn)] scale-110' : 'border-black/15'
+                highlights[selectedVerseId]?.color === c.key ? 'ring-2 ring-[var(--bronze-btn)] scale-110' : 'border-black/15'
               }`}
-              style={{ background: HIGHLIGHT_COLORS[c].replace('0.28', '0.85').replace('0.25', '0.85').replace('0.24', '0.85') }}
+              style={{ background: c.swatch }}
             />
           ))}
+          <button
+            type="button"
+            onClick={onOpenBookmarks}
+            title="Open Bookmarks, Highlights & Color Legend Finder"
+            className="p-1 rounded-md border border-[var(--border-warm)] bg-[var(--bg-card)] text-[var(--bronze-btn)] hover:border-[var(--bronze-btn)] cursor-pointer"
+          >
+            <Highlighter className="w-3.5 h-3.5" />
+          </button>
         </div>
+
+        {/* Multi-Select Passages Toggle */}
+        <button
+          type="button"
+          onClick={() => {
+            if (multiSelectMode) {
+              setMultiSelectMode(false);
+              setMultiSelectedIds([]);
+            } else {
+              setMultiSelectMode(true);
+              setMultiSelectedIds([selectedVerseId]);
+            }
+          }}
+          title="Select multiple verses (or Shift+Click / Cmd+Click on desktop)"
+          className={`flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+            isMultiActive
+              ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+              : 'bg-[var(--bg-card)] border-[var(--border-warm)] text-[var(--ink-primary)] hover:border-[var(--bronze-btn)]'
+          }`}
+        >
+          <ListChecks className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">{multiSelectedIds.length > 1 ? `Selected (${multiSelectedIds.length})` : 'Select'}</span>
+        </button>
 
         <div className="hidden lg:block flex-1" />
 
@@ -466,11 +655,21 @@ export const BibleWorkspace: React.FC<Props> = ({
 
         <button
           type="button"
-          onClick={() => onCreateNoteForVerse(selectedVerseId, selectedVerseText)}
+          onClick={handleAddNoteForSelection}
           className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-semibold cursor-pointer"
         >
           <StickyNote className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Add Note</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handlePrintChapter}
+          title={activeTargetIds.length > 1 ? `Print ${selectionRangeLabel}` : `Print ${book.name} ${activeChapter}`}
+          className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+        >
+          <Printer className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Print</span>
         </button>
 
         {/* Mobile Inspector Drawer Toggle (< lg) */}
@@ -517,11 +716,78 @@ export const BibleWorkspace: React.FC<Props> = ({
               </div>
             </div>
 
+            {/* Multi-Passage Selection Action Bar */}
+            {isMultiActive && (
+              <div className="sticky top-0 z-20 mb-4 p-3 rounded-xl bg-[var(--bg-selected)] border border-[var(--border-selected)] shadow-sm flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[var(--ink-primary)]">
+                    {activeTargetIds.length} {activeTargetIds.length === 1 ? 'verse' : 'verses'} selected · {selectionRangeLabel}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-secondary)]">
+                    Tap verses to add/remove · Shift+Click to select a range
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)]">
+                    {HIGHLIGHT_PALETTE.map((c) => (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() => toggleHighlight(c.key)}
+                        title={`Highlight selected (${c.name}: ${highlightLegend[c.key] || c.defaultMeaning})`}
+                        className="w-4 h-4 rounded-full cursor-pointer border border-black/15 hover:scale-110 transition-transform"
+                        style={{ background: c.swatch }}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleBookmark}
+                    className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    Bookmark
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copySelectedVerse}
+                    className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    {copiedToast ? 'Copied!' : 'Copy'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddNoteForSelection}
+                    className="px-2.5 py-1 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Note
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStudySelectionWithAI}
+                    className="px-2.5 py-1 rounded-lg bg-[var(--bg-insight)] border border-[var(--bronze-btn)] text-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    Study AI
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMultiSelectMode(false);
+                      setMultiSelectedIds([]);
+                    }}
+                    className="px-2 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               {verses.map((text, idx) => {
                 const vNum = idx + 1;
                 const cid = `${activeBookId}.${activeChapter}.${vNum}`;
-                const isSelected = cid === selectedVerseId;
+                const isSelected = activeTargetSet.has(cid);
+                const isPrimarySelected = cid === selectedVerseId;
                 const hl = highlights[cid];
                 const isBm = bookmarks.has(cid);
                 const parText = parallelVerses?.[idx];
@@ -530,17 +796,17 @@ export const BibleWorkspace: React.FC<Props> = ({
                   <div
                     key={cid}
                     data-verse-id={cid}
-                    onClick={() => onSelectVerse(cid)}
+                    onClick={(e) => handleVerseClick(cid, vNum, e)}
                     className={`rounded-xl px-3.5 py-2.5 transition-colors cursor-pointer border ${
                       isSelected
                         ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
                         : 'border-transparent hover:bg-[var(--bg-toolbar)]/50'
                     }`}
-                    style={!isSelected && hl ? { backgroundColor: HIGHLIGHT_COLORS[hl.color] } : undefined}
+                    style={!isSelected && hl ? { backgroundColor: HIGHLIGHT_COLOR_BG[hl.color] } : undefined}
                   >
                     <div className="flex items-start gap-3">
                       <span
-                        className={`mt-1 w-6 h-5.5 rounded text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                        className={`mt-1 min-w-6 px-1 h-5.5 rounded text-[11px] font-bold flex items-center justify-center gap-0.5 shrink-0 ${
                           isSelected
                             ? 'bg-[var(--gold-accent)] text-white'
                             : isBm
@@ -548,6 +814,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                               : 'bg-[var(--bg-toolbar)] text-[var(--ink-secondary)]'
                         }`}
                       >
+                        {isMultiActive && isSelected && <Check className="w-3 h-3 shrink-0" />}
                         {vNum}
                       </span>
 
@@ -564,7 +831,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                           />
 
                           {/* STEPBible-Grade Word-by-Word Interlinear Ribbon when Lexicon Tab is Active */}
-                          {isSelected && inspectorTab === 'lexicon' && interlinear.length > 0 && (
+                          {isPrimarySelected && inspectorTab === 'lexicon' && interlinear.length > 0 && (
                             <div className="flex flex-wrap gap-2 mt-3 pt-2.5 border-t border-[var(--border-selected)]/40">
                               {interlinear.map((tok) => {
                                 const isHov = Boolean(tok.strongsNumber && hoveredStrongs === tok.strongsNumber);
@@ -839,19 +1106,45 @@ export const BibleWorkspace: React.FC<Props> = ({
 
                 {/* Linked Notes & Library Docs */}
                 {(verseNotes.length > 0 || verseDocs.length > 0) && (
-                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
-                    <div className="text-xs font-bold text-[var(--ink-primary)]">
-                      Personal Notes ({verseNotes.length}) &amp; Docs ({verseDocs.length})
+                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[var(--ink-primary)]">
+                        Personal Notes ({verseNotes.length}) &amp; Docs ({verseDocs.length})
+                      </span>
+                      {verseNotes.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onSetInspectorTab('notes')}
+                          className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+                        >
+                          View Full →
+                        </button>
+                      )}
                     </div>
                     {verseNotes.map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => onOpenNote(n.id)}
-                        className="w-full text-left p-2 rounded-lg bg-[var(--bg-insight)] text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
-                      >
-                        {n.title}
-                      </button>
+                      <div key={n.id} className="p-2.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)]/60 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[var(--ink-primary)] break-words">{n.title}</span>
+                          <button
+                            type="button"
+                            onClick={() => onOpenNote(n.id)}
+                            className="text-[11px] font-bold text-[var(--bronze-btn)] hover:underline cursor-pointer shrink-0"
+                          >
+                            Edit →
+                          </button>
+                        </div>
+                        <RichEditorialPreview
+                          content={n.content}
+                          fontSize={Math.max(12, fontSize - 2.5)}
+                          onNavigateVerse={(refCid) => {
+                            setMobileInspectorOpen(false);
+                            onNavigateVerse(refCid);
+                          }}
+                          onOpenWordStudy={onOpenWordStudy}
+                          topics={topics}
+                          onOpenTopic={onOpenTopic}
+                        />
+                      </div>
                     ))}
                   </div>
                 )}
@@ -908,31 +1201,53 @@ export const BibleWorkspace: React.FC<Props> = ({
               </div>
             )}
 
-            {/* NOTES TAB */}
+            {/* NOTES TAB (Shows FULL Formatted Notes right in Sidebar!) */}
             {inspectorTab === 'notes' && (
               <div className="space-y-3">
                 <button
                   type="button"
-                  onClick={() => onCreateNoteForVerse(selectedVerseId, selectedVerseText)}
+                  onClick={handleAddNoteForSelection}
                   className="w-full py-2.5 rounded-xl bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
                 >
-                  + New Note Linked to {formatCanonicalRef(selectedVerseId)}
+                  + New Note Linked to {activeTargetIds.length > 1 ? selectionRangeLabel : formatCanonicalRef(selectedVerseId)}
                 </button>
                 {verseNotes.length === 0 ? (
                   <p className="text-xs text-[var(--ink-secondary)]">
-                    No notes linked to this verse yet. Any note mentioning {formatCanonicalRef(selectedVerseId)} will automatically appear here.
+                    No notes linked to this verse yet. Any note mentioning {formatCanonicalRef(selectedVerseId)} will automatically appear here in full.
                   </p>
                 ) : (
                   verseNotes.map((n) => (
-                    <button
+                    <div
                       key={n.id}
-                      type="button"
-                      onClick={() => onOpenNote(n.id)}
-                      className="w-full text-left p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1 cursor-pointer"
+                      className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0"
                     >
-                      <div className="text-sm font-bold text-[var(--ink-primary)]">{n.title}</div>
-                      <p className="text-xs text-[var(--ink-secondary)] line-clamp-3">{n.content}</p>
-                    </button>
+                      <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--border-warm)]">
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-[var(--ink-primary)] break-words">{n.title}</div>
+                          <div className="text-[11px] text-[var(--ink-secondary)]">
+                            {n.folder} · {n.linkedRefs.length} refs
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenNote(n.id)}
+                          className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer shrink-0"
+                        >
+                          Open Editor →
+                        </button>
+                      </div>
+                      <RichEditorialPreview
+                        content={n.content}
+                        fontSize={Math.max(12.5, fontSize - 2)}
+                        onNavigateVerse={(refCid) => {
+                          setMobileInspectorOpen(false);
+                          onNavigateVerse(refCid);
+                        }}
+                        onOpenWordStudy={onOpenWordStudy}
+                        topics={topics}
+                        onOpenTopic={onOpenTopic}
+                      />
+                    </div>
                   ))
                 )}
               </div>

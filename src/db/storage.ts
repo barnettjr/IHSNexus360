@@ -93,6 +93,7 @@ const PREF_KEYS = [
   'scriptura.serif',
   'scriptura.aiConfig',
   'scriptura.driveState',
+  'scriptura.highlightLegend',
   'color-scheme',
 ];
 

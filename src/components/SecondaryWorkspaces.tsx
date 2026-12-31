@@ -12,6 +12,7 @@ import {
   Loader2,
   Mic,
   Pencil,
+  Printer,
   Search,
   Sparkles,
   StickyNote,
@@ -52,6 +53,7 @@ import {
   scoreTextField,
 } from '../engines/searchRanking';
 import { findMatchingTopic } from '../engines/topicChainEngine';
+import { printStudyDocument } from '../engines/printHelper';
 import { userDb } from '../db/storage';
 import { CollapsibleLinksBar } from './CollapsibleLinksBar';
 import { RichEditorialPreview } from './RichEditorialPreview';
@@ -62,9 +64,10 @@ import { RichEditorialPreview } from './RichEditorialPreview';
 export const DevotionalsView: React.FC<{
   fontSize: number;
   onNavigateVerse: (cid: string) => void;
+  onOpenWordStudy: (strongs: string) => void;
   onJournalDevotional: (dev: DailyDevotional, timeOfDay: 'morning' | 'evening') => void;
   onAskLocalAI: (prompt: string) => void;
-}> = ({ fontSize, onNavigateVerse, onJournalDevotional, onAskLocalAI }) => {
+}> = ({ fontSize, onNavigateVerse, onOpenWordStudy, onJournalDevotional, onAskLocalAI }) => {
   const now = new Date();
   const [allDevs, setAllDevs] = useState<Record<string, DailyDevotional>>({});
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -186,7 +189,7 @@ export const DevotionalsView: React.FC<{
           </div>
         )}
 
-        <RichEditorialPreview content={reading.body} fontSize={fontSize} onNavigateVerse={onNavigateVerse} />
+        <RichEditorialPreview content={reading.body} fontSize={fontSize} onNavigateVerse={onNavigateVerse} onOpenWordStudy={onOpenWordStudy} />
       </div>
     );
   };
@@ -279,6 +282,7 @@ export const DevotionalsView: React.FC<{
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
           <input
             type="search"
+            autoComplete="off"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search all 366 devotionals..."
@@ -344,6 +348,44 @@ export const DevotionalsView: React.FC<{
                 </div>
                 <button
                   type="button"
+                  onClick={() => {
+                    if (!activeDev) return;
+                    const secs = [];
+                    if (timeTab === 'both' || timeTab === 'morning') {
+                      if (activeDev.morning.quote) {
+                        secs.push({
+                          kind: 'quote' as const,
+                          heading: 'Morning Reading',
+                          text: activeDev.morning.quote,
+                          attribution: activeDev.morning.reference,
+                        });
+                      }
+                      secs.push({ kind: 'markdown' as const, content: activeDev.morning.body });
+                    }
+                    if (timeTab === 'both' || timeTab === 'evening') {
+                      if (activeDev.evening.quote) {
+                        secs.push({
+                          kind: 'quote' as const,
+                          heading: 'Evening Reading',
+                          text: activeDev.evening.quote,
+                          attribution: activeDev.evening.reference,
+                        });
+                      }
+                      secs.push({ kind: 'markdown' as const, content: activeDev.evening.body });
+                    }
+                    printStudyDocument({
+                      title: `${activeDev.dateLabel} — Morning & Evening`,
+                      subtitle: 'Charles H. Spurgeon · Daily Devotional',
+                      sections: secs,
+                    });
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border bg-[var(--bg-card)] border-[var(--border-warm)] hover:border-[var(--bronze-btn)]"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print
+                </button>
+                <button
+                  type="button"
                   onClick={toggleCompleted}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
                     completed.has(currentKey)
@@ -394,21 +436,22 @@ export const DiscoverSearchView: React.FC<{
   onOpenNote,
   onOpenLibraryDoc,
 }) => {
-  const [query, setQuery] = useState("God's faithfulness");
+  const [query, setQuery] = useState('');
   const [hits, setHits] = useState<UnifiedSearchHit[]>([]);
   const [filter, setFilter] = useState<string>('all');
   const [loading, setLoading] = useState(false);
 
   const runSearch = async (q: string) => {
+    const clean = q.trim();
+    if (!clean) {
+      setHits([]);
+      return;
+    }
     setLoading(true);
-    const res = await runUnifiedLocalSearch(q, primaryTranslation);
+    const res = await runUnifiedLocalSearch(clean, primaryTranslation);
     setHits(res);
     setLoading(false);
   };
-
-  useEffect(() => {
-    runSearch(query);
-  }, []);
 
   const visible = filter === 'all' ? hits : hits.filter((h) => h.type === filter);
 
@@ -427,6 +470,7 @@ export const DiscoverSearchView: React.FC<{
             <Search className="w-4 h-4 absolute left-3 top-3 text-[var(--ink-secondary)]" />
             <input
               type="search"
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search concepts, references ('John 3:16'), Strong's ('G2962'), people, places, notes..."
@@ -460,6 +504,29 @@ export const DiscoverSearchView: React.FC<{
 
       <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 pt-3.5 sm:pt-6 safe-bottom-scroll min-w-0">
         <div className="max-w-4xl mx-auto space-y-2.5 min-w-0">
+          {hits.length === 0 && !loading && (
+            <div className="text-center py-14 space-y-3 text-[var(--ink-secondary)]">
+              <Search className="w-9 h-9 mx-auto text-[var(--gold-accent)]" />
+              <p className="text-sm font-semibold text-[var(--ink-primary)]">
+                Search across all 66 Bible books, 14,197 Strong&apos;s words, 5,333 topics, people, places, notes &amp; library
+              </p>
+              <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                {["God's faithfulness", 'John 3:16', 'Abba', 'G5485', 'David', 'Jerusalem'].map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => {
+                      setQuery(ex);
+                      runSearch(ex);
+                    }}
+                    className="text-xs font-semibold px-3 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-[var(--bronze-btn)] cursor-pointer"
+                  >
+                    {ex}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {visible.map((h) => (
             <button
               key={h.id}
@@ -497,20 +564,26 @@ export const StudyAssistantView: React.FC<{
   responses: LocalAIResponse[];
   aiConfig: LocalAIConfig;
   selectedVerseId: string;
+  topics: BiblicalTopic[];
   fontSize: number;
   isRunningStudy: boolean;
   onAsk: (question: string, entireAppScope: boolean) => void;
   onNavigateVerse: (cid: string) => void;
+  onOpenWordStudy: (strongs: string) => void;
+  onOpenTopic: (topicId: string) => void;
   onSaveResponseToNote: (res: LocalAIResponse) => void;
   onOpenSettings: () => void;
 }> = ({
   responses,
   aiConfig,
   selectedVerseId,
+  topics,
   fontSize,
   isRunningStudy,
   onAsk,
   onNavigateVerse,
+  onOpenWordStudy,
+  onOpenTopic,
   onSaveResponseToNote,
   onOpenSettings,
 }) => {
@@ -641,11 +714,25 @@ export const StudyAssistantView: React.FC<{
                     res.sections.map((sec, idx) => (
                       <div key={idx} className="p-3.5 sm:p-4 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] space-y-2 min-w-0 overflow-hidden">
                         <h4 className="font-serif-editorial font-bold text-base text-[var(--bronze-btn)] break-words">{sec.title}</h4>
-                        <RichEditorialPreview content={sec.body} fontSize={fontSize} onNavigateVerse={onNavigateVerse} />
+                        <RichEditorialPreview
+                          content={sec.body}
+                          fontSize={fontSize}
+                          onNavigateVerse={onNavigateVerse}
+                          onOpenWordStudy={onOpenWordStudy}
+                          topics={topics}
+                          onOpenTopic={onOpenTopic}
+                        />
                       </div>
                     ))
                   ) : (
-                    <RichEditorialPreview content={res.answer} fontSize={fontSize} onNavigateVerse={onNavigateVerse} />
+                    <RichEditorialPreview
+                      content={res.answer}
+                      fontSize={fontSize}
+                      onNavigateVerse={onNavigateVerse}
+                      onOpenWordStudy={onOpenWordStudy}
+                      topics={topics}
+                      onOpenTopic={onOpenTopic}
+                    />
                   )}
                 </div>
 
@@ -683,6 +770,7 @@ export const PersonalNotesView: React.FC<{
   onSaveNote: (note: PersonalNote) => void;
   onDeleteNote: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
+  onOpenWordStudy: (strongs: string) => void;
   onOpenTopic: (topicId: string) => void;
 }> = ({
   notes,
@@ -696,6 +784,7 @@ export const PersonalNotesView: React.FC<{
   onSaveNote,
   onDeleteNote,
   onNavigateVerse,
+  onOpenWordStudy,
   onOpenTopic,
 }) => {
   const [search, setSearch] = useState('');
@@ -835,6 +924,7 @@ export const PersonalNotesView: React.FC<{
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
           <input
             type="search"
+            autoComplete="off"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search notes..."
@@ -842,7 +932,7 @@ export const PersonalNotesView: React.FC<{
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-1.5 min-w-0 safe-bottom-scroll">
+        <div className="flex-1 overflow-y-auto space-y-2 min-w-0 safe-bottom-scroll">
           {filtered.map((n) => (
             <button
               key={n.id}
@@ -851,16 +941,21 @@ export const PersonalNotesView: React.FC<{
                 onSelectNote(n.id);
                 setMobileShowDetail(true);
               }}
-              className={`w-full text-left p-3 rounded-xl border cursor-pointer ${
+              className={`w-full text-left p-3 rounded-xl border cursor-pointer space-y-1 ${
                 active?.id === n.id
                   ? 'bg-[var(--bg-selected)] border-[var(--border-selected)]'
-                  : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                  : 'bg-[var(--bg-card)] border-[var(--border-warm)] hover:border-[var(--bronze-btn)]'
               }`}
             >
-              <div className="text-xs font-bold text-[var(--ink-primary)] truncate">{n.title}</div>
-              <div className="text-xs text-[var(--ink-secondary)] mt-0.5 truncate">
+              <div className="text-xs font-bold text-[var(--ink-primary)] break-words leading-snug">{n.title}</div>
+              <div className="text-[11px] text-[var(--ink-secondary)]">
                 {n.folder} · {n.linkedRefs.length} refs · rev {n.revision}
               </div>
+              {n.content.trim() && (
+                <div className="text-[11px] text-[var(--ink-secondary)]/90 font-serif-editorial line-clamp-3 leading-snug pt-0.5 break-words">
+                  {n.content.replace(/^#+\s*/gm, '').trim()}
+                </div>
+              )}
             </button>
           ))}
         </div>
@@ -938,13 +1033,37 @@ export const PersonalNotesView: React.FC<{
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs px-1">
-                  <button type="button" onClick={() => onChangeFontSize(-1)} className="px-2 py-1 cursor-pointer">
-                    A-
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      printStudyDocument({
+                        title: title || active.title,
+                        subtitle: `Personal Study Note · Folder: ${folder || active.folder} · ${active.linkedRefs.length} linked scriptures`,
+                        sections: [
+                          { kind: 'markdown', content },
+                          ...(active.linkedRefs.length > 0
+                            ? [{ kind: 'chips' as const, heading: 'Linked Scriptures', items: active.linkedRefs.map(formatCanonicalRef) }]
+                            : []),
+                          ...(activeLinkedTopics.length > 0
+                            ? [{ kind: 'chips' as const, heading: 'Linked Thompson Chain Topics', items: activeLinkedTopics.map((t) => `#${t.chainNumber} ${t.name}`) }]
+                            : []),
+                        ],
+                      })
+                    }
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Print</span>
                   </button>
-                  <button type="button" onClick={() => onChangeFontSize(1)} className="px-2 py-1 cursor-pointer font-bold">
-                    A+
-                  </button>
+                  <div className="flex items-center gap-1 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] text-xs px-1">
+                    <button type="button" onClick={() => onChangeFontSize(-1)} className="px-2 py-1 cursor-pointer">
+                      A-
+                    </button>
+                    <button type="button" onClick={() => onChangeFontSize(1)} className="px-2 py-1 cursor-pointer font-bold">
+                      A+
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -963,7 +1082,14 @@ export const PersonalNotesView: React.FC<{
             <div className="flex-1 overflow-y-auto min-w-0">
               {previewMode ? (
                 <div className="px-4 sm:px-8 pt-4 sm:pt-8 safe-bottom-scroll min-w-0">
-                  <RichEditorialPreview content={content} fontSize={fontSize} onNavigateVerse={onNavigateVerse} />
+                  <RichEditorialPreview
+                    content={content}
+                    fontSize={fontSize}
+                    onNavigateVerse={onNavigateVerse}
+                    onOpenWordStudy={onOpenWordStudy}
+                    topics={topics}
+                    onOpenTopic={onOpenTopic}
+                  />
                 </div>
               ) : (
                 <textarea
@@ -1001,6 +1127,7 @@ export const ResearchLibraryView: React.FC<{
   onQueueUploadFiles: (files: FileList) => void;
   onDeleteDoc: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
+  onOpenWordStudy: (strongs: string) => void;
   onOpenTopic: (topicId: string) => void;
   onAskLocalAI: (prompt: string) => void;
 }> = ({
@@ -1014,6 +1141,7 @@ export const ResearchLibraryView: React.FC<{
   onQueueUploadFiles,
   onDeleteDoc,
   onNavigateVerse,
+  onOpenWordStudy,
   onOpenTopic,
   onAskLocalAI,
 }) => {
@@ -1108,6 +1236,7 @@ export const ResearchLibraryView: React.FC<{
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
           <input
             type="search"
+            autoComplete="off"
             value={librarySearch}
             onChange={(e) => setLibrarySearch(e.target.value)}
             placeholder="Search all library documents..."
@@ -1169,6 +1298,24 @@ export const ResearchLibraryView: React.FC<{
                   <button
                     type="button"
                     onClick={() =>
+                      printStudyDocument({
+                        title: active.title,
+                        subtitle: `${active.fileName} · ${active.pageCount} page(s) · Research Library`,
+                        sections: [
+                          { kind: 'markdown', content: active.extractedText },
+                          ...(active.linkedRefs.length > 0
+                            ? [{ kind: 'chips' as const, heading: 'Linked Scriptures', items: active.linkedRefs.map(formatCanonicalRef) }]
+                            : []),
+                        ],
+                      })
+                    }
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Print
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
                       onAskLocalAI(
                         `Summarize the biblical themes and key Scripture references in my library document '${active.title}'. Excerpt:\n${active.extractedText.slice(0, 1200)}`
                       )
@@ -1212,6 +1359,7 @@ export const ResearchLibraryView: React.FC<{
                     <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
                     <input
                       type="search"
+                      autoComplete="off"
                       value={inDocSearch}
                       onChange={(e) => setInDocSearch(e.target.value)}
                       placeholder="Find in document..."
@@ -1256,6 +1404,9 @@ export const ResearchLibraryView: React.FC<{
                     highlightQuery={activeQuery}
                     filterMatchesOnly={matchesOnly}
                     onNavigateVerse={onNavigateVerse}
+                    onOpenWordStudy={onOpenWordStudy}
+                    topics={topics}
+                    onOpenTopic={onOpenTopic}
                   />
                 ) : (
                   <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[var(--ink-primary)] overflow-x-auto">
@@ -1394,6 +1545,7 @@ export const WordStudiesView: React.FC<{
 
         <input
           type="search"
+          autoComplete="off"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search Strong's (G2962, H430, grace, lord)..."
@@ -1471,6 +1623,38 @@ export const WordStudiesView: React.FC<{
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      printStudyDocument({
+                        title: `${active.originalScript} (${active.strongsNumber}) — ${active.transliteration}`,
+                        subtitle: `${active.language} Lexicon · ${totalOccurrences.toLocaleString()} exact occurrences in ${rawOccs.length.toLocaleString()} verses`,
+                        sections: [
+                          {
+                            kind: 'meta',
+                            heading: 'Lexical Summary',
+                            items: [
+                              { label: 'Short Definition', value: active.shortDefinition },
+                              { label: 'Full Definition', value: active.fullDefinition || '' },
+                              { label: 'Root / Derivation', value: active.rootWord || '' },
+                              { label: 'Pronunciation', value: active.pronunciation || '' },
+                            ],
+                          },
+                          {
+                            kind: 'verses',
+                            heading: `Scripture Occurrences (${sortedOccVerses.length}${bookFilter !== 'ALL' ? ` in ${BOOK_BY_ID[bookFilter]?.name || bookFilter}` : ''})`,
+                            items: sortedOccVerses.slice(0, 150).map(({ cid, cnt }) => ({
+                              ref: `${formatCanonicalRef(cid)}${cnt > 1 ? ` (${cnt}×)` : ''}`,
+                              text: getVerseTextSync(primaryTranslation, cid) || '(Open in Bible Reader)',
+                            })),
+                          },
+                        ],
+                      })
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Print
+                  </button>
                   <button
                     type="button"
                     onClick={() => onAddNoteForWord(active, sortedOccVerses.slice(0, 6).map((v) => v.cid))}
@@ -1735,6 +1919,7 @@ export const SermonsView: React.FC<{
   mobileInitialDetail?: boolean;
   onSelectSermon?: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
+  onOpenWordStudy: (strongs: string) => void;
   onOpenTopic: (topicId: string) => void;
   onCreateAndOpenTopic: (name: string, seedVerses: string[]) => Promise<void>;
   onJournalSermon: (s: SermonItem) => void;
@@ -1747,6 +1932,7 @@ export const SermonsView: React.FC<{
   mobileInitialDetail = false,
   onSelectSermon,
   onNavigateVerse,
+  onOpenWordStudy,
   onOpenTopic,
   onCreateAndOpenTopic,
   onJournalSermon,
@@ -2069,6 +2255,7 @@ export const SermonsView: React.FC<{
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--ink-secondary)]" />
           <input
             type="search"
+            autoComplete="off"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
@@ -2229,6 +2416,45 @@ export const SermonsView: React.FC<{
                   <h1 className="font-serif-editorial text-2xl sm:text-3xl font-bold break-words">{active.title}</h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const secs: Array<Parameters<typeof printStudyDocument>[0]['sections'][number]> = [];
+                      if (active.refs.length > 0) {
+                        secs.push({ kind: 'chips', heading: 'Scripture Passages', items: active.refs.map(formatCanonicalRef) });
+                      }
+                      if (active.topics.length > 0) {
+                        secs.push({ kind: 'chips', heading: 'Sermon Topics', items: active.topics.map((t) => `#${t}`) });
+                      }
+                      if (active.summary || active.description) {
+                        secs.push({ kind: 'markdown', heading: 'Sermon Summary', content: [active.summary, active.description !== active.summary ? active.description : ''].filter(Boolean).join('\n\n') });
+                      }
+                      if (active.outline.length > 0) {
+                        secs.push({
+                          kind: 'markdown',
+                          heading: 'Sermon Outline',
+                          content: active.outline.map((sec) => `### ${sec.heading}\n${sec.points.map((pt) => `- ${pt}`).join('\n')}`).join('\n\n'),
+                        });
+                      }
+                      if (active.quotes.length > 0) {
+                        secs.push({ kind: 'list', heading: 'Notable Quotes', items: active.quotes.map((q) => `"${q}"`) });
+                      }
+                      if (active.applicationPoints.length > 0) {
+                        secs.push({ kind: 'list', heading: 'Application', items: active.applicationPoints });
+                      }
+                      if (transcript && showTranscript) {
+                        secs.push({ kind: 'markdown', heading: 'Full Transcript', content: transcript });
+                      }
+                      printStudyDocument({
+                        title: active.title,
+                        subtitle: `${active.speaker}${active.duration ? ` · ${active.duration}` : ''} · Sermons Archive`,
+                        sections: secs,
+                      });
+                    }}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] text-xs font-bold cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Print
+                  </button>
                   <button
                     type="button"
                     onClick={() => onJournalSermon(active)}
@@ -2427,6 +2653,7 @@ export const SermonsView: React.FC<{
                         <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
                         <input
                           type="search"
+                          autoComplete="off"
                           value={transcriptSearch}
                           onChange={(e) => setTranscriptSearch(e.target.value)}
                           placeholder="Find in transcript..."
@@ -2456,6 +2683,7 @@ export const SermonsView: React.FC<{
                       fontSize={fontSize}
                       highlightQuery={transcriptSearch}
                       onNavigateVerse={onNavigateVerse}
+                      onOpenWordStudy={onOpenWordStudy}
                     />
                   )
                 ) : (

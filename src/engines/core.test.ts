@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   extractScriptureReferences,
   findScriptureRefSpans,
+  findStrongsRefSpans,
   formatCanonicalRef,
   parseVerseEmbeddedReferences,
   validateScriptureReferences,
@@ -189,5 +190,15 @@ describe('IHS Nexus 360 Web Core Engines', () => {
       expect(aligned[0].alignments).toEqual(['left', 'center', 'right']);
       expect(aligned[0].rows[0]).toEqual(['Daniel', 'Daniel 2:31', '12']);
     }
+  });
+
+  it('detects clickable Hebrew (H#) and Greek (G#) Strong’s links in notes cleanly', () => {
+    const spans = findStrongsRefSpans('Compare chesed (H2617 / H#0430) with charis (G5485) and Abba (G0005), ignore H99999 and 5G.');
+    expect(spans.map((s) => ({ raw: s.raw, sn: s.strongsNumber }))).toEqual([
+      { raw: 'H2617', sn: 'H2617' },
+      { raw: 'H#0430', sn: 'H430' },
+      { raw: 'G5485', sn: 'G5485' },
+      { raw: 'G0005', sn: 'G5' },
+    ]);
   });
 });

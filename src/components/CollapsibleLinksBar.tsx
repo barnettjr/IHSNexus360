@@ -167,6 +167,7 @@ export const CollapsibleLinksBar: React.FC<Props> = ({
                 <Search className="w-3 h-3 absolute left-2.5 top-2 text-[var(--ink-secondary)]" />
                 <input
                   type="search"
+                  autoComplete="off"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Filter references or topics (e.g. Daniel, Rev)..."
