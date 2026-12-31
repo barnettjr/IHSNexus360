@@ -192,12 +192,16 @@ export function mapCustomEventToSynchronology(ev: BiblicalEvent): SynchronologyE
   };
 }
 
+const SYNC_DATA_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
+
 export async function loadSynchronologyEntries(): Promise<SynchronologyEntry[]> {
   if (!baseSynchronologyCache) {
     const controller = new AbortController();
     const timer = globalThis.setTimeout(() => controller.abort(), 18000);
     try {
-      const res = await fetch('./data/synchronology.json', { signal: controller.signal });
+      const res = await fetch(`./data/synchronology.json?v=${encodeURIComponent(SYNC_DATA_VERSION)}`, {
+        signal: controller.signal,
+      });
       if (!res.ok) throw new Error(`Failed to load synchronology.json (${res.status})`);
       baseSynchronologyCache = (await res.json()) as SynchronologyEntry[];
     } finally {
@@ -374,10 +378,12 @@ export function getContemporariesForPerson(
   personName: string,
   entries: SynchronologyEntry[],
   mode: ChronologyMode = 'historical',
-  personId?: string
+  personId?: string,
+  personAlts: string[] = []
 ): PersonSynchronologySummary {
   const fullLower = personName.trim().toLowerCase();
   const base = normalizeEntityBaseName(personName);
+  const altLowers = new Set(personAlts.map((a) => a.trim().toLowerCase()).filter((a) => a.length >= 3));
   if ((!fullLower || fullLower.length < 2) && !personId) {
     return {
       matchedEntries: [],
@@ -401,6 +407,7 @@ export function getContemporariesForPerson(
     return e.people.some((p) => {
       const pl = p.trim().toLowerCase();
       if (pl === fullLower) return true;
+      if (altLowers.has(pl)) return true;
       // Only allow base-name fallback when NO personId was supplied (e.g. quick text lookup)
       if (!personId) {
         const pb = normalizeEntityBaseName(p);
@@ -423,17 +430,21 @@ export function getContemporariesForPerson(
     };
   }
 
-  // Prefer the person's primary biographical entry (patriarch/king/prophet/covenant/title match) to avoid over-wide empire spans
-  const focused = matchedEntries.filter(
+  // Prefer entries directly titled after this person (e.g. Jesus Christ -> Incarnation & Ministry 5 BC–AD 30, not Herod 37–4 BC!)
+  const nameTokens = base.split(/\s+/).filter((t) => t.length >= 4);
+  const titleMatched = matchedEntries.filter((e) => {
+    const tl = e.title.toLowerCase();
+    return tl.includes(base) || nameTokens.some((tok) => new RegExp(`\\b${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(tl));
+  });
+  const bioStreams = matchedEntries.filter(
     (e) =>
-      e.title.toLowerCase().includes(base) ||
       e.stream === 'covenant' ||
       e.stream === 'patriarchs' ||
       e.stream === 'israel_judah' ||
       e.stream === 'northern_israel' ||
       e.stream === 'prophets'
   );
-  const spanSource = focused.length > 0 ? focused : matchedEntries;
+  const spanSource = titleMatched.length > 0 ? titleMatched : bioStreams.length > 0 ? bioStreams : matchedEntries;
 
   const ussherStart = Math.min(...spanSource.map((e) => e.ussherStart));
   const ussherEnd = Math.max(...spanSource.map((e) => e.ussherEnd));
@@ -484,7 +495,7 @@ export function getContemporariesForPerson(
   }
 
   return {
-    matchedEntries: spanSource.sort((a, b) => getYearBounds(a, mode).start - getYearBounds(b, mode).start),
+    matchedEntries: matchedEntries.sort((a, b) => getYearBounds(a, mode).start - getYearBounds(b, mode).start),
     ussherSpan: { start: ussherStart, end: ussherEnd },
     historicalSpan: { start: historicalStart, end: historicalEnd },
     anchorYear,

@@ -822,7 +822,7 @@ export const PeopleView: React.FC<{
 
               {/* Adams Synchronology, Ruling Empires & Biblical Contemporaries */}
               {(() => {
-                const sync = getContemporariesForPerson(active.name, syncEntries, 'historical', active.id);
+                const sync = getContemporariesForPerson(active.name, syncEntries, 'historical', active.id, active.alt || []);
                 if (sync.matchedEntries.length === 0) return null;
                 return (
                   <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0">
@@ -879,6 +879,35 @@ export const PeopleView: React.FC<{
                         </span>
                       ))}
                     </div>
+
+                    {sync.matchedEntries.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase text-[var(--ink-secondary)]">
+                          Stream of Time Records ({sync.matchedEntries.length})
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {sync.matchedEntries.slice(0, 8).map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() =>
+                                onOpenTimelineAtYear?.(
+                                  Math.round((item.historicalStart + item.historicalEnd) / 2),
+                                  item.id
+                                )
+                              }
+                              className="text-xs px-2.5 py-1 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer text-left"
+                              style={{ borderLeftWidth: 3, borderLeftColor: STREAM_BY_ID[item.stream].color }}
+                            >
+                              <span className="font-bold">{item.title}</span>
+                              <span className="text-[10px] font-mono text-[var(--ink-secondary)] ml-1.5">
+                                ({formatYearRange(item.historicalStart, item.historicalEnd)})
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {sync.rulingEmpires.length > 0 && (
                       <div className="space-y-1.5">
@@ -1811,7 +1840,7 @@ export const KnowledgeGraphView: React.FC<{
             }
           }
           if (allSync.length > 0) {
-            const pSync = getContemporariesForPerson(person.name, allSync, 'historical', person.id);
+            const pSync = getContemporariesForPerson(person.name, allSync, 'historical', person.id, person.alt || []);
             for (const c of pSync.contemporaries.slice(0, 6)) {
               const cp = (c.personId ? personById.get(c.personId) : undefined) || personByName.get(c.name.toLowerCase());
               if (cp) addPersonNode(cp, `Contemporary · ${c.yearRange}`);

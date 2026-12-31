@@ -35,11 +35,16 @@ let sermonsSpeakerCountCache = 0;
 let sermonsTopicCountCache = 0;
 const sermonTranscriptBucketCache = new Map<number, Record<string, string>>();
 
+const DATA_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
+
 async function fetchJson<T>(relativePath: string): Promise<T> {
   const controller = new AbortController();
   const timer = globalThis.setTimeout(() => controller.abort(), 18000);
   try {
-    const res = await fetch(`./data/${relativePath}`, { signal: controller.signal });
+    const sep = relativePath.includes('?') ? '&' : '?';
+    const res = await fetch(`./data/${relativePath}${sep}v=${encodeURIComponent(DATA_VERSION)}`, {
+      signal: controller.signal,
+    });
     if (!res.ok) throw new Error(`Failed to load ./data/${relativePath} (${res.status})`);
     return (await res.json()) as T;
   } finally {

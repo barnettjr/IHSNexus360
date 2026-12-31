@@ -549,7 +549,18 @@
       "Simon Peter",
       "John the Apostle",
       "James (Son of Zebedee)",
+      "Andrew",
+      "Matthew",
+      "Philip the Apostle",
+      "Thomas",
+      "Bartholomew",
+      "James (Son of Alphaeus)",
+      "Judas Iscariot",
       "Mary Magdalene",
+      "Lazarus of Bethany",
+      "Martha",
+      "Mary (sister of Lazarus)",
+      "Nicodemus",
       "Pontius Pilate",
       "Caiaphas"
     ],
@@ -574,7 +585,18 @@
       "Simon Peter": "peter_2745",
       "John the Apostle": "john_1677",
       "James (Son of Zebedee)": "james_717",
+      "Andrew": "andrew_264",
+      "Matthew": "matthew_1971",
+      "Philip the Apostle": "philip_2344",
+      "Thomas": "thomas_2851",
+      "Bartholomew": "bartholomew_405",
+      "James (Son of Alphaeus)": "james_718",
+      "Judas Iscariot": "judas_1760",
       "Mary Magdalene": "mary_1943",
+      "Lazarus of Bethany": "lazarus_1812",
+      "Martha": "martha_1937",
+      "Mary (sister of Lazarus)": "mary_1939",
+      "Nicodemus": "nicodemus_2204",
       "Pontius Pilate": "pilate_2365",
       "Caiaphas": "caiaphas_532"
     }
@@ -5684,6 +5706,7 @@
     "people": [
       "Tiberius",
       "Pontius Pilate",
+      "Herod Antipas",
       "Jesus Christ",
       "John the Baptist",
       "Caiaphas"
@@ -5702,6 +5725,7 @@
     "personLinks": {
       "Tiberius": "tiberius_2852",
       "Pontius Pilate": "pilate_2365",
+      "Herod Antipas": "herod_1505",
       "Jesus Christ": "jesus_905",
       "John the Baptist": "john_1676",
       "Caiaphas": "caiaphas_532"

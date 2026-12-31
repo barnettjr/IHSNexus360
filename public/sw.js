@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ihs-nexus-360-v1.8.2';
+const CACHE_NAME = 'ihs-nexus-360-v1.8.3';
 const APP_SHELL = ['./manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -33,9 +33,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigations so new GitHub Pages deployments always load immediately!
+  // Network-first for HTML navigations & mutable research JSONs (people/synchronology/timeline)
+  // so updated deployments always load fresh data immediately while falling back to cache offline!
   const isHtmlNav = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
-  if (isHtmlNav) {
+  const isMutableData =
+    url.pathname.endsWith('/data/people.json') ||
+    url.pathname.endsWith('/data/synchronology.json') ||
+    url.pathname.endsWith('/data/timeline.json');
+  if (isHtmlNav || isMutableData) {
     event.respondWith(
       fetch(req)
         .then((resp) => {

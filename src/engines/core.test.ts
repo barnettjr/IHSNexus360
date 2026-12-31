@@ -302,11 +302,13 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     expect((jesusChrist.rels || []).some((r) => r.id === 'mary_1938')).toBe(true);
     expect((jesusChrist.rels || []).some((r) => r.id === 'john_1677')).toBe(true);
 
-    const jesusChristSync = getContemporariesForPerson(jesusChrist.name, entries, 'historical', jesusChrist.id);
-    const jesusJustusSync = getContemporariesForPerson(jesusJustus.name, entries, 'historical', jesusJustus.id);
+    const jesusChristSync = getContemporariesForPerson(jesusChrist.name, entries, 'historical', jesusChrist.id, jesusChrist.alt || []);
+    const jesusJustusSync = getContemporariesForPerson(jesusJustus.name, entries, 'historical', jesusJustus.id, jesusJustus.alt || []);
     expect(jesusChristSync.matchedEntries.some((e) => e.id === 'cov-incarnation')).toBe(true);
     expect(jesusChristSync.matchedEntries.some((e) => e.id === 'cov-ministry-cross')).toBe(true);
+    expect(jesusChristSync.historicalSpan).toEqual({ start: -5, end: 30 });
     expect(jesusChristSync.contemporaries.some((c) => c.personId === 'mary_1938')).toBe(true);
+    expect(jesusChristSync.contemporaries.some((c) => c.personId === 'lazarus_1812')).toBe(true);
     expect(jesusJustusSync.matchedEntries.length).toBe(0);
 
     // 2. Searching "jesus" ranks Jesus Christ #1 above Jesus (Justus)
