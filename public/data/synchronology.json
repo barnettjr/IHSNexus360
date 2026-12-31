@@ -31,7 +31,11 @@
       "Fall of Man",
       "Messiah",
       "Redemption"
-    ]
+    ],
+    "personLinks": {
+      "Adam": "adam_78",
+      "Eve": "eve_1231"
+    }
   },
   {
     "id": "cov-abel-seth",
@@ -67,7 +71,14 @@
       "Faith",
       "Worship",
       "Sacrifice"
-    ]
+    ],
+    "personLinks": {
+      "Abel": "abel_13",
+      "Cain": "cain_533",
+      "Seth": "seth_2504",
+      "Adam": "adam_78",
+      "Eve": "eve_1231"
+    }
   },
   {
     "id": "cov-noahic",
@@ -103,7 +114,13 @@
       "Covenant",
       "Judgment",
       "Salvation"
-    ]
+    ],
+    "personLinks": {
+      "Noah": "noah_2210",
+      "Shem": "shem_2613",
+      "Ham": "ham_1359",
+      "Japheth": "japheth_726"
+    }
   },
   {
     "id": "cov-babel",
@@ -137,7 +154,11 @@
       "Pride",
       "Nations",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Nimrod": "nimrod_2206",
+      "Peleg": "peleg_2308"
+    }
   },
   {
     "id": "cov-abrahamic",
@@ -163,7 +184,7 @@
     "people": [
       "Abraham",
       "Sarah",
-      "Melchizedek",
+      "Melchisedec",
       "Lot",
       "Isaac"
     ],
@@ -181,7 +202,14 @@
       "Faith",
       "Justification",
       "Blessing"
-    ]
+    ],
+    "personLinks": {
+      "Abraham": "abraham_58",
+      "Sarah": "sarah_2473",
+      "Melchisedec": "melchisedec_1991",
+      "Lot": "lot_1830",
+      "Isaac": "isaac_616"
+    }
   },
   {
     "id": "cov-scepter-judah",
@@ -202,9 +230,9 @@
       "REV.5.5"
     ],
     "people": [
-      "Jacob",
-      "Judah",
-      "Joseph"
+      "Jacob (Israel)",
+      "Judah (patriarch)",
+      "Joseph (son of Jacob)"
     ],
     "places": [
       "Goshen",
@@ -216,7 +244,12 @@
       "Messiah",
       "Prophecy",
       "Kingdom of God"
-    ]
+    ],
+    "personLinks": {
+      "Jacob (Israel)": "israel_682",
+      "Judah (patriarch)": "judah_1751",
+      "Joseph (son of Jacob)": "joseph_1710"
+    }
   },
   {
     "id": "cov-sinai",
@@ -259,7 +292,14 @@
       "Covenant",
       "Tabernacle",
       "Deliverance"
-    ]
+    ],
+    "personLinks": {
+      "Moses": "moses_2108",
+      "Aaron": "aaron_1",
+      "Miriam": "miriam_2087",
+      "Joshua": "joshua_1727",
+      "Caleb": "caleb_537"
+    }
   },
   {
     "id": "cov-davidic",
@@ -296,7 +336,12 @@
       "Covenant",
       "Messiah",
       "Kingdom of God"
-    ]
+    ],
+    "personLinks": {
+      "David": "david_994",
+      "Nathan": "nathan_2153",
+      "Solomon": "solomon_2762"
+    }
   },
   {
     "id": "cov-first-temple",
@@ -331,7 +376,11 @@
       "Temple",
       "Worship",
       "Glory of God"
-    ]
+    ],
+    "personLinks": {
+      "Solomon": "solomon_2762",
+      "Hiram": "hiram_1532"
+    }
   },
   {
     "id": "cov-new-promise",
@@ -368,7 +417,12 @@
       "Prophecy",
       "Messiah",
       "End Times"
-    ]
+    ],
+    "personLinks": {
+      "Jeremiah": "jeremiah_853",
+      "Ezekiel": "ezekiel_1237",
+      "Daniel": "daniel_975"
+    }
   },
   {
     "id": "cov-second-temple",
@@ -393,7 +447,7 @@
     "people": [
       "Zerubbabel",
       "Haggai",
-      "Zechariah",
+      "Zechariah (son of Berechiah)",
       "Ezra",
       "Nehemiah"
     ],
@@ -408,7 +462,14 @@
       "Temple",
       "Revival",
       "Prayer"
-    ]
+    ],
+    "personLinks": {
+      "Zerubbabel": "zerubbabel_3054",
+      "Haggai": "haggai_1349",
+      "Zechariah (son of Berechiah)": "zechariah_3016",
+      "Ezra": "ezra_1245",
+      "Nehemiah": "nehemiah_2172"
+    }
   },
   {
     "id": "cov-incarnation",
@@ -432,11 +493,11 @@
       "MIC.5.2"
     ],
     "people": [
-      "Jesus",
-      "Mary",
-      "Joseph",
-      "Herod",
-      "Caesar Augustus",
+      "Jesus Christ",
+      "Mary (Mother of Jesus)",
+      "Joseph (Mary's Husband)",
+      "Herod the Great",
+      "Augustus",
       "John the Baptist"
     ],
     "places": [
@@ -452,7 +513,15 @@
       "Messiah",
       "Prophecy",
       "Kingdom of God"
-    ]
+    ],
+    "personLinks": {
+      "Jesus Christ": "jesus_905",
+      "Mary (Mother of Jesus)": "mary_1938",
+      "Joseph (Mary's Husband)": "joseph_1715",
+      "Herod the Great": "herod_1504",
+      "Augustus": "augustus_366",
+      "John the Baptist": "john_1676"
+    }
   },
   {
     "id": "cov-ministry-cross",
@@ -476,10 +545,10 @@
       "ROM.5.8"
     ],
     "people": [
-      "Jesus",
-      "Peter",
-      "John",
-      "James",
+      "Jesus Christ",
+      "Simon Peter",
+      "John the Apostle",
+      "James (Son of Zebedee)",
       "Mary Magdalene",
       "Pontius Pilate",
       "Caiaphas"
@@ -499,7 +568,16 @@
       "Salvation",
       "Grace",
       "Kingdom of God"
-    ]
+    ],
+    "personLinks": {
+      "Jesus Christ": "jesus_905",
+      "Simon Peter": "peter_2745",
+      "John the Apostle": "john_1677",
+      "James (Son of Zebedee)": "james_717",
+      "Mary Magdalene": "mary_1943",
+      "Pontius Pilate": "pilate_2365",
+      "Caiaphas": "caiaphas_532"
+    }
   },
   {
     "id": "cov-pentecost-stephen",
@@ -522,9 +600,9 @@
       "ACT.11.26"
     ],
     "people": [
-      "Peter",
+      "Simon Peter",
       "Stephen",
-      "Philip",
+      "Philip the Evangelist",
       "Paul",
       "Barnabas",
       "Cornelius"
@@ -543,7 +621,15 @@
       "Church",
       "Grace",
       "Mission"
-    ]
+    ],
+    "personLinks": {
+      "Simon Peter": "peter_2745",
+      "Stephen": "stephen_2802",
+      "Philip the Evangelist": "philip_2347",
+      "Paul": "paul_2479",
+      "Barnabas": "barnabas_1722",
+      "Cornelius": "cornelius_956"
+    }
   },
   {
     "id": "cov-paul-missions",
@@ -573,7 +659,7 @@
       "Luke",
       "Priscilla",
       "Aquila",
-      "James"
+      "James (Brother of Jesus)"
     ],
     "places": [
       "Antioch",
@@ -591,7 +677,17 @@
       "Grace",
       "Gospel",
       "Church"
-    ]
+    ],
+    "personLinks": {
+      "Paul": "paul_2479",
+      "Barnabas": "barnabas_1722",
+      "Silas": "silas_2740",
+      "Timothy": "timotheus_2863",
+      "Luke": "luke_1836",
+      "Priscilla": "priscilla_2370",
+      "Aquila": "aquila_279",
+      "James (Brother of Jesus)": "james_719"
+    }
   },
   {
     "id": "cov-rome-patmos",
@@ -616,8 +712,8 @@
     "people": [
       "Paul",
       "Luke",
-      "Peter",
-      "John",
+      "Simon Peter",
+      "John the Apostle",
       "Timothy",
       "Titus"
     ],
@@ -635,7 +731,15 @@
       "End Times",
       "Kingdom of God",
       "Victory"
-    ]
+    ],
+    "personLinks": {
+      "Paul": "paul_2479",
+      "Luke": "luke_1836",
+      "Simon Peter": "peter_2745",
+      "John the Apostle": "john_1677",
+      "Timothy": "timotheus_2863",
+      "Titus": "titus_2869"
+    }
   },
   {
     "id": "pat-adam",
@@ -660,7 +764,7 @@
       "Adam",
       "Eve",
       "Seth",
-      "Lamech"
+      "Lamech (father of Noah)"
     ],
     "places": [
       "Eden"
@@ -669,7 +773,13 @@
     "topicKeywords": [
       "Creation",
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Adam": "adam_78",
+      "Eve": "eve_1231",
+      "Seth": "seth_2504",
+      "Lamech (father of Noah)": "lamech_1809"
+    }
   },
   {
     "id": "pat-seth",
@@ -693,14 +803,19 @@
     "people": [
       "Seth",
       "Adam",
-      "Enosh"
+      "Enos"
     ],
     "places": [],
     "lifespanYears": 912,
     "topicKeywords": [
       "Genealogy",
       "Worship"
-    ]
+    ],
+    "personLinks": {
+      "Seth": "seth_2504",
+      "Adam": "adam_78",
+      "Enos": "enos_1193"
+    }
   },
   {
     "id": "pat-enosh",
@@ -720,15 +835,20 @@
       "GEN.5.11"
     ],
     "people": [
-      "Enosh",
+      "Enos",
       "Seth",
-      "Kenan"
+      "Cainan (antediluvian patriarch)"
     ],
     "places": [],
     "lifespanYears": 905,
     "topicKeywords": [
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Enos": "enos_1193",
+      "Seth": "seth_2504",
+      "Cainan (antediluvian patriarch)": "cainan_534"
+    }
   },
   {
     "id": "pat-kenan",
@@ -748,15 +868,20 @@
       "LUK.3.37"
     ],
     "people": [
-      "Kenan",
-      "Enosh",
-      "Mahalalel"
+      "Cainan (antediluvian patriarch)",
+      "Enos",
+      "Mahalaleel (line of Seth)"
     ],
     "places": [],
     "lifespanYears": 910,
     "topicKeywords": [
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Cainan (antediluvian patriarch)": "cainan_534",
+      "Enos": "enos_1193",
+      "Mahalaleel (line of Seth)": "mahalaleel_1885"
+    }
   },
   {
     "id": "pat-mahalalel",
@@ -775,15 +900,20 @@
       "GEN.5.17"
     ],
     "people": [
-      "Mahalalel",
-      "Kenan",
+      "Mahalaleel (line of Seth)",
+      "Cainan (antediluvian patriarch)",
       "Jared"
     ],
     "places": [],
     "lifespanYears": 895,
     "topicKeywords": [
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Mahalaleel (line of Seth)": "mahalaleel_1885",
+      "Cainan (antediluvian patriarch)": "cainan_534",
+      "Jared": "jared_730"
+    }
   },
   {
     "id": "pat-jared",
@@ -803,14 +933,19 @@
     ],
     "people": [
       "Jared",
-      "Enoch",
+      "Enoch (father of Methuselah)",
       "Noah"
     ],
     "places": [],
     "lifespanYears": 962,
     "topicKeywords": [
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Jared": "jared_730",
+      "Enoch (father of Methuselah)": "enoch_1192",
+      "Noah": "noah_2210"
+    }
   },
   {
     "id": "pat-enoch",
@@ -831,7 +966,7 @@
       "JUD.1.14"
     ],
     "people": [
-      "Enoch",
+      "Enoch (father of Methuselah)",
       "Jared",
       "Methuselah",
       "Adam"
@@ -842,7 +977,13 @@
       "Faith",
       "Prophecy",
       "Holiness"
-    ]
+    ],
+    "personLinks": {
+      "Enoch (father of Methuselah)": "enoch_1192",
+      "Jared": "jared_730",
+      "Methuselah": "methuselah_2042",
+      "Adam": "adam_78"
+    }
   },
   {
     "id": "pat-methuselah",
@@ -863,8 +1004,8 @@
     ],
     "people": [
       "Methuselah",
-      "Enoch",
-      "Lamech",
+      "Enoch (father of Methuselah)",
+      "Lamech (father of Noah)",
       "Noah"
     ],
     "places": [],
@@ -873,7 +1014,13 @@
       "Genealogy",
       "Patience",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Methuselah": "methuselah_2042",
+      "Enoch (father of Methuselah)": "enoch_1192",
+      "Lamech (father of Noah)": "lamech_1809",
+      "Noah": "noah_2210"
+    }
   },
   {
     "id": "pat-lamech",
@@ -892,7 +1039,7 @@
       "GEN.5.31"
     ],
     "people": [
-      "Lamech",
+      "Lamech (father of Noah)",
       "Methuselah",
       "Noah",
       "Adam"
@@ -902,7 +1049,13 @@
     "topicKeywords": [
       "Genealogy",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Lamech (father of Noah)": "lamech_1809",
+      "Methuselah": "methuselah_2042",
+      "Noah": "noah_2210",
+      "Adam": "adam_78"
+    }
   },
   {
     "id": "pat-noah",
@@ -938,7 +1091,14 @@
       "Faith",
       "Flood",
       "Salvation"
-    ]
+    ],
+    "personLinks": {
+      "Noah": "noah_2210",
+      "Shem": "shem_2613",
+      "Ham": "ham_1359",
+      "Japheth": "japheth_726",
+      "Terah": "terah_2841"
+    }
   },
   {
     "id": "pat-shem",
@@ -961,7 +1121,7 @@
     "people": [
       "Shem",
       "Noah",
-      "Arpachshad",
+      "Arphaxad",
       "Abraham",
       "Isaac"
     ],
@@ -973,7 +1133,14 @@
     "topicKeywords": [
       "Genealogy",
       "Blessing"
-    ]
+    ],
+    "personLinks": {
+      "Shem": "shem_2613",
+      "Noah": "noah_2210",
+      "Arphaxad": "arphaxad_312",
+      "Abraham": "abraham_58",
+      "Isaac": "isaac_616"
+    }
   },
   {
     "id": "pat-arpachshad",
@@ -993,9 +1160,9 @@
       "GEN.11.13"
     ],
     "people": [
-      "Arpachshad",
+      "Arphaxad",
       "Shem",
-      "Shelah"
+      "Salah"
     ],
     "places": [
       "Ur"
@@ -1003,7 +1170,12 @@
     "lifespanYears": 438,
     "topicKeywords": [
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Arphaxad": "arphaxad_312",
+      "Shem": "shem_2613",
+      "Salah": "salah_2455"
+    }
   },
   {
     "id": "pat-shelah",
@@ -1022,15 +1194,20 @@
       "GEN.11.15"
     ],
     "people": [
-      "Shelah",
-      "Arpachshad",
-      "Eber"
+      "Salah",
+      "Arphaxad",
+      "Eber (Heber)"
     ],
     "places": [],
     "lifespanYears": 433,
     "topicKeywords": [
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Salah": "salah_2455",
+      "Arphaxad": "arphaxad_312",
+      "Eber (Heber)": "eber_1030"
+    }
   },
   {
     "id": "pat-eber",
@@ -1050,8 +1227,8 @@
       "GEN.11.17"
     ],
     "people": [
-      "Eber",
-      "Shelah",
+      "Eber (Heber)",
+      "Salah",
       "Peleg",
       "Abraham"
     ],
@@ -1061,7 +1238,13 @@
     "lifespanYears": 464,
     "topicKeywords": [
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Eber (Heber)": "eber_1030",
+      "Salah": "salah_2455",
+      "Peleg": "peleg_2308",
+      "Abraham": "abraham_58"
+    }
   },
   {
     "id": "pat-peleg",
@@ -1082,7 +1265,7 @@
     ],
     "people": [
       "Peleg",
-      "Eber",
+      "Eber (Heber)",
       "Reu"
     ],
     "places": [
@@ -1093,7 +1276,12 @@
     "topicKeywords": [
       "Genealogy",
       "Nations"
-    ]
+    ],
+    "personLinks": {
+      "Peleg": "peleg_2308",
+      "Eber (Heber)": "eber_1030",
+      "Reu": "reu_2428"
+    }
   },
   {
     "id": "pat-reu-serug",
@@ -1116,7 +1304,7 @@
       "Reu",
       "Serug",
       "Peleg",
-      "Nahor"
+      "Nahor (father of Terah)"
     ],
     "places": [
       "Ur"
@@ -1124,7 +1312,13 @@
     "lifespanYears": 239,
     "topicKeywords": [
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Reu": "reu_2428",
+      "Serug": "serug_2503",
+      "Peleg": "peleg_2308",
+      "Nahor (father of Terah)": "nahor_2142"
+    }
   },
   {
     "id": "pat-nahor-terah",
@@ -1145,7 +1339,7 @@
       "JOS.24.2"
     ],
     "people": [
-      "Nahor",
+      "Nahor (father of Terah)",
       "Terah",
       "Abraham",
       "Lot",
@@ -1158,7 +1352,14 @@
     "lifespanYears": 205,
     "topicKeywords": [
       "Genealogy"
-    ]
+    ],
+    "personLinks": {
+      "Nahor (father of Terah)": "nahor_2142",
+      "Terah": "terah_2841",
+      "Abraham": "abraham_58",
+      "Lot": "lot_1830",
+      "Sarah": "sarah_2473"
+    }
   },
   {
     "id": "pat-abraham",
@@ -1185,9 +1386,9 @@
       "Abraham",
       "Sarah",
       "Lot",
-      "Ishmael",
+      "Ishmael (Son of Hagar)",
       "Isaac",
-      "Melchizedek"
+      "Melchisedec"
     ],
     "places": [
       "Ur",
@@ -1202,7 +1403,15 @@
       "Faith",
       "Covenant",
       "Obedience"
-    ]
+    ],
+    "personLinks": {
+      "Abraham": "abraham_58",
+      "Sarah": "sarah_2473",
+      "Lot": "lot_1830",
+      "Ishmael (Son of Hagar)": "ishmael_630",
+      "Isaac": "isaac_616",
+      "Melchisedec": "melchisedec_1991"
+    }
   },
   {
     "id": "pat-job",
@@ -1226,10 +1435,10 @@
     ],
     "people": [
       "Job",
-      "Eliphaz",
-      "Bildad",
-      "Zophar",
-      "Elihu"
+      "Eliphaz the Temanite",
+      "Bildad the Shuhite",
+      "Zophar the Naamathite",
+      "Elihu (friend of Job)"
     ],
     "places": [
       "Uz"
@@ -1240,7 +1449,14 @@
       "Wisdom",
       "Faith",
       "Redemption"
-    ]
+    ],
+    "personLinks": {
+      "Job": "job_1639",
+      "Eliphaz the Temanite": "eliphaz_1145",
+      "Bildad the Shuhite": "bildad_499",
+      "Zophar the Naamathite": "zophar_3105",
+      "Elihu (friend of Job)": "elihu_1130"
+    }
   },
   {
     "id": "pat-isaac",
@@ -1263,8 +1479,8 @@
     "people": [
       "Isaac",
       "Rebekah",
-      "Esau",
-      "Jacob",
+      "Esau (Edom)",
+      "Jacob (Israel)",
       "Abraham"
     ],
     "places": [
@@ -1276,7 +1492,14 @@
     "topicKeywords": [
       "Promise",
       "Covenant"
-    ]
+    ],
+    "personLinks": {
+      "Isaac": "isaac_616",
+      "Rebekah": "rebekah_2401",
+      "Esau (Edom)": "esau_1216",
+      "Jacob (Israel)": "israel_682",
+      "Abraham": "abraham_58"
+    }
   },
   {
     "id": "pat-jacob",
@@ -1298,13 +1521,13 @@
       "GEN.49.10"
     ],
     "people": [
-      "Jacob",
+      "Jacob (Israel)",
       "Rachel",
       "Leah",
-      "Esau",
-      "Joseph",
-      "Judah",
-      "Benjamin"
+      "Esau (Edom)",
+      "Joseph (son of Jacob)",
+      "Judah (patriarch)",
+      "Benjamin (patriarch)"
     ],
     "places": [
       "Bethel",
@@ -1318,7 +1541,16 @@
       "Covenant",
       "Blessing",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Jacob (Israel)": "israel_682",
+      "Rachel": "rachel_2386",
+      "Leah": "leah_1813",
+      "Esau (Edom)": "esau_1216",
+      "Joseph (son of Jacob)": "joseph_1710",
+      "Judah (patriarch)": "judah_1751",
+      "Benjamin (patriarch)": "benjamin_463"
+    }
   },
   {
     "id": "pat-joseph",
@@ -1341,11 +1573,11 @@
       "HEB.11.22"
     ],
     "people": [
-      "Joseph",
-      "Jacob",
-      "Judah",
-      "Benjamin",
-      "Pharaoh"
+      "Joseph (son of Jacob)",
+      "Jacob (Israel)",
+      "Judah (patriarch)",
+      "Benjamin (patriarch)",
+      "Pharaoh (of Joseph)"
     ],
     "places": [
       "Dothan",
@@ -1358,7 +1590,14 @@
       "Providence",
       "Forgiveness",
       "Faith"
-    ]
+    ],
+    "personLinks": {
+      "Joseph (son of Jacob)": "joseph_1710",
+      "Jacob (Israel)": "israel_682",
+      "Judah (patriarch)": "judah_1751",
+      "Benjamin (patriarch)": "benjamin_463",
+      "Pharaoh (of Joseph)": "pharaoh_2329"
+    }
   },
   {
     "id": "pat-levi-sojourn",
@@ -1379,7 +1618,7 @@
       "GAL.3.17"
     ],
     "people": [
-      "Levi",
+      "Levi (patriarch)",
       "Amram",
       "Jochebed",
       "Aaron",
@@ -1394,7 +1633,15 @@
     "topicKeywords": [
       "Sojourn",
       "Deliverance"
-    ]
+    ],
+    "personLinks": {
+      "Levi (patriarch)": "levi_1820",
+      "Amram": "amram_242",
+      "Jochebed": "jochebed_1645",
+      "Aaron": "aaron_1",
+      "Miriam": "miriam_2087",
+      "Moses": "moses_2108"
+    }
   },
   {
     "id": "jud-moses",
@@ -1433,7 +1680,14 @@
       "Law",
       "Leadership",
       "Deliverance"
-    ]
+    ],
+    "personLinks": {
+      "Moses": "moses_2108",
+      "Aaron": "aaron_1",
+      "Miriam": "miriam_2087",
+      "Joshua": "joshua_1727",
+      "Jethro": "jethro_2431"
+    }
   },
   {
     "id": "jud-joshua",
@@ -1472,7 +1726,13 @@
       "Courage",
       "Faith",
       "Promise"
-    ]
+    ],
+    "personLinks": {
+      "Joshua": "joshua_1727",
+      "Rahab": "rahab_2388",
+      "Caleb": "caleb_537",
+      "Eleazar": "eleazar_1062"
+    }
   },
   {
     "id": "jud-othniel",
@@ -1501,7 +1761,11 @@
     "topicKeywords": [
       "Deliverance",
       "Holy Spirit"
-    ]
+    ],
+    "personLinks": {
+      "Othniel": "othniel_2259",
+      "Caleb": "caleb_537"
+    }
   },
   {
     "id": "jud-ehud-shamgar",
@@ -1530,7 +1794,11 @@
     ],
     "topicKeywords": [
       "Deliverance"
-    ]
+    ],
+    "personLinks": {
+      "Ehud": "ehud_1039",
+      "Shamgar": "shamgar_2534"
+    }
   },
   {
     "id": "jud-deborah",
@@ -1552,7 +1820,7 @@
     "people": [
       "Deborah",
       "Barak",
-      "Sisera",
+      "Sisera (army captain)",
       "Jael"
     ],
     "places": [
@@ -1563,7 +1831,13 @@
     "topicKeywords": [
       "Courage",
       "Victory"
-    ]
+    ],
+    "personLinks": {
+      "Deborah": "deborah_997",
+      "Barak": "barak_401",
+      "Sisera (army captain)": "sisera_2757",
+      "Jael": "jael_689"
+    }
   },
   {
     "id": "jud-gideon",
@@ -1594,7 +1868,11 @@
     "topicKeywords": [
       "Faith",
       "Deliverance"
-    ]
+    ],
+    "personLinks": {
+      "Gideon": "gideon_1314",
+      "Abimelech": "abimelech_41"
+    }
   },
   {
     "id": "jud-jephthah",
@@ -1623,7 +1901,10 @@
     "topicKeywords": [
       "Faith",
       "Vows"
-    ]
+    ],
+    "personLinks": {
+      "Jephthah": "jephthah_839"
+    }
   },
   {
     "id": "jud-ruth",
@@ -1657,7 +1938,13 @@
       "Redemption",
       "Faithfulness",
       "Grace"
-    ]
+    ],
+    "personLinks": {
+      "Ruth": "ruth_2450",
+      "Naomi": "naomi_2147",
+      "Boaz": "boaz_519",
+      "Obed": "obed_2228"
+    }
   },
   {
     "id": "jud-samson-eli",
@@ -1693,7 +1980,14 @@
       "Strength",
       "Prayer",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Samson": "samson_2468",
+      "Delilah": "delilah_1005",
+      "Eli": "eli_1072",
+      "Hannah": "hannah_1400",
+      "Samuel": "samuel_2469"
+    }
   },
   {
     "id": "jud-samuel-saul",
@@ -1718,7 +2012,7 @@
     "people": [
       "Samuel",
       "Saul",
-      "Jonathan",
+      "Jonathan (son of Saul)",
       "David",
       "Goliath"
     ],
@@ -1732,7 +2026,14 @@
       "Obedience",
       "Kingship",
       "Faith"
-    ]
+    ],
+    "personLinks": {
+      "Samuel": "samuel_2469",
+      "Saul": "saul_2478",
+      "Jonathan (son of Saul)": "jonathan_1692",
+      "David": "david_994",
+      "Goliath": "goliath_1327"
+    }
   },
   {
     "id": "jud-david",
@@ -1756,7 +2057,7 @@
     ],
     "people": [
       "David",
-      "Jonathan",
+      "Jonathan (son of Saul)",
       "Bathsheba",
       "Nathan",
       "Joab",
@@ -1773,7 +2074,16 @@
       "Repentance",
       "Covenant",
       "Kingship"
-    ]
+    ],
+    "personLinks": {
+      "David": "david_994",
+      "Jonathan (son of Saul)": "jonathan_1692",
+      "Bathsheba": "bathsheba_416",
+      "Nathan": "nathan_2153",
+      "Joab": "joab_1617",
+      "Absalom": "absalom_59",
+      "Solomon": "solomon_2762"
+    }
   },
   {
     "id": "jud-solomon",
@@ -1812,7 +2122,14 @@
       "Wisdom",
       "Temple",
       "Idolatry"
-    ]
+    ],
+    "personLinks": {
+      "Solomon": "solomon_2762",
+      "Queen of Sheba": "queen_of_sheba_2379",
+      "Hiram": "hiram_1532",
+      "Rehoboam": "rehoboam_2412",
+      "Jeroboam": "jeroboam_872"
+    }
   },
   {
     "id": "kju-01-rehoboam",
@@ -1845,7 +2162,13 @@
     "topicKeywords": [
       "Division",
       "Pride"
-    ]
+    ],
+    "personLinks": {
+      "Rehoboam": "rehoboam_2412",
+      "Jeroboam": "jeroboam_872",
+      "Shishak": "shishak_2712",
+      "Shemaiah": "shemaiah_2619"
+    }
   },
   {
     "id": "kju-02-abijah",
@@ -1875,7 +2198,11 @@
     "topicKeywords": [
       "Covenant",
       "Faith"
-    ]
+    ],
+    "personLinks": {
+      "Abijah": "abijah_38",
+      "Jeroboam": "jeroboam_872"
+    }
   },
   {
     "id": "kju-03-asa",
@@ -1910,7 +2237,13 @@
       "Reform",
       "Prayer",
       "Faith"
-    ]
+    ],
+    "personLinks": {
+      "Asa": "asa_318",
+      "Azariah": "azariah_379",
+      "Hanani": "hanani_1379",
+      "Baasha": "baasha_589"
+    }
   },
   {
     "id": "kju-04-jehoshaphat",
@@ -1945,7 +2278,13 @@
       "Praise",
       "Reform",
       "Law"
-    ]
+    ],
+    "personLinks": {
+      "Jehoshaphat": "jehoshaphat_808",
+      "Ahab": "ahab_113",
+      "Micaiah": "micaiah_2054",
+      "Jehoram": "jehoram_803"
+    }
   },
   {
     "id": "kju-05-jehoram",
@@ -1976,7 +2315,12 @@
     "topicKeywords": [
       "Idolatry",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Jehoram": "jehoram_803",
+      "Athaliah": "athaliah_359",
+      "Elijah": "elijah_1131"
+    }
   },
   {
     "id": "kju-06-ahaziah",
@@ -1998,7 +2342,7 @@
       "Ahaziah",
       "Athaliah",
       "Jehu",
-      "Jehoram"
+      "Joram"
     ],
     "places": [
       "Jerusalem",
@@ -2007,7 +2351,13 @@
     ],
     "topicKeywords": [
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Ahaziah": "ahaziah_121",
+      "Athaliah": "athaliah_359",
+      "Jehu": "jehu_817",
+      "Joram": "joram_804"
+    }
   },
   {
     "id": "kju-07-athaliah",
@@ -2030,7 +2380,7 @@
     "people": [
       "Athaliah",
       "Jehoiada",
-      "Joash"
+      "Joash (son of Ahaziah)"
     ],
     "places": [
       "Jerusalem"
@@ -2038,7 +2388,12 @@
     "topicKeywords": [
       "Providence",
       "Covenant"
-    ]
+    ],
+    "personLinks": {
+      "Athaliah": "athaliah_359",
+      "Jehoiada": "jehoiada_793",
+      "Joash (son of Ahaziah)": "joash_1632"
+    }
   },
   {
     "id": "kju-08-joash",
@@ -2059,9 +2414,9 @@
       "MAT.23.35"
     ],
     "people": [
-      "Joash",
+      "Joash (son of Ahaziah)",
       "Jehoiada",
-      "Zechariah"
+      "Zacharias (son of Jehoiada)"
     ],
     "places": [
       "Jerusalem"
@@ -2070,7 +2425,12 @@
       "Temple",
       "Faithfulness",
       "Apostasy"
-    ]
+    ],
+    "personLinks": {
+      "Joash (son of Ahaziah)": "joash_1632",
+      "Jehoiada": "jehoiada_793",
+      "Zacharias (son of Jehoiada)": "zacharias_3011"
+    }
   },
   {
     "id": "kju-09-amaziah",
@@ -2091,7 +2451,7 @@
     ],
     "people": [
       "Amaziah",
-      "Jehoash",
+      "Joash",
       "Uzziah"
     ],
     "places": [
@@ -2102,7 +2462,12 @@
     "topicKeywords": [
       "Pride",
       "Idolatry"
-    ]
+    ],
+    "personLinks": {
+      "Amaziah": "amaziah_214",
+      "Joash": "joash_1633",
+      "Uzziah": "uzziah_375"
+    }
   },
   {
     "id": "kju-10-uzziah",
@@ -2137,7 +2502,14 @@
       "Pride",
       "Holiness",
       "Prosperity"
-    ]
+    ],
+    "personLinks": {
+      "Uzziah": "uzziah_375",
+      "Isaiah": "isaiah_617",
+      "Amos": "amos_238",
+      "Hosea": "hosea_1555",
+      "Jotham": "jotham_1735"
+    }
   },
   {
     "id": "kju-11-jotham",
@@ -2169,7 +2541,13 @@
     "topicKeywords": [
       "Obedience",
       "Leadership"
-    ]
+    ],
+    "personLinks": {
+      "Jotham": "jotham_1735",
+      "Uzziah": "uzziah_375",
+      "Isaiah": "isaiah_617",
+      "Micah": "micah_2049"
+    }
   },
   {
     "id": "kju-12-ahaz",
@@ -2204,7 +2582,13 @@
       "Messiah",
       "Prophecy",
       "Faith"
-    ]
+    ],
+    "personLinks": {
+      "Ahaz": "ahaz_118",
+      "Isaiah": "isaiah_617",
+      "Pekah": "pekah_2299",
+      "Rezin": "rezin_2435"
+    }
   },
   {
     "id": "kju-13-hezekiah",
@@ -2240,7 +2624,13 @@
       "Revival",
       "Prayer",
       "Deliverance"
-    ]
+    ],
+    "personLinks": {
+      "Hezekiah": "hezekiah_1512",
+      "Isaiah": "isaiah_617",
+      "Micah": "micah_2049",
+      "Sennacherib": "sennacherib_2489"
+    }
   },
   {
     "id": "kju-14-manasseh",
@@ -2261,8 +2651,8 @@
       "2CH.33.13"
     ],
     "people": [
-      "Manasseh",
-      "Esarhaddon",
+      "Manasseh (son of Hezekiah)",
+      "Esar-haddon",
       "Ashurbanipal"
     ],
     "places": [
@@ -2273,7 +2663,11 @@
       "Idolatry",
       "Repentance",
       "Mercy"
-    ]
+    ],
+    "personLinks": {
+      "Manasseh (son of Hezekiah)": "manasseh_1930",
+      "Esar-haddon": "esar-haddon_1215"
+    }
   },
   {
     "id": "kju-15-amon",
@@ -2293,7 +2687,7 @@
     ],
     "people": [
       "Amon",
-      "Manasseh",
+      "Manasseh (son of Hezekiah)",
       "Josiah"
     ],
     "places": [
@@ -2301,7 +2695,12 @@
     ],
     "topicKeywords": [
       "Idolatry"
-    ]
+    ],
+    "personLinks": {
+      "Amon": "amon_236",
+      "Manasseh (son of Hezekiah)": "manasseh_1930",
+      "Josiah": "josiah_1730"
+    }
   },
   {
     "id": "kju-16-josiah",
@@ -2327,8 +2726,8 @@
       "Hilkiah",
       "Huldah",
       "Jeremiah",
-      "Zephaniah",
-      "Pharaoh Neco"
+      "Zephaniah (son of Cushi)",
+      "Pharaoh-nechoh"
     ],
     "places": [
       "Jerusalem",
@@ -2339,7 +2738,15 @@
       "Revival",
       "Word of God",
       "Reform"
-    ]
+    ],
+    "personLinks": {
+      "Josiah": "josiah_1730",
+      "Hilkiah": "hilkiah_1524",
+      "Huldah": "huldah_1567",
+      "Jeremiah": "jeremiah_853",
+      "Zephaniah (son of Cushi)": "zephaniah_3040",
+      "Pharaoh-nechoh": "pharaoh-nechoh_2337"
+    }
   },
   {
     "id": "kju-17-jehoahaz",
@@ -2359,8 +2766,8 @@
       "JER.22.11"
     ],
     "people": [
-      "Jehoahaz",
-      "Pharaoh Neco",
+      "Jehoahaz (son of Josiah)",
+      "Pharaoh-nechoh",
       "Jehoiakim"
     ],
     "places": [
@@ -2370,7 +2777,12 @@
     ],
     "topicKeywords": [
       "Exile"
-    ]
+    ],
+    "personLinks": {
+      "Jehoahaz (son of Josiah)": "jehoahaz_2516",
+      "Pharaoh-nechoh": "pharaoh-nechoh_2337",
+      "Jehoiakim": "jehoiakim_1085"
+    }
   },
   {
     "id": "kju-18-jehoiakim",
@@ -2405,7 +2817,14 @@
       "Rebellion",
       "Word of God",
       "Exile"
-    ]
+    ],
+    "personLinks": {
+      "Jehoiakim": "jehoiakim_1085",
+      "Jeremiah": "jeremiah_853",
+      "Baruch": "baruch_410",
+      "Nebuchadnezzar": "nebuchadnezzar_2167",
+      "Daniel": "daniel_975"
+    }
   },
   {
     "id": "kju-19-jehoiachin",
@@ -2438,7 +2857,12 @@
       "Exile",
       "Archaeology",
       "Mercy"
-    ]
+    ],
+    "personLinks": {
+      "Jehoiachin": "jehoiachin_791",
+      "Nebuchadnezzar": "nebuchadnezzar_2167",
+      "Ezekiel": "ezekiel_1237"
+    }
   },
   {
     "id": "kju-20-zedekiah",
@@ -2473,7 +2897,12 @@
       "Judgment",
       "Exile",
       "Mercy"
-    ]
+    ],
+    "personLinks": {
+      "Zedekiah": "zedekiah_1950",
+      "Jeremiah": "jeremiah_853",
+      "Nebuchadnezzar": "nebuchadnezzar_2167"
+    }
   },
   {
     "id": "kju-maccabees",
@@ -2525,9 +2954,9 @@
       "JHN.2.20"
     ],
     "people": [
-      "Herod",
-      "Caesar Augustus",
-      "Jesus"
+      "Herod the Great",
+      "Augustus",
+      "Jesus Christ"
     ],
     "places": [
       "Jerusalem",
@@ -2538,7 +2967,12 @@
     "topicKeywords": [
       "Kingship",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Herod the Great": "herod_1504",
+      "Augustus": "augustus_366",
+      "Jesus Christ": "jesus_905"
+    }
   },
   {
     "id": "kis-01-jeroboam1",
@@ -2571,7 +3005,12 @@
     "topicKeywords": [
       "Idolatry",
       "Division"
-    ]
+    ],
+    "personLinks": {
+      "Jeroboam": "jeroboam_872",
+      "Rehoboam": "rehoboam_2412",
+      "Ahijah": "ahijah_135"
+    }
   },
   {
     "id": "kis-02-nadab",
@@ -2590,7 +3029,7 @@
       "1KI.15.27"
     ],
     "people": [
-      "Nadab",
+      "Nadab (son of Jeroboam)",
       "Baasha",
       "Jeroboam"
     ],
@@ -2600,7 +3039,12 @@
     ],
     "topicKeywords": [
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Nadab (son of Jeroboam)": "nadab_2129",
+      "Baasha": "baasha_589",
+      "Jeroboam": "jeroboam_872"
+    }
   },
   {
     "id": "kis-03-baasha",
@@ -2621,7 +3065,7 @@
     "people": [
       "Baasha",
       "Asa",
-      "Ben-Hadad"
+      "Ben-hadad"
     ],
     "places": [
       "Tirzah",
@@ -2631,7 +3075,12 @@
     "topicKeywords": [
       "Warfare",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Baasha": "baasha_589",
+      "Asa": "asa_318",
+      "Ben-hadad": "ben-hadad_452"
+    }
   },
   {
     "id": "kis-04-elah-zimri",
@@ -2660,7 +3109,12 @@
     ],
     "topicKeywords": [
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Elah": "elah_1045",
+      "Zimri": "zimri_3088",
+      "Omri": "omri_2243"
+    }
   },
   {
     "id": "kis-06-omri",
@@ -2691,7 +3145,11 @@
     "topicKeywords": [
       "Kingship",
       "Archaeology"
-    ]
+    ],
+    "personLinks": {
+      "Omri": "omri_2243",
+      "Ahab": "ahab_113"
+    }
   },
   {
     "id": "kis-07-ahab",
@@ -2729,7 +3187,15 @@
       "Idolatry",
       "Prophecy",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Ahab": "ahab_113",
+      "Jezebel": "jezebel_1605",
+      "Elijah": "elijah_1131",
+      "Naboth": "naboth_2127",
+      "Micaiah": "micaiah_2054",
+      "Jehoshaphat": "jehoshaphat_808"
+    }
   },
   {
     "id": "kis-08-ahaziah",
@@ -2749,7 +3215,7 @@
       "2KI.1.17"
     ],
     "people": [
-      "Ahaziah",
+      "Ahaziah (son of Ahab)",
       "Elijah",
       "Jezebel"
     ],
@@ -2760,7 +3226,12 @@
     "topicKeywords": [
       "Idolatry",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Ahaziah (son of Ahab)": "ahaziah_120",
+      "Elijah": "elijah_1131",
+      "Jezebel": "jezebel_1605"
+    }
   },
   {
     "id": "kis-09-joram",
@@ -2780,7 +3251,7 @@
       "2KI.9.24"
     ],
     "people": [
-      "Jehoram",
+      "Joram",
       "Elisha",
       "Jehu",
       "Naaman",
@@ -2795,7 +3266,14 @@
     "topicKeywords": [
       "Miracles",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Joram": "joram_804",
+      "Elisha": "elisha_1153",
+      "Jehu": "jehu_817",
+      "Naaman": "naaman_2122",
+      "Hazael": "hazael_1463"
+    }
   },
   {
     "id": "kis-10-jehu",
@@ -2818,7 +3296,7 @@
       "Jehu",
       "Elisha",
       "Jezebel",
-      "Shalmaneser III",
+      "Shalmaneser",
       "Hazael"
     ],
     "places": [
@@ -2828,7 +3306,14 @@
     "topicKeywords": [
       "Judgment",
       "Archaeology"
-    ]
+    ],
+    "personLinks": {
+      "Jehu": "jehu_817",
+      "Elisha": "elisha_1153",
+      "Jezebel": "jezebel_1605",
+      "Shalmaneser": "shalmaneser_2529",
+      "Hazael": "hazael_1463"
+    }
   },
   {
     "id": "kis-11-jehoahaz",
@@ -2850,7 +3335,7 @@
     "people": [
       "Jehoahaz",
       "Hazael",
-      "Ben-Hadad"
+      "Ben-hadad"
     ],
     "places": [
       "Samaria",
@@ -2859,7 +3344,12 @@
     "topicKeywords": [
       "Mercy",
       "Prayer"
-    ]
+    ],
+    "personLinks": {
+      "Jehoahaz": "jehoahaz_784",
+      "Hazael": "hazael_1463",
+      "Ben-hadad": "ben-hadad_452"
+    }
   },
   {
     "id": "kis-12-jehoash",
@@ -2880,7 +3370,7 @@
       "2KI.14.11"
     ],
     "people": [
-      "Jehoash",
+      "Joash",
       "Elisha",
       "Amaziah"
     ],
@@ -2891,7 +3381,12 @@
     "topicKeywords": [
       "Deliverance",
       "Faith"
-    ]
+    ],
+    "personLinks": {
+      "Joash": "joash_1633",
+      "Elisha": "elisha_1153",
+      "Amaziah": "amaziah_214"
+    }
   },
   {
     "id": "kis-13-jeroboam2",
@@ -2913,7 +3408,7 @@
       "HOS.1.1"
     ],
     "people": [
-      "Jeroboam II",
+      "Jeroboam (son of Joash)",
       "Jonah",
       "Amos",
       "Hosea"
@@ -2927,7 +3422,13 @@
       "Justice",
       "Prosperity",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Jeroboam (son of Joash)": "jeroboam_873",
+      "Jonah": "jonah_1689",
+      "Amos": "amos_238",
+      "Hosea": "hosea_1555"
+    }
   },
   {
     "id": "kis-14-zech-shallum",
@@ -2947,8 +3448,8 @@
       "2KI.15.13"
     ],
     "people": [
-      "Zechariah",
-      "Shallum",
+      "Zachariah",
+      "Shallum (son of Jabesh)",
       "Menahem"
     ],
     "places": [
@@ -2958,7 +3459,12 @@
     "topicKeywords": [
       "Prophecy",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Zachariah": "zachariah_2969",
+      "Shallum (son of Jabesh)": "shallum_2514",
+      "Menahem": "menahem_1996"
+    }
   },
   {
     "id": "kis-16-menahem-pekahiah",
@@ -2990,7 +3496,12 @@
     "topicKeywords": [
       "Judgment",
       "Archaeology"
-    ]
+    ],
+    "personLinks": {
+      "Menahem": "menahem_1996",
+      "Pekahiah": "pekahiah_2300",
+      "Pekah": "pekah_2299"
+    }
   },
   {
     "id": "kis-18-pekah",
@@ -3025,7 +3536,13 @@
     "topicKeywords": [
       "Exile",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Pekah": "pekah_2299",
+      "Rezin": "rezin_2435",
+      "Ahaz": "ahaz_118",
+      "Isaiah": "isaiah_617"
+    }
   },
   {
     "id": "kis-19-hoshea-fall",
@@ -3047,7 +3564,7 @@
     ],
     "people": [
       "Hoshea",
-      "Shalmaneser V",
+      "Shalmaneser",
       "Sargon II",
       "Hosea",
       "Hezekiah"
@@ -3060,7 +3577,13 @@
       "Exile",
       "Judgment",
       "Idolatry"
-    ]
+    ],
+    "personLinks": {
+      "Hoshea": "hoshea_1559",
+      "Shalmaneser": "shalmaneser_2529",
+      "Hosea": "hosea_1555",
+      "Hezekiah": "hezekiah_1512"
+    }
   },
   {
     "id": "kis-lxx-diaspora",
@@ -3121,7 +3644,11 @@
       "Word of God",
       "Law",
       "Covenant"
-    ]
+    ],
+    "personLinks": {
+      "Moses": "moses_2108",
+      "Joshua": "joshua_1727"
+    }
   },
   {
     "id": "prp-psalms-wisdom",
@@ -3146,7 +3673,7 @@
     "people": [
       "David",
       "Solomon",
-      "Asaph",
+      "Asaph (Levite)",
       "Ethan"
     ],
     "places": [
@@ -3156,7 +3683,13 @@
       "Worship",
       "Wisdom",
       "Prayer"
-    ]
+    ],
+    "personLinks": {
+      "David": "david_994",
+      "Solomon": "solomon_2762",
+      "Asaph (Levite)": "asaph_330",
+      "Ethan": "ethan_1223"
+    }
   },
   {
     "id": "prp-elijah",
@@ -3195,7 +3728,14 @@
       "Prayer",
       "Faith",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Elijah": "elijah_1131",
+      "Ahab": "ahab_113",
+      "Jezebel": "jezebel_1605",
+      "Obadiah": "obadiah_2215",
+      "Elisha": "elisha_1153"
+    }
   },
   {
     "id": "prp-elisha",
@@ -3234,7 +3774,14 @@
       "Miracles",
       "Grace",
       "Faith"
-    ]
+    ],
+    "personLinks": {
+      "Elisha": "elisha_1153",
+      "Elijah": "elijah_1131",
+      "Naaman": "naaman_2122",
+      "Gehazi": "gehazi_1293",
+      "Jehu": "jehu_817"
+    }
   },
   {
     "id": "prp-joel-obadiah",
@@ -3267,7 +3814,11 @@
       "Day of the Lord",
       "Holy Spirit",
       "Repentance"
-    ]
+    ],
+    "personLinks": {
+      "Joel": "joel_1660",
+      "Obadiah": "obadiah_2215"
+    }
   },
   {
     "id": "prp-jonah",
@@ -3290,7 +3841,7 @@
     ],
     "people": [
       "Jonah",
-      "Jeroboam II"
+      "Jeroboam (son of Joash)"
     ],
     "places": [
       "Joppa",
@@ -3301,7 +3852,11 @@
       "Mercy",
       "Repentance",
       "Nations"
-    ]
+    ],
+    "personLinks": {
+      "Jonah": "jonah_1689",
+      "Jeroboam (son of Joash)": "jeroboam_873"
+    }
   },
   {
     "id": "prp-amos",
@@ -3323,7 +3878,7 @@
     ],
     "people": [
       "Amos",
-      "Jeroboam II",
+      "Jeroboam (son of Joash)",
       "Uzziah"
     ],
     "places": [
@@ -3335,7 +3890,12 @@
       "Justice",
       "Righteousness",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Amos": "amos_238",
+      "Jeroboam (son of Joash)": "jeroboam_873",
+      "Uzziah": "uzziah_375"
+    }
   },
   {
     "id": "prp-hosea",
@@ -3358,8 +3918,8 @@
     ],
     "people": [
       "Hosea",
-      "Gomer",
-      "Jeroboam II",
+      "Gomer (wife of Hosea)",
+      "Jeroboam (son of Joash)",
       "Uzziah",
       "Hezekiah"
     ],
@@ -3372,7 +3932,14 @@
       "Love",
       "Faithfulness",
       "Mercy"
-    ]
+    ],
+    "personLinks": {
+      "Hosea": "hosea_1555",
+      "Gomer (wife of Hosea)": "gomer_1329",
+      "Jeroboam (son of Joash)": "jeroboam_873",
+      "Uzziah": "uzziah_375",
+      "Hezekiah": "hezekiah_1512"
+    }
   },
   {
     "id": "prp-isaiah",
@@ -3410,7 +3977,15 @@
       "Holiness",
       "Prophecy",
       "Salvation"
-    ]
+    ],
+    "personLinks": {
+      "Isaiah": "isaiah_617",
+      "Uzziah": "uzziah_375",
+      "Jotham": "jotham_1735",
+      "Ahaz": "ahaz_118",
+      "Hezekiah": "hezekiah_1512",
+      "Micah": "micah_2049"
+    }
   },
   {
     "id": "prp-micah",
@@ -3446,7 +4021,12 @@
       "Messiah",
       "Justice",
       "Mercy"
-    ]
+    ],
+    "personLinks": {
+      "Micah": "micah_2049",
+      "Isaiah": "isaiah_617",
+      "Hezekiah": "hezekiah_1512"
+    }
   },
   {
     "id": "prp-nahum-zeph-hab",
@@ -3469,7 +4049,7 @@
     ],
     "people": [
       "Nahum",
-      "Zephaniah",
+      "Zephaniah (son of Cushi)",
       "Habakkuk",
       "Josiah"
     ],
@@ -3482,7 +4062,13 @@
       "Faith",
       "Justice",
       "Day of the Lord"
-    ]
+    ],
+    "personLinks": {
+      "Nahum": "nahum_2145",
+      "Zephaniah (son of Cushi)": "zephaniah_3040",
+      "Habakkuk": "habakkuk_1334",
+      "Josiah": "josiah_1730"
+    }
   },
   {
     "id": "prp-jeremiah",
@@ -3519,7 +4105,14 @@
       "New Covenant",
       "Faithfulness",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Jeremiah": "jeremiah_853",
+      "Baruch": "baruch_410",
+      "Josiah": "josiah_1730",
+      "Jehoiakim": "jehoiakim_1085",
+      "Zedekiah": "zedekiah_1950"
+    }
   },
   {
     "id": "prp-daniel",
@@ -3550,7 +4143,7 @@
       "Abednego",
       "Nebuchadnezzar",
       "Belshazzar",
-      "Darius",
+      "Darius (son of Ahasuerus)",
       "Cyrus"
     ],
     "places": [
@@ -3562,7 +4155,17 @@
       "End Times",
       "Kingdom of God",
       "Courage"
-    ]
+    ],
+    "personLinks": {
+      "Daniel": "daniel_975",
+      "Shadrach": "shadrach_1398",
+      "Meshach": "meshach_2092",
+      "Abednego": "azariah_545",
+      "Nebuchadnezzar": "nebuchadnezzar_2167",
+      "Belshazzar": "belshazzar_437",
+      "Darius (son of Ahasuerus)": "darius_980",
+      "Cyrus": "cyrus_968"
+    }
   },
   {
     "id": "prp-ezekiel",
@@ -3598,7 +4201,12 @@
       "Resurrection",
       "Restoration",
       "Glory of God"
-    ]
+    ],
+    "personLinks": {
+      "Ezekiel": "ezekiel_1237",
+      "Jehoiachin": "jehoiachin_791",
+      "Daniel": "daniel_975"
+    }
   },
   {
     "id": "prp-haggai-zechariah",
@@ -3621,7 +4229,7 @@
     ],
     "people": [
       "Haggai",
-      "Zechariah",
+      "Zechariah (son of Berechiah)",
       "Zerubbabel",
       "Darius"
     ],
@@ -3633,7 +4241,13 @@
       "Temple",
       "Holy Spirit",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Haggai": "haggai_1349",
+      "Zechariah (son of Berechiah)": "zechariah_3016",
+      "Zerubbabel": "zerubbabel_3054",
+      "Darius": "darius_978"
+    }
   },
   {
     "id": "prp-ezra-neh-mal",
@@ -3668,7 +4282,13 @@
       "Revival",
       "Word of God",
       "Messiah"
-    ]
+    ],
+    "personLinks": {
+      "Ezra": "ezra_1245",
+      "Nehemiah": "nehemiah_2172",
+      "Malachi": "malachi_1899",
+      "Artaxerxes": "artaxerxes_314"
+    }
   },
   {
     "id": "prp-qumran-dss",
@@ -3718,7 +4338,7 @@
     ],
     "people": [
       "Paul",
-      "James",
+      "James (Brother of Jesus)",
       "Timothy",
       "Titus",
       "Luke"
@@ -3734,7 +4354,14 @@
       "Grace",
       "Faith",
       "Word of God"
-    ]
+    ],
+    "personLinks": {
+      "Paul": "paul_2479",
+      "James (Brother of Jesus)": "james_719",
+      "Timothy": "timotheus_2863",
+      "Titus": "titus_2869",
+      "Luke": "luke_1836"
+    }
   },
   {
     "id": "prp-gospels-acts",
@@ -3758,9 +4385,9 @@
     ],
     "people": [
       "Matthew",
-      "Mark",
+      "John Mark",
       "Luke",
-      "Peter",
+      "Simon Peter",
       "Jude"
     ],
     "places": [
@@ -3773,7 +4400,14 @@
       "Gospel",
       "Word of God",
       "Church"
-    ]
+    ],
+    "personLinks": {
+      "Matthew": "matthew_1971",
+      "John Mark": "mark_1679",
+      "Luke": "luke_1836",
+      "Simon Peter": "peter_2745",
+      "Jude": "jude_1756"
+    }
   },
   {
     "id": "prp-johannine",
@@ -3795,7 +4429,7 @@
       "REV.21.1"
     ],
     "people": [
-      "John"
+      "John the Apostle"
     ],
     "places": [
       "Ephesus",
@@ -3805,7 +4439,10 @@
       "Incarnation",
       "Love",
       "End Times"
-    ]
+    ],
+    "personLinks": {
+      "John the Apostle": "john_1677"
+    }
   },
   {
     "id": "egy-old-kingdom",
@@ -3832,7 +4469,10 @@
     ],
     "topicKeywords": [
       "Nations"
-    ]
+    ],
+    "personLinks": {
+      "Mizraim": "mizraim_2100"
+    }
   },
   {
     "id": "egy-middle-hyksos",
@@ -3853,9 +4493,9 @@
     ],
     "people": [
       "Abraham",
-      "Joseph",
-      "Jacob",
-      "Pharaoh"
+      "Joseph (son of Jacob)",
+      "Jacob (Israel)",
+      "Pharaoh (of Joseph)"
     ],
     "places": [
       "Egypt",
@@ -3864,7 +4504,13 @@
     ],
     "topicKeywords": [
       "Providence"
-    ]
+    ],
+    "personLinks": {
+      "Abraham": "abraham_58",
+      "Joseph (son of Jacob)": "joseph_1710",
+      "Jacob (Israel)": "israel_682",
+      "Pharaoh (of Joseph)": "pharaoh_2329"
+    }
   },
   {
     "id": "egy-18th-amarna",
@@ -3887,7 +4533,7 @@
     "people": [
       "Moses",
       "Joshua",
-      "Pharaoh"
+      "Pharaoh (of the Exodus)"
     ],
     "places": [
       "Egypt",
@@ -3899,7 +4545,12 @@
     "topicKeywords": [
       "Deliverance",
       "Archaeology"
-    ]
+    ],
+    "personLinks": {
+      "Moses": "moses_2108",
+      "Joshua": "joshua_1727",
+      "Pharaoh (of the Exodus)": "pharaoh_2331"
+    }
   },
   {
     "id": "egy-ramesses-merneptah",
@@ -3918,7 +4569,7 @@
       "JDG.2.16"
     ],
     "people": [
-      "Pharaoh",
+      "Pharaoh (of the Exodus)",
       "Deborah",
       "Gideon"
     ],
@@ -3930,7 +4581,12 @@
     "topicKeywords": [
       "Archaeology",
       "History"
-    ]
+    ],
+    "personLinks": {
+      "Pharaoh (of the Exodus)": "pharaoh_2331",
+      "Deborah": "deborah_997",
+      "Gideon": "gideon_1314"
+    }
   },
   {
     "id": "egy-phoenicia-philistia",
@@ -3968,7 +4624,14 @@
     "topicKeywords": [
       "Trade",
       "Warfare"
-    ]
+    ],
+    "personLinks": {
+      "Hiram": "hiram_1532",
+      "Goliath": "goliath_1327",
+      "David": "david_994",
+      "Solomon": "solomon_2762",
+      "Samson": "samson_2468"
+    }
   },
   {
     "id": "egy-shishak",
@@ -4000,7 +4663,12 @@
     "topicKeywords": [
       "Archaeology",
       "Judgment"
-    ]
+    ],
+    "personLinks": {
+      "Shishak": "shishak_2712",
+      "Rehoboam": "rehoboam_2412",
+      "Jeroboam": "jeroboam_872"
+    }
   },
   {
     "id": "egy-aram-moab",
@@ -4022,7 +4690,7 @@
       "ISA.7.1"
     ],
     "people": [
-      "Ben-Hadad",
+      "Ben-hadad",
       "Hazael",
       "Rezin",
       "Ahab",
@@ -4037,7 +4705,14 @@
     "topicKeywords": [
       "Archaeology",
       "Warfare"
-    ]
+    ],
+    "personLinks": {
+      "Ben-hadad": "ben-hadad_452",
+      "Hazael": "hazael_1463",
+      "Rezin": "rezin_2435",
+      "Ahab": "ahab_113",
+      "Elisha": "elisha_1153"
+    }
   },
   {
     "id": "egy-neco-ptolemy",
@@ -4057,7 +4732,7 @@
       "DAN.11.5"
     ],
     "people": [
-      "Pharaoh Neco",
+      "Pharaoh-nechoh",
       "Josiah",
       "Ptolemy II"
     ],
@@ -4070,7 +4745,11 @@
     "topicKeywords": [
       "Prophecy",
       "Nations"
-    ]
+    ],
+    "personLinks": {
+      "Pharaoh-nechoh": "pharaoh-nechoh_2337",
+      "Josiah": "josiah_1730"
+    }
   },
   {
     "id": "mes-sumer-ur",
@@ -4103,7 +4782,12 @@
     "topicKeywords": [
       "Nations",
       "History"
-    ]
+    ],
+    "personLinks": {
+      "Nimrod": "nimrod_2206",
+      "Terah": "terah_2841",
+      "Abraham": "abraham_58"
+    }
   },
   {
     "id": "mes-hammurabi",
@@ -4124,7 +4808,7 @@
     "people": [
       "Abraham",
       "Isaac",
-      "Jacob"
+      "Jacob (Israel)"
     ],
     "places": [
       "Babylon",
@@ -4133,7 +4817,12 @@
     "topicKeywords": [
       "Law",
       "History"
-    ]
+    ],
+    "personLinks": {
+      "Abraham": "abraham_58",
+      "Isaac": "isaac_616",
+      "Jacob (Israel)": "israel_682"
+    }
   },
   {
     "id": "mes-hittites-mitanni",
@@ -4164,7 +4853,12 @@
     "topicKeywords": [
       "Archaeology",
       "Covenant"
-    ]
+    ],
+    "personLinks": {
+      "Abraham": "abraham_58",
+      "Joshua": "joshua_1727",
+      "Uriah": "uriah_2898"
+    }
   },
   {
     "id": "mes-shalmaneser3",
@@ -4184,7 +4878,7 @@
       "2KI.10.32"
     ],
     "people": [
-      "Shalmaneser III",
+      "Shalmaneser",
       "Ahab",
       "Jehu",
       "Hazael"
@@ -4197,7 +4891,13 @@
     "topicKeywords": [
       "History",
       "Archaeology"
-    ]
+    ],
+    "personLinks": {
+      "Shalmaneser": "shalmaneser_2529",
+      "Ahab": "ahab_113",
+      "Jehu": "jehu_817",
+      "Hazael": "hazael_1463"
+    }
   },
   {
     "id": "mes-adad-nirari3",
@@ -4218,7 +4918,7 @@
     ],
     "people": [
       "Jonah",
-      "Jeroboam II"
+      "Jeroboam (son of Joash)"
     ],
     "places": [
       "Nineveh",
@@ -4227,7 +4927,11 @@
     "topicKeywords": [
       "Providence",
       "Repentance"
-    ]
+    ],
+    "personLinks": {
+      "Jonah": "jonah_1689",
+      "Jeroboam (son of Joash)": "jeroboam_873"
+    }
   },
   {
     "id": "mes-tiglath3",
@@ -4263,7 +4967,13 @@
     "topicKeywords": [
       "Judgment",
       "Exile"
-    ]
+    ],
+    "personLinks": {
+      "Menahem": "menahem_1996",
+      "Pekah": "pekah_2299",
+      "Ahaz": "ahaz_118",
+      "Isaiah": "isaiah_617"
+    }
   },
   {
     "id": "mes-sargon-samaria",
@@ -4284,7 +4994,7 @@
       "ISA.20.1"
     ],
     "people": [
-      "Shalmaneser V",
+      "Shalmaneser",
       "Sargon II",
       "Hoshea",
       "Isaiah",
@@ -4299,7 +5009,13 @@
       "Exile",
       "Judgment",
       "Archaeology"
-    ]
+    ],
+    "personLinks": {
+      "Shalmaneser": "shalmaneser_2529",
+      "Hoshea": "hoshea_1559",
+      "Isaiah": "isaiah_617",
+      "Hezekiah": "hezekiah_1512"
+    }
   },
   {
     "id": "mes-sennacherib",
@@ -4335,7 +5051,13 @@
       "Deliverance",
       "Prayer",
       "Archaeology"
-    ]
+    ],
+    "personLinks": {
+      "Sennacherib": "sennacherib_2489",
+      "Hezekiah": "hezekiah_1512",
+      "Isaiah": "isaiah_617",
+      "Micah": "micah_2049"
+    }
   },
   {
     "id": "mes-ashurbanipal-fall",
@@ -4355,10 +5077,10 @@
       "ZEP.2.13"
     ],
     "people": [
-      "Esarhaddon",
+      "Esar-haddon",
       "Ashurbanipal",
       "Nahum",
-      "Zephaniah",
+      "Zephaniah (son of Cushi)",
       "Josiah"
     ],
     "places": [
@@ -4368,7 +5090,13 @@
     "topicKeywords": [
       "Judgment",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Esar-haddon": "esar-haddon_1215",
+      "Nahum": "nahum_2145",
+      "Zephaniah (son of Cushi)": "zephaniah_3040",
+      "Josiah": "josiah_1730"
+    }
   },
   {
     "id": "bab-nebuchadnezzar",
@@ -4411,7 +5139,17 @@
       "Prophecy",
       "End Times",
       "Sovereignty"
-    ]
+    ],
+    "personLinks": {
+      "Nebuchadnezzar": "nebuchadnezzar_2167",
+      "Daniel": "daniel_975",
+      "Shadrach": "shadrach_1398",
+      "Meshach": "meshach_2092",
+      "Abednego": "azariah_545",
+      "Jeremiah": "jeremiah_853",
+      "Ezekiel": "ezekiel_1237",
+      "Zedekiah": "zedekiah_1950"
+    }
   },
   {
     "id": "bab-belshazzar-fall",
@@ -4437,7 +5175,7 @@
       "Belshazzar",
       "Daniel",
       "Cyrus",
-      "Darius",
+      "Darius (son of Ahasuerus)",
       "Jehoiachin"
     ],
     "places": [
@@ -4449,7 +5187,14 @@
       "Judgment",
       "Prophecy",
       "End Times"
-    ]
+    ],
+    "personLinks": {
+      "Belshazzar": "belshazzar_437",
+      "Daniel": "daniel_975",
+      "Cyrus": "cyrus_968",
+      "Darius (son of Ahasuerus)": "darius_980",
+      "Jehoiachin": "jehoiachin_791"
+    }
   },
   {
     "id": "per-cyrus",
@@ -4475,7 +5220,7 @@
       "Cyrus",
       "Daniel",
       "Zerubbabel",
-      "Jeshua"
+      "Joshua (son of Josedech)"
     ],
     "places": [
       "Babylon",
@@ -4489,7 +5234,13 @@
       "Restoration",
       "Prophecy",
       "Archaeology"
-    ]
+    ],
+    "personLinks": {
+      "Cyrus": "cyrus_968",
+      "Daniel": "daniel_975",
+      "Zerubbabel": "zerubbabel_3054",
+      "Joshua (son of Josedech)": "joshua_893"
+    }
   },
   {
     "id": "per-darius1",
@@ -4514,7 +5265,7 @@
       "Darius",
       "Zerubbabel",
       "Haggai",
-      "Zechariah"
+      "Zechariah (son of Berechiah)"
     ],
     "places": [
       "Susa",
@@ -4526,7 +5277,13 @@
     "topicKeywords": [
       "Temple",
       "Providence"
-    ]
+    ],
+    "personLinks": {
+      "Darius": "darius_978",
+      "Zerubbabel": "zerubbabel_3054",
+      "Haggai": "haggai_1349",
+      "Zechariah (son of Berechiah)": "zechariah_3016"
+    }
   },
   {
     "id": "per-xerxes-esther",
@@ -4562,7 +5319,13 @@
       "Providence",
       "Deliverance",
       "Courage"
-    ]
+    ],
+    "personLinks": {
+      "Esther": "esther_1343",
+      "Mordecai": "mordecai_2107",
+      "Haman": "haman_1360",
+      "Ahasuerus": "ahasuerus_117"
+    }
   },
   {
     "id": "per-artaxerxes1",
@@ -4595,7 +5358,13 @@
     "topicKeywords": [
       "Restoration",
       "Prophecy"
-    ]
+    ],
+    "personLinks": {
+      "Artaxerxes": "artaxerxes_314",
+      "Ezra": "ezra_1245",
+      "Nehemiah": "nehemiah_2172",
+      "Malachi": "malachi_1899"
+    }
   },
   {
     "id": "per-fall-darius3",
@@ -4656,7 +5425,12 @@
     "topicKeywords": [
       "History",
       "Nations"
-    ]
+    ],
+    "personLinks": {
+      "Deborah": "deborah_997",
+      "Gideon": "gideon_1314",
+      "David": "david_994"
+    }
   },
   {
     "id": "grc-olympics-rome",
@@ -4689,7 +5463,13 @@
     "topicKeywords": [
       "History",
       "Nations"
-    ]
+    ],
+    "personLinks": {
+      "Isaiah": "isaiah_617",
+      "Micah": "micah_2049",
+      "Hosea": "hosea_1555",
+      "Uzziah": "uzziah_375"
+    }
   },
   {
     "id": "grc-classical-asia",
@@ -4725,7 +5505,13 @@
       "Wisdom",
       "History",
       "Nations"
-    ]
+    ],
+    "personLinks": {
+      "Esther": "esther_1343",
+      "Ezra": "ezra_1245",
+      "Nehemiah": "nehemiah_2172",
+      "Malachi": "malachi_1899"
+    }
   },
   {
     "id": "grc-alexander",
@@ -4852,11 +5638,11 @@
       "DAN.2.40"
     ],
     "people": [
-      "Caesar Augustus",
-      "Herod",
-      "Jesus",
-      "Mary",
-      "Joseph"
+      "Augustus",
+      "Herod the Great",
+      "Jesus Christ",
+      "Mary (Mother of Jesus)",
+      "Joseph (Mary's Husband)"
     ],
     "places": [
       "Rome",
@@ -4868,7 +5654,14 @@
     "topicKeywords": [
       "Incarnation",
       "Providence"
-    ]
+    ],
+    "personLinks": {
+      "Augustus": "augustus_366",
+      "Herod the Great": "herod_1504",
+      "Jesus Christ": "jesus_905",
+      "Mary (Mother of Jesus)": "mary_1938",
+      "Joseph (Mary's Husband)": "joseph_1715"
+    }
   },
   {
     "id": "rom-tiberius-pilate",
@@ -4891,7 +5684,7 @@
     "people": [
       "Tiberius",
       "Pontius Pilate",
-      "Jesus",
+      "Jesus Christ",
       "John the Baptist",
       "Caiaphas"
     ],
@@ -4905,7 +5698,14 @@
     "topicKeywords": [
       "Atonement",
       "Archaeology"
-    ]
+    ],
+    "personLinks": {
+      "Tiberius": "tiberius_2852",
+      "Pontius Pilate": "pilate_2365",
+      "Jesus Christ": "jesus_905",
+      "John the Baptist": "john_1676",
+      "Caiaphas": "caiaphas_532"
+    }
   },
   {
     "id": "rom-claudius-gallio",
@@ -4926,7 +5726,7 @@
       "ROM.16.3"
     ],
     "people": [
-      "Claudius",
+      "Claudius (4th Roman Emperor)",
       "Gallio",
       "Paul",
       "Aquila",
@@ -4947,7 +5747,16 @@
       "Mission",
       "Archaeology",
       "Church"
-    ]
+    ],
+    "personLinks": {
+      "Claudius (4th Roman Emperor)": "claudius_947",
+      "Gallio": "gallio_1275",
+      "Paul": "paul_2479",
+      "Aquila": "aquila_279",
+      "Priscilla": "priscilla_2370",
+      "Silas": "silas_2740",
+      "Timothy": "timotheus_2863"
+    }
   },
   {
     "id": "rom-nero-martyrdoms",
@@ -4971,7 +5780,7 @@
     "people": [
       "Nero",
       "Paul",
-      "Peter",
+      "Simon Peter",
       "Luke",
       "Timothy",
       "Titus"
@@ -4988,7 +5797,14 @@
       "Persecution",
       "Faithfulness",
       "Church"
-    ]
+    ],
+    "personLinks": {
+      "Paul": "paul_2479",
+      "Simon Peter": "peter_2745",
+      "Luke": "luke_1836",
+      "Timothy": "timotheus_2863",
+      "Titus": "titus_2869"
+    }
   },
   {
     "id": "rom-titus-ad70",
@@ -5009,7 +5825,7 @@
       "DAN.9.26"
     ],
     "people": [
-      "Titus",
+      "Roman Emperor Titus",
       "Vespasian"
     ],
     "places": [
@@ -5046,7 +5862,7 @@
     ],
     "people": [
       "Domitian",
-      "John"
+      "John the Apostle"
     ],
     "places": [
       "Patmos",
@@ -5063,6 +5879,9 @@
       "Prophecy",
       "Kingdom of God",
       "Victory"
-    ]
+    ],
+    "personLinks": {
+      "John the Apostle": "john_1677"
+    }
   }
 ]

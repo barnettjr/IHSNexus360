@@ -95,6 +95,7 @@ export interface BiblicalTopic {
 }
 
 export interface PersonRelItem {
+  id?: string;
   name: string;
   rel: string;
 }
@@ -173,6 +174,7 @@ export interface SynchronologyEntry {
   lifespanYears?: number;
   keyVerses: string[];
   people: string[];
+  personLinks?: Record<string, string>;
   places: string[];
   topicKeywords?: string[];
   isUserCreated?: boolean;

@@ -3,7 +3,7 @@ import type {
   SynchronologyEntry,
   SynchronologyStreamId,
 } from '../types/models';
-import { BOOK_CHRONOLOGY } from '../data/books';
+import { BOOK_BY_ID, BOOK_CHRONOLOGY } from '../data/books';
 import { userDb } from '../db/storage';
 
 export type ChronologyMode = 'historical' | 'ussher';
@@ -261,6 +261,34 @@ export interface VerseSynchronologyContext {
   danielKingdom: SynchronologyEntry['danielKingdom'] | null;
 }
 
+/**
+ * Returns whether a synchronology entry belongs to the historical writing/setting era
+ * of `bookId` (rather than being an earlier OT event merely cited theologically in an NT verse,
+ * such as COL.1.16 cited under Creation 4004 BC!).
+ */
+function isChronologicallyNativeToBook(bookId: string, entry: SynchronologyEntry, mode: ChronologyMode): boolean {
+  const book = BOOK_BY_ID[bookId];
+  const bookEra = BOOK_CHRONOLOGY[bookId];
+  const b = getYearBounds(entry, mode);
+  const mid = Math.round((b.start + b.end) / 2);
+
+  if (book?.testament === 'NT') {
+    return mid >= -15;
+  }
+  // Long-span OT historical books naturally cover multi-century ranges
+  if (bookId === 'GEN') return b.end <= -1550;
+  if (bookId === '1CH' || bookId === '2CH') return b.start <= -500;
+  if (bookId === '1KI' || bookId === '2KI') return b.start >= -1060 && b.end <= -530;
+  if (bookId === 'JDG') return b.start >= -1460 && b.end <= -1040;
+  if (bookId === 'PSA') return b.start >= -1500 && b.end <= -400;
+  if (bookId === 'DAN') return b.start >= -620 && b.end <= -520;
+
+  if (bookEra) {
+    return Math.abs(mid - bookEra.anchorYear) <= 180;
+  }
+  return true;
+}
+
 export function getSynchronologyForVerse(
   canonicalId: string,
   entries: SynchronologyEntry[],
@@ -278,8 +306,13 @@ export function getSynchronologyForVerse(
     (e) => !exactMatches.includes(e) && !chapterMatches.includes(e) && e.keyVerses.some((v) => v.startsWith(bookPrefix))
   );
 
-  const directEntries = [...exactMatches, ...chapterMatches, ...bookMatches].slice(0, 6);
-  const primaryMatch = exactMatches[0] || chapterMatches[0] || null;
+  // Separate historically native entries (same era as the book) from cross-era theological echoes (e.g. COL.1.16 on Creation)
+  const nativeExact = exactMatches.filter((e) => isChronologicallyNativeToBook(bookId, e, mode));
+  const nativeChapter = chapterMatches.filter((e) => isChronologicallyNativeToBook(bookId, e, mode));
+  const nativeBook = bookMatches.filter((e) => isChronologicallyNativeToBook(bookId, e, mode));
+
+  const directEntries = [...nativeExact, ...nativeChapter, ...nativeBook].slice(0, 6);
+  const primaryMatch = nativeExact[0] || nativeChapter[0] || nativeBook[0] || null;
   const bookEra = BOOK_CHRONOLOGY[bookId];
 
   const anchorYear = primaryMatch
@@ -319,6 +352,7 @@ function normalizeEntityBaseName(raw: string): string {
 }
 
 export interface PersonContemporaryItem {
+  personId?: string;
   name: string;
   entryTitle: string;
   stream: SynchronologyStreamId;
@@ -339,10 +373,12 @@ export interface PersonSynchronologySummary {
 export function getContemporariesForPerson(
   personName: string,
   entries: SynchronologyEntry[],
-  mode: ChronologyMode = 'historical'
+  mode: ChronologyMode = 'historical',
+  personId?: string
 ): PersonSynchronologySummary {
+  const fullLower = personName.trim().toLowerCase();
   const base = normalizeEntityBaseName(personName);
-  if (!base || base.length < 2) {
+  if ((!fullLower || fullLower.length < 2) && !personId) {
     return {
       matchedEntries: [],
       ussherSpan: null,
@@ -355,12 +391,24 @@ export function getContemporariesForPerson(
     };
   }
 
-  const matchedEntries = entries.filter((e) =>
-    e.people.some((p) => {
-      const pb = normalizeEntityBaseName(p);
-      return pb === base || (base.length >= 5 && pb.split(/\s+/).includes(base));
-    })
-  );
+  const matchedEntries = entries.filter((e) => {
+    const linkIds = e.personLinks ? Object.values(e.personLinks) : [];
+    // When a canonical personId is known and this entry has verified personLinks, match strictly by exact ID!
+    // This guarantees zero cross-linking between namesakes (e.g. Jesus Christ vs Jesus (Justus), Patriarch Jacob vs father of Joseph).
+    if (personId && linkIds.length > 0) {
+      return linkIds.includes(personId);
+    }
+    return e.people.some((p) => {
+      const pl = p.trim().toLowerCase();
+      if (pl === fullLower) return true;
+      // Only allow base-name fallback when NO personId was supplied (e.g. quick text lookup)
+      if (!personId) {
+        const pb = normalizeEntityBaseName(p);
+        return pb === base || (base.length >= 5 && pb.split(/\s+/).includes(base));
+      }
+      return false;
+    });
+  });
 
   if (matchedEntries.length === 0) {
     return {
@@ -375,10 +423,11 @@ export function getContemporariesForPerson(
     };
   }
 
-  // Prefer the person's primary biographical entry (patriarch/king/prophet/title match) to avoid over-wide empire spans
+  // Prefer the person's primary biographical entry (patriarch/king/prophet/covenant/title match) to avoid over-wide empire spans
   const focused = matchedEntries.filter(
     (e) =>
       e.title.toLowerCase().includes(base) ||
+      e.stream === 'covenant' ||
       e.stream === 'patriarchs' ||
       e.stream === 'israel_judah' ||
       e.stream === 'northern_israel' ||
@@ -411,16 +460,21 @@ export function getContemporariesForPerson(
     if (e.danielKingdom) danielSet.add(e.danielKingdom);
   }
 
-  const seenNames = new Set<string>([base]);
+  const seenKeys = new Set<string>([personId ? `id:${personId}` : `name:${fullLower}`]);
   const contemporaries: PersonContemporaryItem[] = [];
   for (const e of overlapping) {
     const b = getYearBounds(e, mode);
     const yr = formatYearRange(b.start, b.end);
     for (const p of e.people) {
-      const pb = normalizeEntityBaseName(p);
-      if (!pb || seenNames.has(pb)) continue;
-      seenNames.add(pb);
+      const pid = e.personLinks?.[p];
+      if (personId && pid === personId) continue;
+      const pl = p.trim().toLowerCase();
+      if (!pid && pl === fullLower) continue;
+      const key = pid ? `id:${pid}` : `name:${pl}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
       contemporaries.push({
+        personId: pid,
         name: p,
         entryTitle: e.title,
         stream: e.stream,

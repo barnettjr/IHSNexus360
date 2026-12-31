@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import synchronologyData from '../../public/data/synchronology.json';
+import peopleData from '../../public/data/people.json';
 import {
   extractScriptureReferences,
   findScriptureRefSpans,
@@ -18,7 +19,7 @@ import {
   getSynchronologySnapshotForYear,
   mapCustomEventToSynchronology,
 } from './synchronologyEngine';
-import type { SynchronologyEntry } from '../types/models';
+import type { BiblicalPerson, SynchronologyEntry } from '../types/models';
 import {
   buildLexiconSearchIndex,
   compileSearchQuery,
@@ -242,6 +243,18 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     expect(danCtx.danielKingdom).toBe('Gold · Babylon');
     expect(danCtx.rulingEmpires.some((e) => e.id === 'bab-nebuchadnezzar')).toBe(true);
 
+    // NT verses like Colossians 1:13 and John 1:1 stay in the AD Roman era (never hijacked by 4004 BC Creation citing COL.1.16 / JHN.1.1!)
+    const colCtx = getSynchronologyForVerse('COL.1.13', entries, 'historical');
+    expect(colCtx.anchorYear).toBeGreaterThanOrEqual(55);
+    expect(colCtx.anchorYear).toBeLessThanOrEqual(68);
+    expect(colCtx.danielKingdom).toBe('Iron · Rome');
+    expect(colCtx.rulingEmpires.some((e) => e.id === 'rom-nero-martyrdoms')).toBe(true);
+    expect(colCtx.contemporaryLeaders.some((e) => e.id === 'pat-adam')).toBe(false);
+
+    const johnCtx = getSynchronologyForVerse('JHN.1.1', entries, 'historical');
+    expect(johnCtx.anchorYear).toBeGreaterThanOrEqual(-5);
+    expect(johnCtx.contemporaryLeaders.some((e) => e.id === 'pat-adam')).toBe(false);
+
     // Contemporaries for Isaiah include Hezekiah, Micah, and Sennacherib / Tiglath-Pileser III
     const isaSync = getContemporariesForPerson('Isaiah', entries, 'historical');
     const isaContempNames = isaSync.contemporaries.map((c) => c.name);
@@ -274,5 +287,53 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     expect(pin.historicalStart).toBe(-605);
     expect(pin.historicalEnd).toBe(-536);
     expect(pin.isUserCreated).toBe(true);
+  });
+
+  it('links people.json bidirectionally and matches Jesus Christ (jesus_905) unambiguously without cross-linking namesakes', () => {
+    const people = peopleData as BiblicalPerson[];
+    const entries = synchronologyData as SynchronologyEntry[];
+    const byId = new Map(people.map((p) => [p.id, p]));
+
+    // 1. Jesus Christ (jesus_905) has BOTH relatives/apostles AND Adams Synchronology; Jesus (Justus) (jesus_904) does NOT hijack Jesus Christ's timeline!
+    const jesusChrist = byId.get('jesus_905')!;
+    const jesusJustus = byId.get('jesus_904')!;
+    expect(jesusChrist.name).toBe('Jesus Christ');
+    expect(jesusJustus.name).toBe('Jesus (Justus)');
+    expect((jesusChrist.rels || []).some((r) => r.id === 'mary_1938')).toBe(true);
+    expect((jesusChrist.rels || []).some((r) => r.id === 'john_1677')).toBe(true);
+
+    const jesusChristSync = getContemporariesForPerson(jesusChrist.name, entries, 'historical', jesusChrist.id);
+    const jesusJustusSync = getContemporariesForPerson(jesusJustus.name, entries, 'historical', jesusJustus.id);
+    expect(jesusChristSync.matchedEntries.some((e) => e.id === 'cov-incarnation')).toBe(true);
+    expect(jesusChristSync.matchedEntries.some((e) => e.id === 'cov-ministry-cross')).toBe(true);
+    expect(jesusChristSync.contemporaries.some((c) => c.personId === 'mary_1938')).toBe(true);
+    expect(jesusJustusSync.matchedEntries.length).toBe(0);
+
+    // 2. Searching "jesus" ranks Jesus Christ #1 above Jesus (Justus)
+    const qJesus = compileSearchQuery('jesus');
+    expect(scorePerson(jesusChrist, qJesus)).toBeGreaterThan(scorePerson(jesusJustus, qJesus));
+
+    // 3. Jacob (Israel) vs Jacob (father of Joseph) stay strictly separated
+    const patriarchJacob = byId.get('israel_682')!;
+    const fatherOfJoseph = byId.get('jacob_683')!;
+    expect(getContemporariesForPerson(patriarchJacob.name, entries, 'historical', patriarchJacob.id).matchedEntries.some((e) => e.id === 'pat-jacob')).toBe(true);
+    expect(getContemporariesForPerson(fatherOfJoseph.name, entries, 'historical', fatherOfJoseph.id).matchedEntries.length).toBe(0);
+
+    // 4. Every personLinks ID in synchronology.json exists in people.json, and all people.json relationships are 100% bidirectional
+    for (const entry of entries) {
+      for (const pid of Object.values(entry.personLinks || {})) {
+        expect(byId.has(pid)).toBe(true);
+      }
+    }
+    let asymmetric = 0;
+    for (const p of people) {
+      for (const r of p.rels || []) {
+        if (r.id && byId.has(r.id)) {
+          const target = byId.get(r.id)!;
+          if (!(target.rels || []).some((tr) => tr.id === p.id)) asymmetric++;
+        }
+      }
+    }
+    expect(asymmetric).toBe(0);
   });
 });

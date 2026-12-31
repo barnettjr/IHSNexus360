@@ -157,10 +157,15 @@ export function App() {
   }, []);
   const [selectedSermonId, setSelectedSermonId] = useState<string>('');
   const [selectedTimelineEventId, setSelectedTimelineEventId] = useState<string>('ev-creation');
-  const [timelineFocusYear, setTimelineFocusYear] = useState<number | null>(null);
+  const [timelineJumpTarget, setTimelineJumpTarget] = useState<{
+    year: number;
+    syncId?: string;
+    eventId?: string;
+    nonce: number;
+  } | null>(null);
 
-  const openTimelineAtYear = useCallback((year: number) => {
-    setTimelineFocusYear(year);
+  const openTimelineAtYear = useCallback((year: number, syncId?: string) => {
+    setTimelineJumpTarget({ year, syncId, nonce: Date.now() + Math.random() });
     setSection('timeline');
   }, []);
 
@@ -1001,8 +1006,11 @@ export function App() {
               onSaveCommentaryToNote={(entry: CommentaryEntry, refLabel: string) =>
                 createNote(`${entry.source}: ${refLabel}`, 'Commentaries', `# ${refLabel} — ${entry.source}\n\n${entry.text}`)
               }
-              onOpenTimelineEvent={(id) => {
+              onOpenTimelineEvent={(id, yearNumeric) => {
                 setSelectedTimelineEventId(id);
+                if (yearNumeric !== undefined) {
+                  setTimelineJumpTarget({ year: yearNumeric, eventId: id, nonce: Date.now() + Math.random() });
+                }
                 setSection('timeline');
               }}
               onOpenTimelineAtYear={openTimelineAtYear}
@@ -1025,7 +1033,7 @@ export function App() {
                 };
                 await userDb.customTimelineEvents.put(ev);
                 setSelectedTimelineEventId(ev.id);
-                setTimelineFocusYear(anchorY);
+                setTimelineJumpTarget({ year: anchorY, syncId: ev.id, eventId: ev.id, nonce: Date.now() + Math.random() });
                 setSection('timeline');
               }}
               onGenerateFullStudySynthesis={handleGenerateFullStudySynthesis}
@@ -1380,7 +1388,7 @@ export function App() {
           {section === 'timeline' && (
             <TimelineView
               selectedEventId={selectedTimelineEventId}
-              initialFocusYear={timelineFocusYear}
+              jumpTarget={timelineJumpTarget}
               notes={notes}
               topics={topics}
               onSelectEvent={setSelectedTimelineEventId}

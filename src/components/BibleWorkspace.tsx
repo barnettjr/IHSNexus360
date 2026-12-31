@@ -86,8 +86,8 @@ interface Props {
   onCreateNoteForPassages: (title: string, body: string) => void;
   onAskLocalAI: (prompt: string) => void;
   onSaveCommentaryToNote: (entry: CommentaryEntry, refLabel: string) => void;
-  onOpenTimelineEvent: (eventId: string) => void;
-  onOpenTimelineAtYear: (year: number) => void;
+  onOpenTimelineEvent: (eventId: string, yearNumeric?: number) => void;
+  onOpenTimelineAtYear: (year: number, syncId?: string) => void;
   onPinVerseToTimeline: (canonicalId: string, verseText: string) => void;
   onGenerateFullStudySynthesis: (canonicalId: string) => void;
   onImportCustomBibleFiles: (files: FileList | File[]) => Promise<string[]>;
@@ -299,18 +299,27 @@ export const BibleWorkspace: React.FC<Props> = ({
       setVerseDocs(docs);
       const bk = selectedVerseId.split('.')[0];
       const chPref = selectedVerseId.split('.').slice(0, 2).join('.') + '.';
+      const bookObj = BOOK_BY_ID[bk];
       const scored = allEvents
         .map((ev) => {
+          // Guard against cross-era theological references (e.g. Creation 4000 BC citing COL.1.16 on Colossians 1!)
+          const isCrossTestamentEcho =
+            (bookObj?.testament === 'NT' && ev.yearNumeric < -15) ||
+            (bookObj?.testament === 'OT' && ev.yearNumeric > 0);
           let score = 0;
-          if (ev.keyVerses.includes(selectedVerseId)) score = 100;
-          else if (ev.keyVerses.some((k) => k.startsWith(chPref))) score = 80;
-          else if (ev.keyVerses.some((k) => k.startsWith(`${bk}.`))) score = 60;
+          if (ev.keyVerses.includes(selectedVerseId)) score = isCrossTestamentEcho ? 25 : 100;
+          else if (ev.keyVerses.some((k) => k.startsWith(chPref))) score = isCrossTestamentEcho ? 18 : 85;
+          else if (ev.keyVerses.some((k) => k.startsWith(`${bk}.`))) score = isCrossTestamentEcho ? 12 : 70;
           else if (eraCtx && ev.category.toLowerCase() === eraCtx.category.toLowerCase()) {
-            score = Math.max(10, 45 - Math.abs(ev.yearNumeric - eraCtx.anchorYear) / 40);
+            score = Math.max(15, 55 - Math.abs(ev.yearNumeric - eraCtx.anchorYear) / 40);
+          }
+          // Boost chronological proximity to the book's actual historical anchor year
+          if (eraCtx && !isCrossTestamentEcho && score > 0) {
+            score += Math.max(0, 25 - Math.abs(ev.yearNumeric - eraCtx.anchorYear) / 30);
           }
           return { score, ev };
         })
-        .filter((x) => x.score > 0)
+        .filter((x) => x.score >= 20)
         .sort((a, b) => b.score - a.score)
         .slice(0, 3)
         .map((x) => x.ev);
@@ -1040,7 +1049,10 @@ export const BibleWorkspace: React.FC<Props> = ({
                           type="button"
                           onClick={() => {
                             setMobileInspectorOpen(false);
-                            onOpenTimelineAtYear(verseSync?.anchorYear ?? eraCtx.anchorYear);
+                            onOpenTimelineAtYear(
+                              verseSync?.anchorYear ?? eraCtx.anchorYear,
+                              verseSync?.directEntries[0]?.id
+                            );
                           }}
                           className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
                         >
@@ -1089,7 +1101,10 @@ export const BibleWorkspace: React.FC<Props> = ({
                               type="button"
                               onClick={() => {
                                 setMobileInspectorOpen(false);
-                                onOpenTimelineAtYear(verseSync.anchorYear);
+                                onOpenTimelineAtYear(
+                                  Math.round((emp.historicalStart + emp.historicalEnd) / 2),
+                                  emp.id
+                                );
                               }}
                               className="text-[11px] font-semibold px-2 py-0.5 rounded-lg border bg-[var(--bg-paper)] hover:border-[var(--bronze-btn)] cursor-pointer text-left"
                               style={{ borderLeftWidth: 3, borderLeftColor: STREAM_BY_ID[emp.stream].color }}
@@ -1113,7 +1128,10 @@ export const BibleWorkspace: React.FC<Props> = ({
                               type="button"
                               onClick={() => {
                                 setMobileInspectorOpen(false);
-                                onOpenTimelineAtYear(Math.round((item.historicalStart + item.historicalEnd) / 2));
+                                onOpenTimelineAtYear(
+                                  Math.round((item.historicalStart + item.historicalEnd) / 2),
+                                  item.id
+                                );
                               }}
                               className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--ink-primary)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
                             >
@@ -1130,7 +1148,10 @@ export const BibleWorkspace: React.FC<Props> = ({
                           <button
                             key={ev.id}
                             type="button"
-                            onClick={() => onOpenTimelineEvent(ev.id)}
+                            onClick={() => {
+                              setMobileInspectorOpen(false);
+                              onOpenTimelineEvent(ev.id, ev.yearNumeric);
+                            }}
                             className="w-full text-left p-1.5 rounded-lg hover:bg-[var(--bg-insight)] cursor-pointer"
                           >
                             <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--ink-primary)]">

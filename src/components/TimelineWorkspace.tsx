@@ -46,9 +46,16 @@ import {
 import { compileSearchQuery, scoreTextField } from '../engines/searchRanking';
 import { printStudyDocument } from '../engines/printHelper';
 
+export interface TimelineJumpTarget {
+  year: number;
+  syncId?: string;
+  eventId?: string;
+  nonce: number;
+}
+
 interface TimelineWorkspaceProps {
   selectedEventId: string;
-  initialFocusYear?: number | null;
+  jumpTarget?: TimelineJumpTarget | null;
   notes: PersonalNote[];
   topics: BiblicalTopic[];
   onSelectEvent: (id: string) => void;
@@ -118,7 +125,7 @@ function choosePresetForYear(year: number): string {
 
 export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
   selectedEventId,
-  initialFocusYear,
+  jumpTarget,
   notes,
   topics,
   onSelectEvent,
@@ -134,12 +141,15 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
   const [viewMode, setViewMode] = useState<'stream' | 'track'>('stream');
   const [chronoMode, setChronoMode] = useState<ChronologyMode>('historical');
   const [showDanielOverlay, setShowDanielOverlay] = useState<boolean>(true);
-  const [eraPresetId, setEraPresetId] = useState<string>('monarchy');
+  const [eraPresetId, setEraPresetId] = useState<string>(() =>
+    jumpTarget ? choosePresetForYear(jumpTarget.year) : 'monarchy'
+  );
   const [enabledStreams, setEnabledStreams] = useState<Set<SynchronologyStreamId>>(
     () => new Set(SYNCHRONOLOGY_STREAMS.map((s) => s.id))
   );
-  const [scrubberYear, setScrubberYear] = useState<number>(-740);
-  const [focusedEntryId, setFocusedEntryId] = useState<string>('prp-isaiah');
+  const [scrubberYear, setScrubberYear] = useState<number>(() => jumpTarget?.year ?? -740);
+  const [focusedEntryId, setFocusedEntryId] = useState<string>(() => jumpTarget?.syncId || 'prp-isaiah');
+  const lastAppliedJumpNonceRef = useRef<number | null>(null);
 
   const [syncEntries, setSyncEntries] = useState<SynchronologyEntry[]>([]);
   const [trackEvents, setTrackEvents] = useState<BiblicalEvent[]>([]);
@@ -176,17 +186,77 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
     loadPlaces().then(setPlacesList);
   }, []);
 
-  // Respond when another workspace (Bible, People, Places) jumps to a specific year on the Stream of Time!
+  // Apply deep-link jump targets cleanly from Bible Reader, People, Places, or Knowledge Graph!
   useEffect(() => {
-    if (initialFocusYear === undefined || initialFocusYear === null) return;
-    setViewMode('stream');
-    setEraPresetId(choosePresetForYear(initialFocusYear));
-    setScrubberYear(initialFocusYear);
-  }, [initialFocusYear]);
+    if (!jumpTarget || syncEntries.length === 0) return;
+    if (lastAppliedJumpNonceRef.current === jumpTarget.nonce) return;
 
-  // If a custom pin was just selected from outside, focus it too
+    // Wait briefly if an eventId was supplied and trackEvents haven't finished loading yet
+    if (jumpTarget.eventId && trackEvents.length === 0) return;
+
+    lastAppliedJumpNonceRef.current = jumpTarget.nonce;
+    const yr = jumpTarget.year;
+    setViewMode('stream');
+    setSearch('');
+    setEraPresetId(choosePresetForYear(yr));
+    setScrubberYear(yr);
+
+    // 1. Exact synchronology ID match (e.g. clicking an Empire, Contemporary, or Custom Pin)
+    if (jumpTarget.syncId) {
+      const exact = syncEntries.find((e) => e.id === jumpTarget.syncId);
+      if (exact) {
+        setEnabledStreams((prev) => (prev.has(exact.stream) ? prev : new Set([...prev, exact.stream])));
+        setFocusedEntryId(exact.id);
+        return;
+      }
+    }
+
+    // 2. Match against a clicked Event Track item (shared keyVerses / title tokens at that year!)
+    const snap = getSynchronologySnapshotForYear(yr, chronoMode, syncEntries, 15);
+    const evObj = jumpTarget.eventId ? trackEvents.find((e) => e.id === jumpTarget.eventId) : undefined;
+    if (evObj && snap.length > 0) {
+      const evVerses = new Set(evObj.keyVerses || []);
+      const evWords = new Set(
+        evObj.title
+          .toLowerCase()
+          .split(/[^a-z0-9]+/)
+          .filter((w) => w.length >= 4)
+      );
+      let best = snap[0];
+      let bestScore = -1;
+      for (const cand of snap) {
+        let sc = 0;
+        for (const v of cand.keyVerses) if (evVerses.has(v)) sc += 30;
+        const cTitle = `${cand.title} ${cand.description}`.toLowerCase();
+        for (const w of evWords) if (cTitle.includes(w)) sc += 12;
+        const b = getYearBounds(cand, chronoMode);
+        sc -= Math.min(20, (b.end - b.start) / 20);
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = cand;
+        }
+      }
+      setEnabledStreams((prev) => (prev.has(best.stream) ? prev : new Set([...prev, best.stream])));
+      setFocusedEntryId(best.id);
+      return;
+    }
+
+    // 3. Fallback: pick the most specific active entry at `yr`
+    if (snap.length > 0) {
+      setFocusedEntryId(snap[0].id);
+    } else {
+      const nearest = [...syncEntries].sort((a, b) => {
+        const ma = (getYearBounds(a, chronoMode).start + getYearBounds(a, chronoMode).end) / 2;
+        const mb = (getYearBounds(b, chronoMode).start + getYearBounds(b, chronoMode).end) / 2;
+        return Math.abs(ma - yr) - Math.abs(mb - yr);
+      })[0];
+      if (nearest) setFocusedEntryId(nearest.id);
+    }
+  }, [jumpTarget, syncEntries, trackEvents, chronoMode]);
+
+  // Also center scrubber if a custom pin was selected directly without jumpTarget
   useEffect(() => {
-    if (!selectedEventId || syncEntries.length === 0) return;
+    if (jumpTarget || !selectedEventId || syncEntries.length === 0) return;
     const match = syncEntries.find((e) => e.id === selectedEventId);
     if (match) {
       setFocusedEntryId(match.id);
@@ -197,11 +267,11 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
     }
   }, [selectedEventId, syncEntries.length]);
 
+  const peopleById = useMemo(() => new Map(peopleList.map((p) => [p.id, p])), [peopleList]);
+
   const peopleByLowerName = useMemo(() => {
     const map = new Map<string, BiblicalPerson>();
     for (const p of peopleList) {
-      const k = p.name.split('(')[0].trim().toLowerCase();
-      if (!map.has(k)) map.set(k, p);
       map.set(p.name.toLowerCase(), p);
     }
     return map;
@@ -423,10 +493,10 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
   };
 
   useEffect(() => {
-    if (viewMode === 'stream') {
-      scrollScrubberIntoView(scrubberYear);
-    }
-  }, [eraPresetId, streamZoom, viewMode]);
+    if (viewMode !== 'stream') return;
+    const raf = requestAnimationFrame(() => scrollScrubberIntoView(scrubberYear));
+    return () => cancelAnimationFrame(raf);
+  }, [eraPresetId, streamZoom, viewMode, jumpTarget?.nonce, syncEntries.length]);
 
   const toggleStream = (id: SynchronologyStreamId) => {
     setEnabledStreams((prev) => {
@@ -1200,10 +1270,13 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
                             </div>
                             <div className="flex flex-wrap gap-1.5">
                               {focusedEntry.people.map((name) => {
-                                const match = peopleByLowerName.get(name.toLowerCase());
+                                const linkedId = focusedEntry.personLinks?.[name];
+                                const match =
+                                  (linkedId ? peopleById.get(linkedId) : undefined) ||
+                                  peopleByLowerName.get(name.toLowerCase());
                                 return (
                                   <button
-                                    key={name}
+                                    key={linkedId || name}
                                     type="button"
                                     disabled={!match}
                                     onClick={() => match && onOpenPerson(match.id)}

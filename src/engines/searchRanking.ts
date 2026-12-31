@@ -370,7 +370,7 @@ export function scorePerson(person: BiblicalPerson, q: CompiledSearchQuery): num
   const baseName = person.name.split('(')[0].trim();
   let best = scoreTextField(person.name, q, {
     exact: 1080,
-    startWord: 980,
+    startWord: 1000,
     prefix: 840,
     word: 700,
     wordPrefix: 560,
@@ -379,7 +379,7 @@ export function scorePerson(person: BiblicalPerson, q: CompiledSearchQuery): num
   });
   if (baseName !== person.name) {
     const baseScore = scoreTextField(baseName, q, {
-      exact: 1050,
+      exact: 1000,
       startWord: 940,
       prefix: 820,
       word: 690,
@@ -391,8 +391,8 @@ export function scorePerson(person: BiblicalPerson, q: CompiledSearchQuery): num
   }
   for (const alt of person.alt || []) {
     const altScore = scoreTextField(alt, q, {
-      exact: 960,
-      startWord: 860,
+      exact: 1000,
+      startWord: 880,
       prefix: 760,
       word: 640,
       wordPrefix: 500,
@@ -415,7 +415,7 @@ export function scorePerson(person: BiblicalPerson, q: CompiledSearchQuery): num
   }
   if (best === 0) return 0;
   const vc = person.vc ?? person.verses?.length ?? 0;
-  return best + Math.min(35, Math.log10(vc + 1) * 14);
+  return best + Math.min(60, Math.log10(vc + 1) * 20);
 }
 
 export function scorePlace(place: BiblicalPlace, q: CompiledSearchQuery): number {

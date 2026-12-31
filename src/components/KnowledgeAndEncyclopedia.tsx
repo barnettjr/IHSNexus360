@@ -611,7 +611,7 @@ export const PeopleView: React.FC<{
   onSelectPerson: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
-  onOpenTimelineAtYear?: (year: number) => void;
+  onOpenTimelineAtYear?: (year: number, syncId?: string) => void;
   onAddNoteForPerson: (person: BiblicalPerson, sampleRefs: string[]) => void;
   onAskLocalAI: (prompt: string) => void;
 }> = ({
@@ -658,6 +658,7 @@ export const PeopleView: React.FC<{
   }, [people, search]);
 
   const active = people.find((p) => p.id === selectedPersonId) || filtered[0];
+  const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
 
   useEffect(() => {
     if (!active) return;
@@ -821,7 +822,7 @@ export const PeopleView: React.FC<{
 
               {/* Adams Synchronology, Ruling Empires & Biblical Contemporaries */}
               {(() => {
-                const sync = getContemporariesForPerson(active.name, syncEntries, 'historical');
+                const sync = getContemporariesForPerson(active.name, syncEntries, 'historical', active.id);
                 if (sync.matchedEntries.length === 0) return null;
                 return (
                   <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0">
@@ -839,7 +840,7 @@ export const PeopleView: React.FC<{
                       {onOpenTimelineAtYear && sync.anchorYear !== null && (
                         <button
                           type="button"
-                          onClick={() => onOpenTimelineAtYear(sync.anchorYear!)}
+                          onClick={() => onOpenTimelineAtYear(sync.anchorYear!, sync.matchedEntries[0]?.id)}
                           className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
                         >
                           View on Stream of Time →
@@ -889,7 +890,7 @@ export const PeopleView: React.FC<{
                             <button
                               key={emp.id}
                               type="button"
-                              onClick={() => onOpenTimelineAtYear?.(Math.round((emp.historicalStart + emp.historicalEnd) / 2))}
+                              onClick={() => onOpenTimelineAtYear?.(Math.round((emp.historicalStart + emp.historicalEnd) / 2), emp.id)}
                               className="text-xs px-2.5 py-1 rounded-lg bg-[var(--bg-paper)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer text-left"
                               style={{ borderLeftWidth: 3, borderLeftColor: STREAM_BY_ID[emp.stream].color }}
                             >
@@ -910,10 +911,12 @@ export const PeopleView: React.FC<{
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {sync.contemporaries.slice(0, 18).map((c) => {
-                            const target = people.find((p) => p.name.split('(')[0].trim().toLowerCase() === c.name.toLowerCase());
+                            const target =
+                              (c.personId ? peopleById.get(c.personId) : undefined) ||
+                              people.find((p) => p.name.toLowerCase() === c.name.toLowerCase());
                             return (
                               <button
-                                key={`${c.name}-${c.stream}`}
+                                key={`${c.personId || c.name}-${c.stream}`}
                                 type="button"
                                 disabled={!target}
                                 onClick={() => target && onSelectPerson(target.id)}
@@ -946,15 +949,17 @@ export const PeopleView: React.FC<{
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {(active.rels || []).map((r, i) => {
-                      const target = people.find((p) => p.name.toLowerCase() === r.name.toLowerCase());
+                      const target =
+                        (r.id ? peopleById.get(r.id) : undefined) ||
+                        people.find((p) => p.name.toLowerCase() === r.name.toLowerCase());
                       return (
                         <button
-                          key={i}
+                          key={r.id || i}
                           type="button"
                           onClick={() => target && onSelectPerson(target.id)}
                           className="px-3 py-1.5 rounded-xl bg-[var(--bg-insight)] border border-[var(--border-warm)] text-xs cursor-pointer hover:border-[var(--bronze-btn)]"
                         >
-                          <span className="font-bold text-[var(--ink-primary)]">{r.name}</span>
+                          <span className="font-bold text-[var(--ink-primary)]">{target?.name || r.name}</span>
                           <span className="text-[var(--bronze-btn)] ml-1.5">({r.rel})</span>
                         </button>
                       );
@@ -998,7 +1003,7 @@ export const PlacesView: React.FC<{
   onSelectPlace: (id: string) => void;
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
-  onOpenTimelineAtYear?: (year: number) => void;
+  onOpenTimelineAtYear?: (year: number, syncId?: string) => void;
   onAddNoteForPlace: (place: BiblicalPlace, sampleRefs: string[]) => void;
   onAskLocalAI: (prompt: string) => void;
 }> = ({
@@ -1421,7 +1426,7 @@ export const PlacesView: React.FC<{
                         {onOpenTimelineAtYear && placeSync.earliestYear !== null && (
                           <button
                             type="button"
-                            onClick={() => onOpenTimelineAtYear(placeSync.earliestYear!)}
+                            onClick={() => onOpenTimelineAtYear(placeSync.earliestYear!, placeSync.entries[0]?.id)}
                             className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
                           >
                             View on Stream of Time →
@@ -1454,7 +1459,7 @@ export const PlacesView: React.FC<{
                             <button
                               key={item.id}
                               type="button"
-                              onClick={() => onOpenTimelineAtYear?.(Math.round((item.historicalStart + item.historicalEnd) / 2))}
+                              onClick={() => onOpenTimelineAtYear?.(Math.round((item.historicalStart + item.historicalEnd) / 2), item.id)}
                               className="text-left p-2.5 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer min-w-0"
                               style={{ borderLeftWidth: 3.5, borderLeftColor: st.color }}
                             >
@@ -1515,7 +1520,7 @@ export const KnowledgeGraphView: React.FC<{
   onOpenPerson: (id: string) => void;
   onOpenPlace: (id: string) => void;
   onOpenWordStudy: (strongs: string) => void;
-  onOpenTimelineAtYear?: (year: number) => void;
+  onOpenTimelineAtYear?: (year: number, syncId?: string) => void;
 }> = ({
   anchorVerseId,
   primaryTranslation,
@@ -1633,7 +1638,7 @@ export const KnowledgeGraphView: React.FC<{
         break;
       case 'era':
         if (onOpenTimelineAtYear && focused.yearHint !== undefined) {
-          onOpenTimelineAtYear(focused.yearHint);
+          onOpenTimelineAtYear(focused.yearHint, focused.targetId);
         }
         break;
     }
@@ -1666,6 +1671,7 @@ export const KnowledgeGraphView: React.FC<{
 
       const stopNames = new Set(['God', 'Lord', 'Man', 'Son', 'King', 'City', 'Land', 'East', 'West', 'North', 'South', 'One', 'All', 'Dan', 'Gad', 'Ram', 'Sin', 'Ai', 'Ar']);
       const topicById = new Map(topics.map((t) => [t.id, t]));
+      const personById = new Map(allPeople.map((p) => [p.id, p]));
       const personByName = new Map(allPeople.map((p) => [p.name.toLowerCase(), p]));
       const placeByName = new Map(allPlaces.map((pl) => [pl.name.split('(')[0].trim().toLowerCase(), pl]));
       const syncById = new Map(allSync.map((s) => [s.id, s]));
@@ -1781,10 +1787,10 @@ export const KnowledgeGraphView: React.FC<{
           }
         }
       } else if (focused.kind === 'person') {
-        const person = allPeople.find((p) => p.id === focused.targetId);
+        const person = personById.get(focused.targetId);
         if (person) {
           for (const rel of (person.rels || []).slice(0, 12)) {
-            const target = personByName.get(rel.name.toLowerCase());
+            const target = (rel.id ? personById.get(rel.id) : undefined) || personByName.get(rel.name.toLowerCase());
             if (target) addPersonNode(target, rel.rel);
           }
           const matchedV = await findVersesMentioningName(primaryTranslation, person.name, 10);
@@ -1805,9 +1811,9 @@ export const KnowledgeGraphView: React.FC<{
             }
           }
           if (allSync.length > 0) {
-            const pSync = getContemporariesForPerson(person.name, allSync, 'historical');
+            const pSync = getContemporariesForPerson(person.name, allSync, 'historical', person.id);
             for (const c of pSync.contemporaries.slice(0, 6)) {
-              const cp = personByName.get(c.name.toLowerCase());
+              const cp = (c.personId ? personById.get(c.personId) : undefined) || personByName.get(c.name.toLowerCase());
               if (cp) addPersonNode(cp, `Contemporary · ${c.yearRange}`);
             }
             for (const emp of pSync.rulingEmpires.slice(0, 4)) {
@@ -1906,7 +1912,8 @@ export const KnowledgeGraphView: React.FC<{
         if (entry) {
           for (const cid of entry.keyVerses.slice(0, 10)) addVerseNode(cid, 'Key Scripture');
           for (const pname of entry.people.slice(0, 8)) {
-            const p = personByName.get(pname.toLowerCase());
+            const pid = entry.personLinks?.[pname];
+            const p = (pid ? personById.get(pid) : undefined) || personByName.get(pname.toLowerCase());
             if (p) addPersonNode(p, `In ${entry.title.split('(')[0].trim()}`);
           }
           for (const plname of entry.places.slice(0, 8)) {
