@@ -40,6 +40,7 @@ import {
   formatYearShort,
   getSynchronologySnapshotForYear,
   getYearBounds,
+  isSynchronologyEntryActiveAtYear,
   loadSynchronologyEntries,
   type ChronologyMode,
 } from '../engines/synchronologyEngine';
@@ -365,11 +366,21 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
   const BAR_GAP = 6;
   const LANE_PAD_Y = 8;
 
-  // Sub-row packing algorithm: guarantees ZERO text or pill collisions in every stream lane!
+  // Sub-row packing algorithm with TRUE chronological bar geometry:
+  // Bars NEVER stretch their solid duration box past their real start/end years!
+  // Short spans & point milestones render a true-scale duration bar or diamond at exact [x1..x2]
+  // plus a crisp floating callout label (automatically flipping left near the right canvas edge).
   interface PlacedBar {
     entry: SynchronologyEntry;
-    x: number;
-    w: number;
+    trueX: number;
+    trueW: number;
+    isPoint: boolean;
+    mode: 'pill' | 'callout';
+    labelSide: 'inside' | 'right' | 'left';
+    labelX: number;
+    labelW: number;
+    hitX: number;
+    hitW: number;
     row: number;
     startYear: number;
     endYear: number;
@@ -381,9 +392,12 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
     bars: PlacedBar[];
   }
 
+  const activePointTolerance = winSpan <= 200 ? 2 : 5;
+
   const { packedLanes, totalSvgHeight } = useMemo(() => {
     const lanes: PackedLane[] = [];
     let curY = RULER_H;
+    const MIN_PILL_W = 86;
 
     for (const streamMeta of SYNCHRONOLOGY_STREAMS) {
       if (!enabledStreams.has(streamMeta.id)) continue;
@@ -404,7 +418,7 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
       // and hide historical lanes only if zero entries overlap the current window (e.g., Patriarchs in Gospels era)
       if (laneEntries.length === 0 && streamMeta.id !== 'personal') continue;
 
-      const rowRightEdges: number[] = [];
+      const rowIntervals: Array<Array<[number, number]>> = [];
       const bars: PlacedBar[] = [];
 
       for (const entry of laneEntries) {
@@ -413,36 +427,87 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
         const clampedEnd = Math.min(winEnd, b.end);
         const x1 = yearToX(clampedStart);
         const x2 = yearToX(clampedEnd);
-        const minW = Math.min(180, Math.max(88, entry.title.length * 5.6 + 22));
-        const rawW = Math.max(x2 - x1, 16);
-        const visualW = Math.max(rawW, minW);
-        // If bar was expanded to minW near right edge, pull left slightly so it stays inside canvas
-        const finalX = Math.min(x1, canvasWidth - PAD_X - visualW + 24);
-        const clampedX = Math.max(PAD_X - 18, finalX);
+        const rawSpanW = Math.max(0, x2 - x1);
+        const isPoint = b.end - b.start <= 4;
+        const canBePill = !isPoint && rawSpanW >= MIN_PILL_W;
+
+        let mode: 'pill' | 'callout';
+        let trueX: number;
+        let trueW: number;
+        let labelSide: 'inside' | 'right' | 'left';
+        let labelX: number;
+        let labelW: number;
+        let packLeft: number;
+        let packRight: number;
+
+        if (canBePill) {
+          mode = 'pill';
+          trueX = x1;
+          trueW = rawSpanW;
+          labelSide = 'inside';
+          labelX = x1 + 11;
+          labelW = Math.max(24, rawSpanW - 18);
+          packLeft = x1;
+          packRight = x1 + rawSpanW;
+        } else {
+          mode = 'callout';
+          const isDiamond = isPoint || rawSpanW < 6;
+          const cx = (x1 + x2) / 2;
+          const markerLeft = isDiamond ? cx - 6 : x1;
+          const markerRight = isDiamond ? cx + 6 : x1 + rawSpanW;
+          trueX = isDiamond ? cx : x1;
+          trueW = isDiamond ? 0 : rawSpanW;
+
+          const titleLen = entry.title.length + (entry.isUserCreated ? 2 : 0);
+          const desiredLabelW = Math.min(185, Math.max(72, titleLen * 5.9 + 8));
+
+          if (markerRight + 6 + desiredLabelW <= canvasWidth - 10) {
+            labelSide = 'right';
+            labelX = markerRight + 6;
+            labelW = Math.min(desiredLabelW, Math.max(54, canvasWidth - 10 - labelX));
+            packLeft = markerLeft;
+            packRight = labelX + labelW;
+          } else {
+            labelSide = 'left';
+            labelX = markerLeft - 6;
+            labelW = Math.min(desiredLabelW, Math.max(54, labelX - 8));
+            packLeft = Math.max(4, labelX - labelW);
+            packRight = markerRight;
+          }
+        }
 
         let chosenRow = -1;
-        for (let r = 0; r < rowRightEdges.length; r++) {
-          if (clampedX >= rowRightEdges[r] + 8) {
+        for (let r = 0; r < rowIntervals.length; r++) {
+          const collides = rowIntervals[r].some(([l, ri]) => !(packRight + 8 <= l || packLeft >= ri + 8));
+          if (!collides) {
             chosenRow = r;
             break;
           }
         }
         if (chosenRow === -1) {
-          chosenRow = rowRightEdges.length;
-          rowRightEdges.push(0);
+          chosenRow = rowIntervals.length;
+          rowIntervals.push([]);
         }
-        rowRightEdges[chosenRow] = clampedX + visualW;
+        rowIntervals[chosenRow].push([packLeft, packRight]);
+
         bars.push({
           entry,
-          x: clampedX,
-          w: visualW,
+          trueX,
+          trueW,
+          isPoint,
+          mode,
+          labelSide,
+          labelX,
+          labelW,
+          hitX: packLeft,
+          hitW: Math.max(16, packRight - packLeft),
           row: chosenRow,
           startYear: b.start,
           endYear: b.end,
         });
       }
 
-      const rowCount = Math.max(1, rowRightEdges.length);
+      const rowCount = Math.max(1, rowIntervals.length);
       const height = LANE_PAD_Y * 2 + rowCount * BAR_H + (rowCount - 1) * BAR_GAP;
       lanes.push({ meta: streamMeta, yTop: curY, height, bars });
       curY += height;
@@ -451,19 +516,27 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
     return { packedLanes: lanes, totalSvgHeight: curY + 14 };
   }, [searchFilteredSync, enabledStreams, chronoMode, winStart, winEnd, canvasWidth, RULER_H]);
 
+  const allSnapshotAtScrubber = useMemo(
+    () => getSynchronologySnapshotForYear(scrubberYear, chronoMode, syncEntries, activePointTolerance),
+    [scrubberYear, chronoMode, syncEntries, activePointTolerance]
+  );
+
+  const snapshotAtScrubber = useMemo(
+    () => allSnapshotAtScrubber.filter((e) => enabledStreams.has(e.stream)),
+    [allSnapshotAtScrubber, enabledStreams]
+  );
+
+  const hiddenSnapshotCount = allSnapshotAtScrubber.length - snapshotAtScrubber.length;
+
   const focusedEntry = useMemo(() => {
     return (
       syncEntries.find((e) => e.id === focusedEntryId) ||
-      getSynchronologySnapshotForYear(scrubberYear, chronoMode, syncEntries, 20)[0] ||
+      snapshotAtScrubber[0] ||
+      allSnapshotAtScrubber[0] ||
       syncEntries[0] ||
       null
     );
-  }, [syncEntries, focusedEntryId, scrubberYear, chronoMode]);
-
-  const snapshotAtScrubber = useMemo(
-    () => getSynchronologySnapshotForYear(scrubberYear, chronoMode, syncEntries, 12),
-    [scrubberYear, chronoMode, syncEntries]
-  );
+  }, [syncEntries, focusedEntryId, snapshotAtScrubber, allSnapshotAtScrubber]);
 
   // Personal Notes whose linked Scriptures belong to the scrubber's century or focused entry's verses!
   const eraNotes = useMemo(() => {
@@ -518,16 +591,12 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
     const nextYear = Math.max(winStart, Math.min(winEnd, rawYear));
     setScrubberYear(nextYear);
 
-    // Keep current selection ONLY if it is genuinely active at `nextYear`
-    if (focusedEntry) {
-      const b = getYearBounds(focusedEntry, chronoMode);
-      const tol = b.end - b.start <= 4 ? 12 : 0;
-      if (nextYear >= b.start - tol && nextYear <= b.end + tol) {
-        return;
-      }
+    // Keep current selection ONLY if it is genuinely active at `nextYear` (same predicate as SVG & Snapshot!)
+    if (focusedEntry && isSynchronologyEntryActiveAtYear(focusedEntry, nextYear, chronoMode, activePointTolerance)) {
+      return;
     }
 
-    const snap = getSynchronologySnapshotForYear(nextYear, chronoMode, syncEntries, 12);
+    const snap = getSynchronologySnapshotForYear(nextYear, chronoMode, syncEntries, activePointTolerance);
     const visibleSnap = snap.filter((e) => enabledStreams.has(e.stream));
     const pick = visibleSnap[0] || snap[0];
     if (pick) {
@@ -1071,13 +1140,20 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
 
                     {lane.bars.map((bar) => {
                       const isSel = bar.entry.id === focusedEntry?.id;
-                      const isAtScrubber = scrubberYear >= bar.startYear - 8 && scrubberYear <= bar.endYear + 8;
+                      const isAtScrubber = isSynchronologyEntryActiveAtYear(
+                        bar.entry,
+                        scrubberYear,
+                        chronoMode,
+                        activePointTolerance
+                      );
                       const y = lane.yTop + LANE_PAD_Y + bar.row * (BAR_H + BAR_GAP);
+                      const midY = y + BAR_H / 2;
                       const col = lane.meta.color;
-                      const maxChars = Math.max(9, Math.floor((bar.w - 18) / 6.3));
+                      const maxChars = Math.max(8, Math.floor(bar.labelW / 6.0));
+                      const rawTitle = (bar.entry.isUserCreated ? '★ ' : '') + bar.entry.title;
                       const displayLabel =
-                        (bar.entry.isUserCreated ? '★ ' : '') +
-                        (bar.entry.title.length > maxChars ? `${bar.entry.title.slice(0, maxChars - 1)}…` : bar.entry.title);
+                        rawTitle.length > maxChars ? `${rawTitle.slice(0, maxChars - 1)}…` : rawTitle;
+                      const scrubberX = yearToX(scrubberYear);
 
                       return (
                         <g
@@ -1085,7 +1161,7 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
                           className="cursor-pointer"
                           onClick={() => {
                             setFocusedEntryId(bar.entry.id);
-                            if (scrubberYear < bar.startYear || scrubberYear > bar.endYear) {
+                            if (!isSynchronologyEntryActiveAtYear(bar.entry, scrubberYear, chronoMode, activePointTolerance)) {
                               setScrubberYear(Math.round((bar.startYear + bar.endYear) / 2));
                             }
                           }}
@@ -1095,29 +1171,113 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
                               bar.entry.danielKingdom ? ` · ${bar.entry.danielKingdom}` : ''
                             }\n${bar.entry.description}`}
                           </title>
-                          <rect
-                            x={bar.x}
-                            y={y}
-                            width={bar.w}
-                            height={BAR_H}
-                            rx={7}
-                            fill={isSel ? col : 'var(--bg-card)'}
-                            stroke={isSel ? '#E7C67A' : col}
-                            strokeWidth={isSel ? 2.4 : isAtScrubber ? 1.8 : 1.15}
-                            strokeDasharray={bar.entry.isUserCreated && !isSel ? '4 2' : undefined}
-                          />
-                          {!isSel && (
-                            <rect x={bar.x} y={y} width={5} height={BAR_H} rx={2} fill={col} />
+
+                          {bar.mode === 'pill' ? (
+                            <>
+                              <rect
+                                x={bar.trueX}
+                                y={y}
+                                width={bar.trueW}
+                                height={BAR_H}
+                                rx={7}
+                                fill={isSel ? col : isAtScrubber ? 'var(--bg-selected)' : 'var(--bg-card)'}
+                                stroke={isSel ? '#E7C67A' : isAtScrubber ? '#DC2626' : col}
+                                strokeWidth={isSel ? 2.4 : isAtScrubber ? 2.0 : 1.15}
+                                strokeDasharray={bar.entry.isUserCreated && !isSel ? '4 2' : undefined}
+                              />
+                              {!isSel && (
+                                <rect x={bar.trueX} y={y} width={5} height={BAR_H} rx={2} fill={col} />
+                              )}
+                              <text
+                                x={bar.trueX + (isSel ? 9 : 11)}
+                                y={y + 16.5}
+                                fill={isSel ? '#FFFFFF' : 'var(--ink-primary)'}
+                                fontSize="11"
+                                fontWeight={isSel || isAtScrubber ? '700' : '600'}
+                              >
+                                {displayLabel}
+                              </text>
+                              {isAtScrubber && scrubberX >= bar.trueX && scrubberX <= bar.trueX + bar.trueW && (
+                                <circle
+                                  cx={scrubberX}
+                                  cy={midY}
+                                  r={3.5}
+                                  fill="#DC2626"
+                                  stroke="#FFFFFF"
+                                  strokeWidth={1.5}
+                                  pointerEvents="none"
+                                />
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              {/* Transparent full-row hit target covering true marker + callout text */}
+                              <rect x={bar.hitX} y={y} width={bar.hitW} height={BAR_H} fill="transparent" />
+
+                              {/* True Chronological Span Bar OR Point-Milestone Diamond strictly at real dates */}
+                              {bar.isPoint || bar.trueW < 6 ? (
+                                <>
+                                  <polygon
+                                    points={`${bar.trueX},${midY - (isSel || isAtScrubber ? 7 : 5.5)} ${
+                                      bar.trueX + (isSel || isAtScrubber ? 7 : 5.5)
+                                    },${midY} ${bar.trueX},${midY + (isSel || isAtScrubber ? 7 : 5.5)} ${
+                                      bar.trueX - (isSel || isAtScrubber ? 7 : 5.5)
+                                    },${midY}`}
+                                    fill={isSel || isAtScrubber ? col : 'var(--bg-card)'}
+                                    stroke={isSel ? '#E7C67A' : isAtScrubber ? '#DC2626' : col}
+                                    strokeWidth={isSel || isAtScrubber ? 2.2 : 1.75}
+                                  />
+                                  {!isSel && !isAtScrubber && (
+                                    <circle cx={bar.trueX} cy={midY} r={2.2} fill={col} pointerEvents="none" />
+                                  )}
+                                </>
+                              ) : (
+                                <>
+                                  <rect
+                                    x={bar.trueX}
+                                    y={y + 5}
+                                    width={bar.trueW}
+                                    height={BAR_H - 10}
+                                    rx={5}
+                                    fill={col}
+                                    fillOpacity={isSel ? 1 : isAtScrubber ? 0.92 : 0.78}
+                                    stroke={isSel ? '#E7C67A' : isAtScrubber ? '#DC2626' : col}
+                                    strokeWidth={isSel || isAtScrubber ? 2.1 : 1}
+                                  />
+                                  {isAtScrubber &&
+                                    scrubberX >= bar.trueX &&
+                                    scrubberX <= bar.trueX + bar.trueW && (
+                                      <circle
+                                        cx={scrubberX}
+                                        cy={midY}
+                                        r={3.5}
+                                        fill="#DC2626"
+                                        stroke="#FFFFFF"
+                                        strokeWidth={1.5}
+                                        pointerEvents="none"
+                                      />
+                                    )}
+                                </>
+                              )}
+
+                              {/* Clean Floating Callout Label (never disguised as a multi-century duration bar!) */}
+                              <text
+                                x={bar.labelX}
+                                y={y + 16.5}
+                                textAnchor={bar.labelSide === 'left' ? 'end' : 'start'}
+                                fill={isSel ? col : isAtScrubber ? '#DC2626' : 'var(--ink-primary)'}
+                                fontSize="11"
+                                fontWeight={isSel ? '800' : isAtScrubber ? '700' : '600'}
+                                paintOrder="stroke"
+                                stroke="var(--bg-paper)"
+                                strokeWidth={3.5}
+                                strokeLinejoin="round"
+                                textDecoration={isSel ? 'underline' : undefined}
+                              >
+                                {displayLabel}
+                              </text>
+                            </>
                           )}
-                          <text
-                            x={bar.x + (isSel ? 9 : 11)}
-                            y={y + 16.5}
-                            fill={isSel ? '#FFFFFF' : 'var(--ink-primary)'}
-                            fontSize="11"
-                            fontWeight={isSel ? '700' : '600'}
-                          >
-                            {displayLabel}
-                          </text>
                         </g>
                       );
                     })}
@@ -1214,7 +1374,7 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
               {/* LEFT: Focused Record Detail Card */}
               <div className="lg:col-span-7 space-y-4 min-w-0">
                 {focusedEntry && (
-                  <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3.5 min-w-0">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3.5 min-w-0 overflow-hidden break-words">
                     <div className="flex flex-wrap items-start justify-between gap-2.5">
                       <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -1455,18 +1615,29 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
 
               {/* RIGHT: Synchronized World Snapshot at `scrubberYear` */}
               <div className="lg:col-span-5 space-y-2.5 min-w-0">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
                     What Was Happening in {formatYearShort(scrubberYear)} ({chronoMode === 'ussher' ? 'Ussher' : 'Historical'})
                   </h3>
-                  <span className="text-[11px] font-mono font-bold text-[var(--bronze-btn)]">
-                    {snapshotAtScrubber.length} streams
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-mono font-bold text-[var(--bronze-btn)]">
+                      {snapshotAtScrubber.length} {snapshotAtScrubber.length === 1 ? 'stream' : 'streams'}
+                    </span>
+                    {hiddenSnapshotCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setEnabledStreams(new Set(SYNCHRONOLOGY_STREAMS.map((s) => s.id)))}
+                        className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] border border-[var(--border-warm)] text-[var(--bronze-btn)] hover:underline cursor-pointer"
+                      >
+                        +{hiddenSnapshotCount} hidden · Show All
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {snapshotAtScrubber.length === 0 ? (
                   <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] text-xs text-[var(--ink-secondary)]">
-                    No streams overlap {formatYearShort(scrubberYear)} directly — nudge the year slider or click any bar on the chart.
+                    No visible streams overlap {formatYearShort(scrubberYear)} directly — nudge the year slider or click any bar on the chart.
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1479,14 +1650,14 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
                           key={item.id}
                           type="button"
                           onClick={() => setFocusedEntryId(item.id)}
-                          className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+                          className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer min-w-0 overflow-hidden break-words ${
                             isCur
                               ? 'bg-[var(--bg-selected)] border-[var(--bronze-btn)] shadow-xs'
                               : 'bg-[var(--bg-card)] border-[var(--border-warm)] hover:border-[var(--bronze-btn)]'
                           }`}
                           style={{ borderLeftWidth: 4, borderLeftColor: st.color }}
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                             <span className="text-[10px] font-bold uppercase" style={{ color: st.color }}>
                               {st.shortLabel}
                             </span>

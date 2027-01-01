@@ -21,6 +21,7 @@ import {
   getHistoricalEmpiresForPlace,
   getSynchronologyForVerse,
   getSynchronologySnapshotForYear,
+  isSynchronologyEntryActiveAtYear,
   mapCustomEventToSynchronology,
 } from './synchronologyEngine';
 import type {
@@ -560,5 +561,29 @@ describe('IHS Nexus 360 Web Core Engines', () => {
 
     const sanhedrin = searchFullDictionary('sanhedrin', fullDict, { limit: 5 }).items[0];
     expect(sanhedrin.term.toLowerCase()).toBe('sanhedrin');
+  });
+
+  it('guarantees 1-to-1 consistency between isSynchronologyEntryActiveAtYear and getSynchronologySnapshotForYear', () => {
+    const entries = synchronologyData as SynchronologyEntry[];
+
+    // At 1620 BC Historical (tolerance=5): Joseph (1915-1805 BC) and Jacob's Blessing (1859-1858 BC) have ended,
+    // while Israel's Sojourn (1805-1446 BC), Middle Kingdom Egypt, Old Babylon, and Hittite Empire ARE active.
+    const snap1620 = getSynchronologySnapshotForYear(-1620, 'historical', entries, 5);
+    const activeByPredicate1620 = entries.filter((e) =>
+      isSynchronologyEntryActiveAtYear(e, -1620, 'historical', 5)
+    );
+    expect(new Set(snap1620.map((e) => e.id))).toEqual(new Set(activeByPredicate1620.map((e) => e.id)));
+    expect(snap1620.some((e) => e.title.includes('Joseph in Egypt'))).toBe(false);
+    expect(snap1620.some((e) => e.title.includes("Jacob's Blessing"))).toBe(false);
+    expect(snap1620.some((e) => e.title.includes('Levi, Kohath, Amram'))).toBe(true);
+
+    // At 1859 BC (or 1860 BC with 5-year slider step tolerance), BOTH Joseph and Jacob's Blessing ARE active!
+    const snap1860 = getSynchronologySnapshotForYear(-1860, 'historical', entries, 5);
+    const activeByPredicate1860 = entries.filter((e) =>
+      isSynchronologyEntryActiveAtYear(e, -1860, 'historical', 5)
+    );
+    expect(new Set(snap1860.map((e) => e.id))).toEqual(new Set(activeByPredicate1860.map((e) => e.id)));
+    expect(snap1860.some((e) => e.title.includes('Joseph in Egypt'))).toBe(true);
+    expect(snap1860.some((e) => e.title.includes("Jacob's Blessing"))).toBe(true);
   });
 });

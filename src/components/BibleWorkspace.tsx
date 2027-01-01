@@ -1060,18 +1060,18 @@ export const BibleWorkspace: React.FC<Props> = ({
               <>
                 {/* Historical Timeline, Adams Synchronology & World Empires Card */}
                 {eraCtx && (
-                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
+                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0 overflow-hidden break-words">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)] whitespace-nowrap">
                         <Clock className="w-3.5 h-3.5 text-[var(--bronze-btn)] shrink-0" /> Stream of Time &amp; Era
                       </span>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                         <button
                           type="button"
                           onClick={() => onPinVerseToTimeline(selectedVerseId, selectedVerseText)}
-                          className="flex items-center gap-1 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+                          className="flex items-center gap-1 text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline whitespace-nowrap"
                         >
-                          <PlusCircle className="w-3 h-3" /> Pin
+                          <PlusCircle className="w-3 h-3 shrink-0" /> Pin
                         </button>
                         <button
                           type="button"
@@ -1082,7 +1082,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                               verseSync?.directEntries[0]?.id
                             );
                           }}
-                          className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+                          className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline whitespace-nowrap"
                         >
                           Stream →
                         </button>
@@ -1134,7 +1134,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                                   emp.id
                                 );
                               }}
-                              className="text-[11px] font-semibold px-2 py-0.5 rounded-lg border bg-[var(--bg-paper)] hover:border-[var(--bronze-btn)] cursor-pointer text-left"
+                              className="text-[11px] font-semibold px-2 py-0.5 rounded-lg border bg-[var(--bg-paper)] hover:border-[var(--bronze-btn)] cursor-pointer text-left max-w-full whitespace-normal break-words"
                               style={{ borderLeftWidth: 3, borderLeftColor: STREAM_BY_ID[emp.stream].color }}
                             >
                               {emp.title.split('(')[0].trim()}
@@ -1161,7 +1161,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                                   item.id
                                 );
                               }}
-                              className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--ink-primary)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+                              className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--ink-primary)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer text-left max-w-full whitespace-normal break-words"
                             >
                               {item.title.split('(')[0].trim()} ({formatYearRange(item.historicalStart, item.historicalEnd)})
                             </button>
@@ -1201,20 +1201,20 @@ export const BibleWorkspace: React.FC<Props> = ({
                   const sLinks = getStudyLinksForVerse(selectedVerseId, selectedVerseText, studySections);
                   if (!onOpenStudySection) return null;
                   return (
-                    <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0 overflow-hidden break-words">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                        <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)] whitespace-nowrap">
                           <BookOpen className="w-3.5 h-3.5 text-[#DB2777] shrink-0" /> Study Sections
                           {sLinks.totalCount > 0 ? ` (${sLinks.totalCount})` : ''}
                         </span>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                           <button
                             type="button"
                             onClick={() => {
                               setMobileInspectorOpen(false);
                               onOpenStudySection('books', activeBookId);
                             }}
-                            className="text-xs font-bold text-[#DB2777] cursor-pointer hover:underline"
+                            className="text-xs font-bold text-[#DB2777] cursor-pointer hover:underline text-left break-words max-w-full"
                           >
                             {book.name} Overview →
                           </button>
@@ -1224,7 +1224,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                               setMobileInspectorOpen(false);
                               onOpenStudySection('concordance');
                             }}
-                            className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+                            className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline whitespace-nowrap"
                           >
                             Concordance →
                           </button>
@@ -1245,7 +1245,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                                   setMobileInspectorOpen(false);
                                   onOpenStudySection('prophecies', p.id);
                                 }}
-                                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-700 hover:border-[#DB2777] cursor-pointer text-left"
+                                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-700 hover:border-[#DB2777] cursor-pointer text-left max-w-full whitespace-normal break-words"
                               >
                                 {p.title} <span className="opacity-75">({formatFulfillmentLabel(p.fulfillmentType)})</span> →
                               </button>
@@ -1270,7 +1270,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                                     setMobileInspectorOpen(false);
                                     onOpenStudySection('harmony', h.id);
                                   }}
-                                  className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-700 cursor-pointer text-left"
+                                  className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-700 cursor-pointer text-left max-w-full whitespace-normal break-words"
                                 >
                                   #{h.order} {h.title} ({gCount} Gospel{gCount === 1 ? '' : 's'}) →
                                 </button>
@@ -1294,7 +1294,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                                   setMobileInspectorOpen(false);
                                   onOpenStudySection('prayers', pr.id);
                                 }}
-                                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 cursor-pointer text-left"
+                                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 cursor-pointer text-left max-w-full whitespace-normal break-words"
                               >
                                 {pr.title} ({pr.speaker}) →
                               </button>
@@ -1317,7 +1317,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                                   setMobileInspectorOpen(false);
                                   onOpenStudySection('measures', m.id);
                                 }}
-                                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 cursor-pointer text-left"
+                                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 cursor-pointer text-left max-w-full whitespace-normal break-words"
                               >
                                 {m.name}: {m.imperialDisplay} ({m.metricDisplay}) →
                               </button>
@@ -1340,7 +1340,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                                   setMobileInspectorOpen(false);
                                   onOpenStudySection('dictionary', d.id);
                                 }}
-                                className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+                                className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer text-left max-w-full whitespace-normal break-words"
                               >
                                 {d.term} →
                               </button>
@@ -1354,15 +1354,15 @@ export const BibleWorkspace: React.FC<Props> = ({
 
                 {/* Commentary Preview */}
                 {commentaries.length > 0 && (
-                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5 min-w-0 overflow-hidden break-words">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <span className="text-xs font-bold text-[var(--ink-primary)]">
                         Bible Commentary ({commentaries.length})
                       </span>
                       <button
                         type="button"
                         onClick={() => onSetInspectorTab('commentary')}
-                        className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer shrink-0"
+                        className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer shrink-0 hover:underline"
                       >
                         Read Full →
                       </button>
@@ -1375,10 +1375,10 @@ export const BibleWorkspace: React.FC<Props> = ({
                 )}
 
                 {/* Cross References */}
-                <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0">
-                  <div className="flex items-center justify-between">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 overflow-hidden break-words">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
-                      <Link2 className="w-3.5 h-3.5 text-[var(--bronze-btn)]" /> Cross References
+                      <Link2 className="w-3.5 h-3.5 text-[var(--bronze-btn)] shrink-0" /> Cross References
                     </span>
                     <span className="text-xs font-bold text-[var(--ink-secondary)]">{connections.length}</span>
                   </div>
@@ -1394,7 +1394,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                             setMobileInspectorOpen(false);
                             onNavigateVerse(c.otherRef);
                           }}
-                          className="w-full text-left p-2 rounded-lg bg-[var(--bg-paper)] hover:bg-[var(--bg-insight)] border border-[var(--border-warm)]/60 cursor-pointer"
+                          className="w-full text-left p-2 rounded-lg bg-[var(--bg-paper)] hover:bg-[var(--bg-insight)] border border-[var(--border-warm)]/60 cursor-pointer min-w-0 overflow-hidden break-words"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-1">
                             <span className="text-xs font-bold text-sky-800 dark:text-sky-300">▸ {c.otherLabel}</span>
@@ -1411,8 +1411,8 @@ export const BibleWorkspace: React.FC<Props> = ({
 
                 {/* Linked Notes & Library Docs */}
                 {(verseNotes.length > 0 || verseDocs.length > 0) && (
-                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0 overflow-hidden break-words">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <span className="text-xs font-bold text-[var(--ink-primary)]">
                         Personal Notes ({verseNotes.length}) &amp; Docs ({verseDocs.length})
                       </span>
@@ -1427,9 +1427,9 @@ export const BibleWorkspace: React.FC<Props> = ({
                       )}
                     </div>
                     {verseNotes.map((n) => (
-                      <div key={n.id} className="p-2.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)]/60 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[var(--ink-primary)] break-words">{n.title}</span>
+                      <div key={n.id} className="p-2.5 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)]/60 space-y-1.5 min-w-0 overflow-hidden">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                          <span className="text-xs font-bold text-[var(--ink-primary)] break-words min-w-0">{n.title}</span>
                           <button
                             type="button"
                             onClick={() => onOpenNote(n.id)}
@@ -1465,13 +1465,13 @@ export const BibleWorkspace: React.FC<Props> = ({
                   </p>
                 ) : (
                   commentaries.map((entry, idx) => (
-                    <div key={idx} className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
-                      <div className="flex items-center justify-between">
+                    <div key={idx} className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 overflow-hidden break-words">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                         <span className="text-xs font-bold text-[var(--bronze-btn)]">{entry.source}</span>
                         <button
                           type="button"
                           onClick={() => onSaveCommentaryToNote(entry, formatCanonicalRef(selectedVerseId))}
-                          className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--bg-insight)] text-[var(--bronze-btn)] cursor-pointer"
+                          className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[var(--bg-insight)] text-[var(--bronze-btn)] cursor-pointer shrink-0"
                         >
                           Save to Note
                         </button>
@@ -1524,9 +1524,9 @@ export const BibleWorkspace: React.FC<Props> = ({
                   verseNotes.map((n) => (
                     <div
                       key={n.id}
-                      className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0"
+                      className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0 overflow-hidden break-words"
                     >
-                      <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--border-warm)]">
+                      <div className="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-[var(--border-warm)]">
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-[var(--ink-primary)] break-words">{n.title}</div>
                           <div className="text-[11px] text-[var(--ink-secondary)]">
@@ -1561,7 +1561,7 @@ export const BibleWorkspace: React.FC<Props> = ({
             {/* LEXICON TAB (STEPBible TAGNT / TAHOT) */}
             {inspectorTab === 'lexicon' && (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                   <span className="font-bold text-[var(--ink-primary)]">
                     STEPBible Interlinear ({uniqueLexicon.length} words)
                   </span>
@@ -1578,15 +1578,15 @@ export const BibleWorkspace: React.FC<Props> = ({
                         key={tok.id}
                         onMouseEnter={() => setHoveredStrongs(w.strongsNumber)}
                         onMouseLeave={() => setHoveredStrongs(null)}
-                        className={`p-3 rounded-xl border transition-all space-y-1.5 ${
+                        className={`p-3 rounded-xl border transition-all space-y-1.5 min-w-0 overflow-hidden break-words ${
                           isHov
                             ? 'bg-[var(--bg-selected)] border-[var(--bronze-btn)] shadow-sm'
                             : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
                         }`}
                       >
-                        <div className="flex items-baseline justify-between gap-2">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
                           <span className="text-lg font-bold text-[var(--ink-primary)]">{w.originalScript}</span>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {tok.morphology && (
                               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-insight)] text-[var(--ink-secondary)]">
                                 {tok.morphology}
@@ -1630,7 +1630,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                   Generate Full Study Synthesis
                 </button>
 
-                <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 overflow-hidden break-words">
                   <div className="text-sm font-bold text-[var(--ink-primary)]">Sources Ready to Synthesize</div>
                   <p className="text-xs text-[var(--ink-secondary)]">
                     Queued in background so you can keep reading while IHS Nexus 360 builds a structured study for{' '}
@@ -1647,7 +1647,7 @@ export const BibleWorkspace: React.FC<Props> = ({
                 </div>
 
                 {selectedVerseText && (
-                  <div className="p-3 rounded-xl bg-[var(--bg-insight)] border border-[var(--border-warm)] text-center italic font-serif-editorial text-sm text-[var(--ink-secondary)]">
+                  <div className="p-3 rounded-xl bg-[var(--bg-insight)] border border-[var(--border-warm)] text-center italic font-serif-editorial text-sm text-[var(--ink-secondary)] min-w-0 overflow-hidden break-words">
                     &ldquo;{parseVerseEmbeddedReferences(selectedVerseText, activeBookId, activeChapter).displayText}&rdquo; —{' '}
                     {formatCanonicalRef(selectedVerseId)}
                   </div>

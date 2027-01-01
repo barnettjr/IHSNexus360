@@ -211,7 +211,7 @@ export const TopicsView: React.FC<{
           mobileShowDetail ? 'hidden' : 'flex'
         } md:flex w-full md:w-[300px] flex-1 md:flex-none shrink-0 md:border-r border-[var(--border-warm)] bg-[var(--bg-inspector)] p-4 flex-col gap-3 min-w-0 overflow-hidden`}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-serif-editorial text-lg font-bold">Thompson Topics</h2>
             <p className="text-xs text-[var(--ink-secondary)]">{topics.length.toLocaleString()} topic chains</p>
@@ -1569,10 +1569,10 @@ export const PlacesView: React.FC<{
                               key={item.id}
                               type="button"
                               onClick={() => onOpenTimelineAtYear?.(Math.round((item.historicalStart + item.historicalEnd) / 2), item.id)}
-                              className="text-left p-2.5 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer min-w-0"
+                              className="text-left p-2.5 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer min-w-0 overflow-hidden break-words"
                               style={{ borderLeftWidth: 3.5, borderLeftColor: st.color }}
                             >
-                              <div className="flex items-center justify-between gap-2 text-[10px]">
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px]">
                                 <span className="font-bold uppercase" style={{ color: st.color }}>
                                   {st.shortLabel}
                                 </span>

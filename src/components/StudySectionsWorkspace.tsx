@@ -597,9 +597,9 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
         key={cid}
         type="button"
         onClick={() => onNavigateVerse(cid)}
-        className="w-full text-left p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--border-selected)] transition-colors cursor-pointer group"
+        className="w-full text-left p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--border-selected)] transition-colors cursor-pointer group min-w-0 overflow-hidden break-words"
       >
-        <div className="flex items-center justify-between gap-2 mb-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-1">
           <span className="text-xs font-bold text-[var(--bronze-btn)] group-hover:underline">
             {formatCanonicalRef(cid)} →
           </span>
@@ -822,7 +822,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap gap-1.5 shrink-0">
+                      <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
                         <button
                           type="button"
                           onClick={() => onNavigateVerse(`${activeBook.bookId}.1.1`)}
@@ -919,20 +919,20 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                       const jumpYear = Math.round((activeBook.spanStartYear + activeBook.spanEndYear) / 2);
 
                       return (
-                        <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5">
+                        <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0 overflow-hidden break-words">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="min-w-0">
                               <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--bronze-btn)] flex items-center gap-1">
-                                <Clock className="w-3.5 h-3.5" /> Timeline Covered on the Stream of Time
+                                <Clock className="w-3.5 h-3.5 shrink-0" /> Timeline Covered on the Stream of Time
                               </div>
                               <div className="text-xs sm:text-sm font-bold mt-0.5">{activeBook.timelineSpan}</div>
                             </div>
                             <button
                               type="button"
                               onClick={() => onOpenTimelineAtYear(jumpYear)}
-                              className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold flex items-center gap-1 cursor-pointer hover:opacity-95 shrink-0"
+                              className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold flex items-center gap-1 cursor-pointer hover:opacity-95 max-w-full whitespace-normal text-left"
                             >
-                              <Clock className="w-3.5 h-3.5" /> Inspect Era on Stream of Time →
+                              <Clock className="w-3.5 h-3.5 shrink-0" /> Inspect Era on Stream of Time →
                             </button>
                           </div>
 
@@ -1008,7 +1008,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
 
                     {/* What It's About & Why It Was Written */}
                     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2 min-w-0 overflow-hidden break-words">
                         <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--bronze-btn)]">
                           What the Book Is About (Summary)
                         </h3>
@@ -1025,7 +1025,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                         </div>
                       </div>
 
-                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5">
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0 overflow-hidden break-words">
                         <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--bronze-btn)]">
                           Why It Was Written (Purpose &amp; Audience)
                         </h3>
@@ -1076,9 +1076,9 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                         {activeBook.manuscripts.map((m, idx) => (
                           <div
                             key={`${m.catalogId}-${idx}`}
-                            className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] flex flex-col sm:flex-row sm:items-start gap-3"
+                            className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] flex flex-col sm:flex-row sm:items-start gap-3 min-w-0 overflow-hidden break-words"
                           >
-                            <div className="shrink-0 flex sm:flex-col items-center sm:items-start gap-1.5 sm:w-36">
+                            <div className="shrink-0 flex flex-wrap sm:flex-col items-center sm:items-start gap-1.5 sm:w-40">
                               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[var(--bronze-btn)] text-white">
                                 #{idx + 1} · {m.date}
                               </span>
@@ -1086,8 +1086,8 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                             </div>
                             <div className="flex-1 min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                <span className="font-serif-editorial font-bold text-sm sm:text-base">{m.name}</span>
-                                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--bg-paper)] border border-[var(--border-warm)] text-[var(--bronze-btn)]">
+                                <span className="font-serif-editorial font-bold text-sm sm:text-base break-words">{m.name}</span>
+                                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--bg-paper)] border border-[var(--border-warm)] text-[var(--bronze-btn)] max-w-full break-words">
                                   {m.extent}
                                 </span>
                               </div>
@@ -1747,7 +1747,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
 
                     {/* Stacked Multi-Source Scholarly Perspectives */}
                     {activeDict.curated && (
-                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border-2 border-[var(--border-selected)]/70 space-y-1.5">
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border-2 border-[var(--border-selected)]/70 space-y-1.5 min-w-0 overflow-hidden break-words">
                         <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--bronze-btn)]">
                           Modern Theological Study Summary
                         </div>
@@ -1756,8 +1756,8 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                     )}
 
                     {activeDict.easton && (
-                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5 min-w-0 overflow-hidden break-words">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                             Easton&apos;s Bible Dictionary (1897 · Public Domain)
                           </span>
@@ -1767,8 +1767,8 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                     )}
 
                     {activeDict.smith && (
-                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5 min-w-0 overflow-hidden break-words">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
                             Smith&apos;s Bible Dictionary (Public Domain)
                           </span>
@@ -2347,7 +2347,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                               className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] overflow-hidden flex flex-col"
                             >
                               <div
-                                className="px-3 py-2 text-xs font-bold text-white flex items-center justify-between"
+                                className="px-3 py-2 text-xs font-bold text-white flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5"
                                 style={{ backgroundColor: g.accent }}
                               >
                                 <span>Gospel of {g.name}</span>
@@ -2680,14 +2680,14 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                           : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="font-bold text-sm">{m.name}</div>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm break-words">{m.name}</div>
                           <div className="text-[10px] text-[var(--ink-secondary)]">
                             {m.category} · {m.testament}
                           </div>
                         </div>
-                        <div className="text-right shrink-0">
+                        <div className="text-left sm:text-right min-w-0">
                           <div className="text-xs font-mono font-bold text-[var(--bronze-btn)]">{m.imperialDisplay}</div>
                           <div className="text-[10px] font-mono text-[var(--ink-secondary)]">{m.metricDisplay}</div>
                         </div>
@@ -2949,8 +2949,8 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
 
                     {/* Side-by-Side Prophecy vs Fulfillment Comparison */}
                     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
-                        <div className="flex items-center justify-between">
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 overflow-hidden break-words">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                           <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--bronze-btn)]">
                             1. The Prophecy ({formatYearShort(activeProphecy.approxProphecyYear)})
                           </h3>
@@ -2960,8 +2960,8 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                         <div className="space-y-2">{activeProphecy.prophecyRefs.map(renderVerseCard)}</div>
                       </div>
 
-                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3">
-                        <div className="flex items-center justify-between">
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0 overflow-hidden break-words">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                           <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                             2. Fulfillment / Redemptive Realization
                           </h3>

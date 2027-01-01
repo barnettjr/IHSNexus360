@@ -218,6 +218,27 @@ export async function deleteCustomTimelineEvent(id: string): Promise<void> {
 }
 
 /**
+ * Single source of truth for whether a synchronology entry is active at `year`.
+ * Multi-year spans match strictly inside `[start, end]`; point events (duration <= 4 yrs)
+ * allow a small `pointTolerance` (e.g. ±5 yrs when stepping in 5-year increments across All Eras).
+ */
+export function isSynchronologyEntryActiveAtYear(
+  entry: SynchronologyEntry,
+  year: number,
+  mode: ChronologyMode,
+  pointTolerance = 5
+): boolean {
+  const { start, end } = getYearBounds(entry, mode);
+  if (year >= start && year <= end) return true;
+  const isPoint = end - start <= 4;
+  if (isPoint) {
+    const dist = Math.min(Math.abs(year - start), Math.abs(year - end));
+    return dist <= pointTolerance;
+  }
+  return false;
+}
+
+/**
  * Returns ALL synchronology entries active at `year` across every stream,
  * ordered by Adams stream order (Covenant -> Patriarchs -> Judah -> N. Israel -> Prophets -> World Empires -> Personal).
  */
@@ -231,15 +252,13 @@ export function getSynchronologySnapshotForYear(
   const matched: Array<{ entry: SynchronologyEntry; exact: boolean; dist: number }> = [];
 
   for (const entry of entries) {
+    if (!isSynchronologyEntryActiveAtYear(entry, year, mode, pointTolerance)) continue;
     const { start, end } = getYearBounds(entry, mode);
-    const isPoint = end - start <= 4;
     if (year >= start && year <= end) {
       matched.push({ entry, exact: true, dist: 0 });
-    } else if (isPoint) {
+    } else {
       const dist = Math.min(Math.abs(year - start), Math.abs(year - end));
-      if (dist <= pointTolerance) {
-        matched.push({ entry, exact: false, dist });
-      }
+      matched.push({ entry, exact: false, dist });
     }
   }
 
