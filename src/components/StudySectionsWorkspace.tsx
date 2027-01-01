@@ -775,13 +775,13 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
               {/* Right Option A Editorial Study Dossier */}
               <div
                 className={`${
-                  mobileShowDetail ? 'flex' : 'hidden lg:flex'
-                } flex-1 min-w-0 min-h-0 flex-col overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-5`}
+                  mobileShowDetail ? 'block' : 'hidden lg:block'
+                } flex-1 min-w-0 min-h-0 overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-5`}
               >
                 <button
                   type="button"
                   onClick={() => setMobileShowDetail(false)}
-                  className="lg:hidden inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
+                  className="lg:hidden flex w-fit items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" /> Back to All 66 Books
                 </button>
@@ -790,7 +790,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                   <>
                     {/* Hero Header */}
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-warm)] pb-4">
-                      <div className="space-y-1.5 min-w-0">
+                      <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-[var(--bronze-btn)]">
                             {activeBook.testament === 'OT' ? 'Old Testament' : 'New Testament'} · {activeBook.genre}
@@ -1597,13 +1597,13 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
               {/* Right Dual-Source Detail Pane */}
               <div
                 className={`${
-                  mobileShowDetail ? 'flex' : 'hidden lg:flex'
-                } flex-1 min-w-0 min-h-0 flex-col overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-4`}
+                  mobileShowDetail ? 'block' : 'hidden lg:block'
+                } flex-1 min-w-0 min-h-0 overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-4`}
               >
                 <button
                   type="button"
                   onClick={() => setMobileShowDetail(false)}
-                  className="lg:hidden inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
+                  className="lg:hidden flex w-fit items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" /> Back to Dictionary
                 </button>
@@ -1611,7 +1611,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                 {activeDict ? (
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-warm)] pb-4">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-[var(--bronze-btn)]">
                             {activeDict.category}
@@ -1947,13 +1947,13 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
 
               <div
                 className={`${
-                  mobileShowDetail ? 'flex' : 'hidden lg:flex'
-                } flex-1 min-w-0 min-h-0 flex-col overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-4`}
+                  mobileShowDetail ? 'block' : 'hidden lg:block'
+                } flex-1 min-w-0 min-h-0 overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-4`}
               >
                 <button
                   type="button"
                   onClick={() => setMobileShowDetail(false)}
-                  className="lg:hidden inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
+                  className="lg:hidden flex w-fit items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" /> Back to Prayers
                 </button>
@@ -1961,7 +1961,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                 {activePrayer ? (
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-warm)] pb-4">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-[var(--bronze-btn)]">
                             {activePrayer.testament} · {activePrayer.category}
@@ -2205,13 +2205,13 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
 
               <div
                 className={`${
-                  mobileShowDetail ? 'flex' : 'hidden lg:flex'
-                } flex-1 min-w-0 min-h-0 flex-col overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-4`}
+                  mobileShowDetail ? 'block' : 'hidden lg:block'
+                } flex-1 min-w-0 min-h-0 overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-4`}
               >
                 <button
                   type="button"
                   onClick={() => setMobileShowDetail(false)}
-                  className="lg:hidden inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
+                  className="lg:hidden flex w-fit items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" /> Back to Gospel Harmony
                 </button>
@@ -2219,7 +2219,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                 {activeHarmony ? (
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-warm)] pb-4">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-[var(--bronze-btn)]">
                             #{activeHarmony.order} · {activeHarmony.period}
@@ -2813,13 +2813,13 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
 
               <div
                 className={`${
-                  mobileShowDetail ? 'flex' : 'hidden lg:flex'
-                } flex-1 min-w-0 min-h-0 flex-col overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-4`}
+                  mobileShowDetail ? 'block' : 'hidden lg:block'
+                } flex-1 min-w-0 min-h-0 overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-4`}
               >
                 <button
                   type="button"
                   onClick={() => setMobileShowDetail(false)}
-                  className="lg:hidden inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
+                  className="lg:hidden flex w-fit items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" /> Back to Prophecies
                 </button>
@@ -2827,7 +2827,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                 {activeProphecy ? (
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-warm)] pb-4">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${fulfillmentBadgeStyle(activeProphecy.fulfillmentType)}`}

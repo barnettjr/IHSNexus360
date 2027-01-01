@@ -4,15 +4,19 @@ import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Cloud,
+  Copy,
   Cpu,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
   HardDrive,
+  HelpCircle,
   Loader2,
   Lock,
   MapPin,
@@ -2558,7 +2562,19 @@ export const SettingsView: React.FC<{
   const [backupStatus, setBackupStatus] = useState('');
   const [bibleStatus, setBibleStatus] = useState('');
   const [showPassphrase, setShowPassphrase] = useState(false);
+  const [copiedOrigin, setCopiedOrigin] = useState(false);
   const [customBibles, setCustomBibles] = useState<CustomTranslationRecord[]>([]);
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://barnettjr.github.io';
+
+  const handleCopyOrigin = async () => {
+    try {
+      await navigator.clipboard.writeText(currentOrigin);
+      setCopiedOrigin(true);
+      window.setTimeout(() => setCopiedOrigin(false), 2000);
+    } catch {
+      // Clipboard fallback ignored if blocked
+    }
+  };
 
   const reloadCustomBibles = () => userDb.customTranslations.toArray().then(setCustomBibles);
   useEffect(() => {
@@ -3073,6 +3089,135 @@ export const SettingsView: React.FC<{
               {pendingSyncCount > 0 ? ` · ${pendingSyncCount} local change(s) pending` : ''}
             </p>
           )}
+
+          {/* Expandable Step-by-Step Google Drive Setup Instructions (Collapsed by default) */}
+          <details className="group rounded-xl border border-[var(--border-warm)] bg-[var(--bg-paper)] overflow-hidden">
+            <summary className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)] cursor-pointer select-none list-none hover:bg-[var(--bg-insight)]/70 transition-colors [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2 min-w-0">
+                <HelpCircle className="w-4 h-4 text-[var(--bronze-btn)] shrink-0" />
+                <span className="break-words">How to Connect Google Drive Sync (Step-by-Step Instructions)</span>
+              </span>
+              <ChevronDown className="w-4 h-4 text-[var(--ink-secondary)] shrink-0 transition-transform duration-200 group-open:rotate-180" />
+            </summary>
+
+            <div className="px-3.5 sm:px-4 pb-4 pt-3 border-t border-[var(--border-warm)] space-y-4 text-xs leading-relaxed text-[var(--ink-primary)]">
+              {/* Part A: Everyday User / Family Member Quick Start */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--bronze-btn)]">
+                  Quick Start (If You Already Have a Google OAuth Client ID)
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-[var(--ink-secondary)]">
+                  <li>
+                    Paste the <strong className="text-[var(--ink-primary)]">Google OAuth Web Client ID</strong> into the left box above (ends with{' '}
+                    <code className="px-1 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-warm)] text-[11px]">.apps.googleusercontent.com</code>).
+                  </li>
+                  <li>
+                    Create your own <strong className="text-[var(--ink-primary)]">Personal End-to-End Encryption Passphrase</strong> (6+ characters) in the right box. Write it down safely—you will enter the exact same passphrase on your phone, tablet, or other computers.
+                  </li>
+                  <li>
+                    Leave <strong className="text-[var(--ink-primary)]">Active Real-Time Auto-Sync</strong> and <strong className="text-[var(--ink-primary)]">Remember encryption passphrase</strong> checked so sync runs automatically after reopening the app.
+                  </li>
+                  <li>
+                    Click <strong className="text-[var(--ink-primary)]">Sign In to Personal Google Drive</strong>, pick your own Google account, and approve access. IHS Nexus 360 can only access its own hidden app folder—never your other Drive files.
+                  </li>
+                </ol>
+              </div>
+
+              {/* Part B: First-Time Free Google Cloud OAuth Setup */}
+              <div className="space-y-2 pt-3 border-t border-[var(--border-warm)]/70">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--bronze-btn)]">
+                    First-Time Setup: Create a Free Google OAuth Client ID (Once Per Site)
+                  </div>
+                  <a
+                    href="https://console.cloud.google.com/apis/dashboard"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--bronze-btn)] hover:underline"
+                  >
+                    Open Google Cloud Console <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+
+                <ol className="list-decimal list-inside space-y-1.5 text-[var(--ink-secondary)]">
+                  <li>
+                    Sign in to <strong className="text-[var(--ink-primary)]">Google Cloud Console</strong> and create a free project (for example, <em>IHS Nexus 360 Sync</em> — no billing card required).
+                  </li>
+                  <li>
+                    Open <strong className="text-[var(--ink-primary)]">APIs &amp; Services → Library</strong>, search for <strong className="text-[var(--ink-primary)]">Google Drive API</strong>, and click <strong className="text-[var(--ink-primary)]">Enable</strong>.
+                  </li>
+                  <li>
+                    Open <strong className="text-[var(--ink-primary)]">Google Auth Platform → Branding / OAuth consent screen</strong>:
+                    <ul className="list-disc list-inside ml-4 mt-1 space-y-0.5">
+                      <li>Choose <strong className="text-[var(--ink-primary)]">External</strong> user type and enter an app name &amp; contact email.</li>
+                      <li>
+                        Under <strong className="text-[var(--ink-primary)]">Data Access (Scopes)</strong>, add these two minimal scopes:{' '}
+                        <code className="px-1 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-warm)] text-[10px] break-all">
+                          https://www.googleapis.com/auth/drive.appdata
+                        </code>{' '}
+                        and{' '}
+                        <code className="px-1 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-warm)] text-[10px] break-all">
+                          https://www.googleapis.com/auth/userinfo.email
+                        </code>
+                        .
+                      </li>
+                      <li>
+                        Under <strong className="text-[var(--ink-primary)]">Audience → Test users</strong>, add each person&apos;s Gmail address who will sync with this site (up to 100 family/friends for free, no Google verification needed).
+                      </li>
+                    </ul>
+                  </li>
+                  <li>
+                    Open <strong className="text-[var(--ink-primary)]">Clients → Create Client → Application type: Web application</strong>:
+                    <div className="mt-1.5 ml-4 p-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5">
+                      <div className="text-[11px] font-semibold text-[var(--ink-primary)]">
+                        Add this exact URL under <strong>Authorized JavaScript origins</strong> (domain only — no trailing slash or repo path):
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <code className="px-2 py-1 rounded bg-[var(--bg-insight)] border border-[var(--border-warm)] font-mono text-[11px] text-[var(--bronze-btn)] break-all">
+                          {currentOrigin}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={handleCopyOrigin}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border-warm)] bg-[var(--bg-paper)] hover:border-[var(--bronze-btn)] text-[11px] font-bold cursor-pointer"
+                        >
+                          {copiedOrigin ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-600" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" /> Copy Origin
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-secondary)]">
+                        Leave <em>Authorized redirect URIs</em> blank — Google Identity Services uses an inline sign-in popup.
+                      </div>
+                    </div>
+                  </li>
+                  <li>
+                    Copy the generated <strong className="text-[var(--ink-primary)]">Client ID</strong>, paste it above, enter your personal encryption passphrase, and click <strong className="text-[var(--ink-primary)]">Sign In to Personal Google Drive</strong>.
+                  </li>
+                </ol>
+              </div>
+
+              {/* Part C: Multi-Device & Privacy Notes */}
+              <div className="p-3 rounded-lg bg-[var(--bg-insight)] border border-[var(--border-warm)] space-y-1 text-[11px] text-[var(--ink-secondary)]">
+                <div className="font-bold text-[var(--ink-primary)]">Syncing Multiple Devices &amp; Privacy Tips</div>
+                <p>
+                  • <strong className="text-[var(--ink-primary)]">iPhone, iPad &amp; Desktop:</strong> Enter the same Client ID, sign into the same Google account, and use the exact same Encryption Passphrase on every device.
+                </p>
+                <p>
+                  • <strong className="text-[var(--ink-primary)]">100% Private Per Person:</strong> Family members can share the same Client ID while keeping completely separate, individually encrypted vaults in their own Google accounts.
+                </p>
+                <p>
+                  • <strong className="text-[var(--ink-primary)]">Session Refresh:</strong> Google browser sign-in tokens expire periodically (~1 hour). If you see &ldquo;Google Session Refresh Needed,&rdquo; tap <strong>Reconnect</strong> once—your passphrase remains safely unlocked in your device vault.
+                </p>
+              </div>
+            </div>
+          </details>
         </section>
 
         {/* 2. LOCAL AI MODEL MANAGER (ZERO CLOUD AI) */}
