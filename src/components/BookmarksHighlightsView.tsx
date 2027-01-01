@@ -73,6 +73,11 @@ export const BookmarksHighlightsView: React.FC<Props> = ({
 
   useEffect(() => {
     reload();
+    const onSynced = () => {
+      reload();
+    };
+    window.addEventListener('ihs-userdb-synced', onSynced);
+    return () => window.removeEventListener('ihs-userdb-synced', onSynced);
   }, []);
 
   useEffect(() => {

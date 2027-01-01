@@ -402,10 +402,22 @@ export interface LocalAIConfig {
   webgpuModel: string;
 }
 
+export type DriveSyncRuntimeStatus =
+  | 'disconnected'
+  | 'idle'
+  | 'syncing'
+  | 'synced'
+  | 'pending'
+  | 'auth_needed'
+  | 'offline'
+  | 'error';
+
 export interface GoogleDriveSyncState {
   clientId: string;
   connectedEmail: string | null;
   lastSyncedAt: string | null;
   autoSync: boolean;
   hasPassphrase: boolean;
+  rememberPassphrase?: boolean;
+  lastRemoteModifiedTime?: string | null;
 }

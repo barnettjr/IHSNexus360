@@ -290,6 +290,11 @@ export const BibleWorkspace: React.FC<Props> = ({
   };
   useEffect(() => {
     reloadUserMarks();
+    const onSynced = () => {
+      reloadUserMarks();
+    };
+    window.addEventListener('ihs-userdb-synced', onSynced);
+    return () => window.removeEventListener('ihs-userdb-synced', onSynced);
   }, [activeBookId, activeChapter]);
 
   // Load verse context (connections, commentaries, STEPBible interlinear, notes, docs, timeline)

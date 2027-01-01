@@ -185,6 +185,11 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
     reloadAll();
     loadPeople().then(setPeopleList);
     loadPlaces().then(setPlacesList);
+    const onSynced = () => {
+      reloadAll();
+    };
+    window.addEventListener('ihs-userdb-synced', onSynced);
+    return () => window.removeEventListener('ihs-userdb-synced', onSynced);
   }, []);
 
   // Apply deep-link jump targets cleanly from Bible Reader, People, Places, or Knowledge Graph!

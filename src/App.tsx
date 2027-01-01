@@ -3,6 +3,8 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Cloud,
+  CloudOff,
   FolderKanban,
   Hash,
   Highlighter,
@@ -13,6 +15,7 @@ import {
   Menu,
   Mic,
   Network,
+  RefreshCw,
   Search,
   Settings,
   Sparkles,
@@ -31,6 +34,7 @@ import type {
   ColorSchemePreference,
   CommentaryEntry,
   DailyDevotional,
+  DriveSyncRuntimeStatus,
   GoogleDriveSyncState,
   LibraryDocument,
   LocalAIConfig,
@@ -48,11 +52,22 @@ import { ingestLocalBrowserDocument } from './engines/searchAndOcrEngine';
 import { matchRelevantTopicsForDocument } from './engines/searchRanking';
 import { buildLocalTopicConnections, findMatchingTopic } from './engines/topicChainEngine';
 import {
+  DriveAuthRequiredError,
   disconnectPersonalGoogleDrive,
+  hasActiveDriveToken,
   requestPersonalGoogleDriveToken,
   syncWithPersonalGoogleDrive,
 } from './engines/cryptoAndDriveSync';
-import { userDb } from './db/storage';
+import {
+  clearLocalSyncPassphrase,
+  getLocalTombstones,
+  loadLocalSyncPassphrase,
+  notifyPreferenceMutation,
+  runWithoutMutationTracking,
+  saveLocalSyncPassphrase,
+  subscribeToUserDataMutations,
+  userDb,
+} from './db/storage';
 import { BibleWorkspace } from './components/BibleWorkspace';
 import { BookmarksHighlightsView } from './components/BookmarksHighlightsView';
 import { StudySectionsWorkspace } from './components/StudySectionsWorkspace';
@@ -129,16 +144,39 @@ export function App() {
   });
 
   const [aiConfig, setAiConfig] = useState<LocalAIConfig>(() => loadSaved('scriptura.aiConfig', DEFAULT_AI_CONFIG));
-  const [driveState, setDriveState] = useState<GoogleDriveSyncState>(() =>
-    loadSaved('scriptura.driveState', {
-      clientId: '',
-      connectedEmail: null,
-      lastSyncedAt: null,
-      autoSync: false,
-      hasPassphrase: false,
-    })
-  );
+  const [driveState, setDriveState] = useState<GoogleDriveSyncState>(() => {
+    const saved = loadSaved<Partial<GoogleDriveSyncState>>('scriptura.driveState', {});
+    const isMigratingLegacy = saved.rememberPassphrase === undefined;
+    return {
+      clientId: saved.clientId || '',
+      connectedEmail: saved.connectedEmail || null,
+      lastSyncedAt: saved.lastSyncedAt || null,
+      // Default active auto-sync ON for newly connected & upgraded users (user can toggle anytime)
+      autoSync: isMigratingLegacy ? true : Boolean(saved.autoSync),
+      hasPassphrase: Boolean(saved.hasPassphrase),
+      rememberPassphrase: saved.rememberPassphrase ?? true,
+      lastRemoteModifiedTime: saved.lastRemoteModifiedTime || null,
+    };
+  });
   const [passphrase, setPassphrase] = useState<string>('');
+  const [passphraseHydrated, setPassphraseHydrated] = useState<boolean>(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(() => loadSaved('scriptura.pendingSyncCount', 0));
+  const [driveSyncStatus, setDriveSyncStatus] = useState<DriveSyncRuntimeStatus>(() =>
+    loadSaved<Partial<GoogleDriveSyncState>>('scriptura.driveState', {}).connectedEmail ? 'idle' : 'disconnected'
+  );
+  const [driveSyncMessage, setDriveSyncMessage] = useState<string>('');
+
+  // Live refs for zero-stale-closure background auto-sync timers & event listeners
+  const driveStateRef = useRef(driveState);
+  driveStateRef.current = driveState;
+  const passphraseRef = useRef(passphrase);
+  passphraseRef.current = passphrase;
+  const pendingSyncCountRef = useRef(pendingSyncCount);
+  pendingSyncCountRef.current = pendingSyncCount;
+  const syncInFlightRef = useRef<boolean>(false);
+  const resyncRequestedRef = useRef<boolean>(false);
+  const syncDebounceTimerRef = useRef<number | null>(null);
+  const lastPullCheckMsRef = useRef<number>(0);
 
   // Shared loaded data
   const [topics, setTopics] = useState<BiblicalTopic[]>([]);
@@ -158,6 +196,7 @@ export function App() {
   const handleUpdateHighlightLegend = useCallback((next: Record<HighlightColorKey, string>) => {
     setHighlightLegend(next);
     saveHighlightLegend(next);
+    notifyPreferenceMutation('scriptura.highlightLegend');
   }, []);
   const [selectedSermonId, setSelectedSermonId] = useState<string>('');
   const [selectedTimelineEventId, setSelectedTimelineEventId] = useState<string>('ev-creation');
@@ -214,6 +253,47 @@ export function App() {
     localStorage.setItem('scriptura.driveState', JSON.stringify(driveState));
   }, [driveState]);
 
+  useEffect(() => {
+    localStorage.setItem('scriptura.pendingSyncCount', JSON.stringify(pendingSyncCount));
+  }, [pendingSyncCount]);
+
+  // Restore saved device-local E2EE passphrase on app startup so user never has to re-enter it every session!
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      if (driveStateRef.current.rememberPassphrase !== false) {
+        const saved = await loadLocalSyncPassphrase();
+        if (alive && saved) {
+          setPassphrase(saved);
+          passphraseRef.current = saved;
+          setDriveState((prev) => (prev.hasPassphrase ? prev : { ...prev, hasPassphrase: saved.length >= 6 }));
+        }
+      }
+      if (alive) setPassphraseHydrated(true);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const handleUpdatePassphrase = useCallback((next: string) => {
+    setPassphrase(next);
+    passphraseRef.current = next;
+    setDriveState((prev) => ({ ...prev, hasPassphrase: next.length >= 6 }));
+    if (driveStateRef.current.rememberPassphrase !== false) {
+      saveLocalSyncPassphrase(next).catch(() => {});
+    }
+  }, []);
+
+  const handleToggleRememberPassphrase = useCallback((remember: boolean) => {
+    setDriveState((prev) => ({ ...prev, rememberPassphrase: remember }));
+    if (remember) {
+      if (passphraseRef.current) saveLocalSyncPassphrase(passphraseRef.current).catch(() => {});
+    } else {
+      clearLocalSyncPassphrase().catch(() => {});
+    }
+  }, []);
+
   // Apply color-scheme <meta> (Modern Web Guidance)
   const applyColorScheme = (pref: ColorSchemePreference) => {
     setColorScheme(pref);
@@ -241,25 +321,28 @@ export function App() {
     const codes = ['KJV', 'BSB', 'WEB', 'ASV', 'LSV', ...customTrans.map((c) => c.code)];
     setAvailableTranslations(Array.from(new Set(codes)));
 
-    // Seed a helpful starter note on first visit
+    // Seed a helpful starter note ONLY on first visit (never resurrect if user previously deleted it!)
     if (loadedNotes.length === 0) {
-      const starter: PersonalNote = {
-        id: 'note-welcome',
-        title: 'The Prologue of John & Genesis Creation',
-        folder: 'Gospel of John',
-        content:
-          '# In the Beginning\n\nCompare Genesis 1:1 with John 1:1 and Colossians 1:16.\n\n> "In the beginning was the Word, and the Word was with God, and the Word was God."\n\n- Notice how **Genesis 1:1** opens creation and **John 1:1** echoes the exact phrase for the eternal *Logos* (`G3056`).\n- Also see Romans 10:13 for calling on the name of the Lord (`G2962` *kyrios*).',
-        tags: ['Creation', 'Logos'],
-        linkedRefs: ['GEN.1.1', 'JHN.1.1', 'COL.1.16', 'ROM.10.13'],
-        linkedTopicIds: ['t-creation', 't-faith'],
-        linkedEntityIds: [],
-        revision: 1,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      await userDb.notes.put(starter);
-      setNotes([starter]);
-      setSelectedNoteId(starter.id);
+      const tombstones = await getLocalTombstones();
+      if (!tombstones.notes?.['note-welcome']) {
+        const starter: PersonalNote = {
+          id: 'note-welcome',
+          title: 'The Prologue of John & Genesis Creation',
+          folder: 'Gospel of John',
+          content:
+            '# In the Beginning\n\nCompare Genesis 1:1 with John 1:1 and Colossians 1:16.\n\n> "In the beginning was the Word, and the Word was with God, and the Word was God."\n\n- Notice how **Genesis 1:1** opens creation and **John 1:1** echoes the exact phrase for the eternal *Logos* (`G3056`).\n- Also see Romans 10:13 for calling on the name of the Lord (`G2962` *kyrios*).',
+          tags: ['Creation', 'Logos'],
+          linkedRefs: ['GEN.1.1', 'JHN.1.1', 'COL.1.16', 'ROM.10.13'],
+          linkedTopicIds: ['t-creation', 't-faith'],
+          linkedEntityIds: [],
+          revision: 1,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        };
+        await runWithoutMutationTracking(() => userDb.notes.put(starter));
+        setNotes([starter]);
+        setSelectedNoteId(starter.id);
+      }
     }
   }, []);
 
@@ -495,12 +578,232 @@ export function App() {
     });
   };
 
+  // Core single-flight Google Drive E2EE sync runner (supports silent active background sync & manual/interactive sync)
+  const runDriveSync = useCallback(
+    async (opts: { interactive: boolean; forceUpload?: boolean }): Promise<{ ok: boolean; message: string }> => {
+      const st = driveStateRef.current;
+      const pass = passphraseRef.current;
+
+      if (!st.clientId.trim() || !st.connectedEmail) {
+        setDriveSyncStatus('disconnected');
+        return { ok: false, message: 'Google Drive is not connected.' };
+      }
+      if (!pass || pass.length < 6) {
+        const msg = 'Enter your 6+ char encryption passphrase in Settings to sync.';
+        setDriveSyncStatus('error');
+        setDriveSyncMessage(msg);
+        return { ok: false, message: msg };
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const msg =
+          pendingSyncCountRef.current > 0
+            ? `Offline · ${pendingSyncCountRef.current} change(s) queued locally`
+            : 'Offline · Waiting for network';
+        setDriveSyncStatus('offline');
+        setDriveSyncMessage(msg);
+        return { ok: false, message: msg };
+      }
+      if (syncInFlightRef.current) {
+        resyncRequestedRef.current = true;
+        return { ok: true, message: 'Sync already in progress; queued follow-up sync.' };
+      }
+
+      if (syncDebounceTimerRef.current) {
+        window.clearTimeout(syncDebounceTimerRef.current);
+        syncDebounceTimerRef.current = null;
+      }
+
+      syncInFlightRef.current = true;
+      setDriveSyncStatus('syncing');
+      setDriveSyncMessage('Encrypting & syncing with Google Drive...');
+      const pendingAtStart = pendingSyncCountRef.current;
+      let succeeded = false;
+
+      try {
+        const res = await syncWithPersonalGoogleDrive(st.clientId, pass, {
+          interactive: opts.interactive,
+          loginHint: st.connectedEmail,
+          hasLocalChanges: Boolean(opts.forceUpload || pendingAtStart > 0),
+          lastRemoteModifiedTime: st.lastRemoteModifiedTime,
+        });
+        succeeded = true;
+        lastPullCheckMsRef.current = Date.now();
+
+        const remainingPending = Math.max(0, pendingSyncCountRef.current - pendingAtStart);
+        pendingSyncCountRef.current = remainingPending;
+        setPendingSyncCount(remainingPending);
+
+        setDriveState((prev) => ({
+          ...prev,
+          lastSyncedAt: res.syncedAt,
+          lastRemoteModifiedTime: res.remoteModifiedTime ?? prev.lastRemoteModifiedTime,
+          hasPassphrase: true,
+        }));
+
+        if (res.totalApplied > 0) {
+          await reloadUserData();
+          setHighlightLegend(loadHighlightLegend());
+          window.dispatchEvent(new CustomEvent('ihs-userdb-synced'));
+        }
+
+        let summaryMsg = 'Up to date with Google Drive';
+        if (remainingPending > 0) {
+          setDriveSyncStatus('pending');
+          summaryMsg = `${remainingPending} new change(s) queued...`;
+          setDriveSyncMessage(summaryMsg);
+        } else {
+          setDriveSyncStatus('synced');
+          if (!res.skipped) {
+            const parts: string[] = [];
+            if (res.uploadedNotes > 0 || pendingAtStart > 0) parts.push('saved');
+            if (res.mergedNotes > 0) parts.push(`${res.mergedNotes} merged`);
+            if (res.deletedCount > 0) parts.push(`${res.deletedCount} deleted`);
+            summaryMsg = `Synced (${parts.length ? parts.join(' · ') : 'up to date'})`;
+          }
+          setDriveSyncMessage(summaryMsg);
+        }
+        return { ok: true, message: summaryMsg };
+      } catch (err) {
+        let msg: string;
+        if (err instanceof DriveAuthRequiredError) {
+          msg =
+            pendingSyncCountRef.current > 0
+              ? `Google session expired · ${pendingSyncCountRef.current} change(s) safely queued locally`
+              : 'Google session expired · Tap Reconnect Drive to resume auto-sync';
+          setDriveSyncStatus('auth_needed');
+          setDriveSyncMessage(msg);
+        } else {
+          msg = err instanceof Error ? err.message : String(err);
+          setDriveSyncStatus('error');
+          setDriveSyncMessage(msg);
+        }
+        return { ok: false, message: msg };
+      } finally {
+        syncInFlightRef.current = false;
+        if (succeeded && (resyncRequestedRef.current || pendingSyncCountRef.current > 0)) {
+          resyncRequestedRef.current = false;
+          syncDebounceTimerRef.current = window.setTimeout(() => {
+            syncDebounceTimerRef.current = null;
+            runDriveSync({ interactive: false, forceUpload: pendingSyncCountRef.current > 0 });
+          }, 1500);
+        } else {
+          resyncRequestedRef.current = false;
+        }
+      }
+    },
+    [reloadUserData]
+  );
+
+  // Schedule a debounced active background sync whenever the user creates, edits, or deletes ANY local item
+  const scheduleActiveDriveSync = useCallback(
+    (delayMs = 2500) => {
+      const st = driveStateRef.current;
+      if (!st.connectedEmail || !st.autoSync) return;
+      if (!passphraseRef.current || passphraseRef.current.length < 6) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setDriveSyncStatus('offline');
+        return;
+      }
+      setDriveSyncStatus((cur) => (cur === 'syncing' ? cur : 'pending'));
+      if (syncDebounceTimerRef.current) window.clearTimeout(syncDebounceTimerRef.current);
+      syncDebounceTimerRef.current = window.setTimeout(() => {
+        syncDebounceTimerRef.current = null;
+        runDriveSync({ interactive: false, forceUpload: true });
+      }, delayMs);
+    },
+    [runDriveSync]
+  );
+
+  // Subscribe to EVERY create / modify / delete across IndexedDB (Notes, Highlights, Bookmarks, Topics, Timeline, Library, Devotionals, Custom Bibles)
+  useEffect(() => {
+    const unsub = subscribeToUserDataMutations(() => {
+      const next = pendingSyncCountRef.current + 1;
+      pendingSyncCountRef.current = next;
+      setPendingSyncCount(next);
+      scheduleActiveDriveSync(2500);
+    });
+    return unsub;
+  }, [scheduleActiveDriveSync]);
+
+  // Active Auto-Sync lifecycle: on startup (after passphrase loads), tab focus/return, network reconnect, tab hide flush, and 5-min pull check
+  useEffect(() => {
+    if (!passphraseHydrated) return;
+    if (!driveState.connectedEmail) {
+      setDriveSyncStatus('disconnected');
+      return;
+    }
+    if (!driveState.autoSync || passphrase.length < 6) return;
+
+    // 1. Startup automatic pull + flush any offline pending changes
+    const bootTimer = window.setTimeout(() => {
+      runDriveSync({ interactive: false, forceUpload: pendingSyncCountRef.current > 0 });
+    }, 1200);
+
+    // 2. Sync automatically when returning to the app or regaining internet connectivity
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        const staleMs = Date.now() - lastPullCheckMsRef.current;
+        if (pendingSyncCountRef.current > 0 || staleMs > 180_000) {
+          runDriveSync({ interactive: false, forceUpload: pendingSyncCountRef.current > 0 });
+        }
+      } else if (document.visibilityState === 'hidden') {
+        // Flush pending debounced edits immediately before backgrounding if token is active
+        if (pendingSyncCountRef.current > 0 && hasActiveDriveToken() && !syncInFlightRef.current) {
+          runDriveSync({ interactive: false, forceUpload: true });
+        }
+      }
+    };
+
+    const handleOnline = () => {
+      runDriveSync({ interactive: false, forceUpload: pendingSyncCountRef.current > 0 });
+    };
+
+    const handleOffline = () => {
+      setDriveSyncStatus('offline');
+      setDriveSyncMessage(
+        pendingSyncCountRef.current > 0
+          ? `Offline · ${pendingSyncCountRef.current} change(s) queued locally`
+          : 'Offline · Waiting for network'
+      );
+    };
+
+    // 3. Periodic quiet pull check every 5 minutes while visible & online
+    const pollInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine && !syncInFlightRef.current) {
+        runDriveSync({ interactive: false, forceUpload: pendingSyncCountRef.current > 0 });
+      }
+    }, 300_000);
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.clearTimeout(bootTimer);
+      window.clearInterval(pollInterval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [passphraseHydrated, driveState.connectedEmail, driveState.autoSync, passphrase.length >= 6, runDriveSync]);
+
   const handleConnectGoogleDrive = async () => {
     try {
-      const { email } = await requestPersonalGoogleDriveToken(driveState.clientId);
-      setDriveState((prev) => ({ ...prev, connectedEmail: email }));
-      if (passphrase.length >= 6) {
-        handleSyncGoogleDriveNow();
+      const { email } = await requestPersonalGoogleDriveToken(driveState.clientId, {
+        interactive: true,
+        loginHint: driveState.connectedEmail || undefined,
+      });
+      setDriveState((prev) => ({
+        ...prev,
+        connectedEmail: email,
+        autoSync: true,
+      }));
+      driveStateRef.current = { ...driveStateRef.current, connectedEmail: email, autoSync: true };
+      if (passphraseRef.current.length >= 6) {
+        await runDriveSync({ interactive: true, forceUpload: true });
+      } else {
+        setDriveSyncStatus('idle');
+        setDriveSyncMessage('Connected — enter a 6+ char passphrase to start auto-sync.');
       }
     } catch (err) {
       alert(err instanceof Error ? err.message : String(err));
@@ -515,13 +818,14 @@ export function App() {
       'settings',
       async (_jobId, onProgress) => {
         onProgress(0.35, 'Downloading & merging remote encrypted snapshot...');
-        const res = await syncWithPersonalGoogleDrive(driveState.clientId, passphrase);
-        onProgress(0.85, 'Updating local IndexedDB...');
-        await reloadUserData();
-        setDriveState((prev) => ({ ...prev, lastSyncedAt: res.syncedAt, hasPassphrase: true }));
+        const outcome = await runDriveSync({ interactive: true, forceUpload: true });
+        onProgress(0.9, 'Finalizing local IndexedDB...');
+        if (!outcome.ok) {
+          throw new Error(outcome.message || 'Google Drive sync could not complete.');
+        }
         return {
           ok: true,
-          summary: `Synced encrypted backup to your personal Google Drive (${res.uploadedNotes} notes saved, ${res.mergedNotes} merged).`,
+          summary: `${outcome.message} (${driveStateRef.current.connectedEmail || 'Connected'}).`,
         };
       }
     );
@@ -874,9 +1178,65 @@ export function App() {
             v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}
           </span>
         </div>
-        <div className="text-[10px] text-[var(--sidebar-muted)] truncate">
-          {driveState.connectedEmail ? `Drive: ${driveState.connectedEmail}` : 'Offline PWA · Local IndexedDB'}
-        </div>
+        {driveState.connectedEmail ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (driveSyncStatus === 'auth_needed') {
+                handleConnectGoogleDrive();
+              } else if (driveSyncStatus === 'error' && passphrase.length < 6) {
+                setSection('settings');
+                if (isMobileDrawer) setMobileMenuOpen(false);
+              } else {
+                runDriveSync({ interactive: true, forceUpload: pendingSyncCount > 0 });
+              }
+            }}
+            title={driveSyncMessage || `Google Drive: ${driveState.connectedEmail}`}
+            className={`w-full flex items-center justify-between gap-1.5 px-2 py-1 rounded-md text-[10px] font-semibold cursor-pointer transition-colors ${
+              driveSyncStatus === 'auth_needed'
+                ? 'bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                : driveSyncStatus === 'error'
+                  ? 'bg-red-500/20 text-red-200 hover:bg-red-500/30'
+                  : 'bg-white/5 text-[var(--sidebar-muted)] hover:bg-white/10'
+            }`}
+          >
+            <span className="flex items-center gap-1.5 truncate">
+              {driveSyncStatus === 'syncing' ? (
+                <Loader2 className="w-3 h-3 animate-spin text-[#E7C67A] shrink-0" />
+              ) : driveSyncStatus === 'offline' ? (
+                <CloudOff className="w-3 h-3 text-amber-300 shrink-0" />
+              ) : (
+                <Cloud
+                  className={`w-3 h-3 shrink-0 ${
+                    driveSyncStatus === 'synced'
+                      ? 'text-emerald-400'
+                      : driveSyncStatus === 'auth_needed' || driveSyncStatus === 'pending'
+                        ? 'text-amber-300'
+                        : 'text-[#E7C67A]'
+                  }`}
+                />
+              )}
+              <span className="truncate">
+                {driveSyncStatus === 'syncing'
+                  ? 'Syncing Drive…'
+                  : driveSyncStatus === 'auth_needed'
+                    ? `Reconnect Drive${pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}`
+                    : driveSyncStatus === 'offline'
+                      ? `Offline${pendingSyncCount > 0 ? ` · ${pendingSyncCount} queued` : ''}`
+                      : driveSyncStatus === 'pending'
+                        ? `Saving ${pendingSyncCount} change${pendingSyncCount === 1 ? '' : 's'}…`
+                        : driveSyncStatus === 'error'
+                          ? 'Sync needs attention'
+                          : driveState.autoSync
+                            ? 'Drive Auto-Sync ✓'
+                            : `Drive: ${driveState.connectedEmail}`}
+              </span>
+            </span>
+            <RefreshCw className="w-2.5 h-2.5 shrink-0 opacity-75" />
+          </button>
+        ) : (
+          <div className="text-[10px] text-[var(--sidebar-muted)] truncate">Offline PWA · Local IndexedDB</div>
+        )}
       </div>
     </>
   );
@@ -953,6 +1313,47 @@ export function App() {
                 A+
               </button>
             </div>
+            {driveState.connectedEmail && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (driveSyncStatus === 'auth_needed') {
+                    handleConnectGoogleDrive();
+                  } else if (driveSyncStatus === 'error' && passphrase.length < 6) {
+                    setSection('settings');
+                  } else {
+                    runDriveSync({ interactive: true, forceUpload: pendingSyncCount > 0 });
+                  }
+                }}
+                aria-label="Google Drive Sync Status"
+                title={driveSyncMessage || 'Google Drive Sync'}
+                className={`p-1.5 rounded-lg cursor-pointer flex items-center gap-1 text-[10px] font-bold ${
+                  driveSyncStatus === 'auth_needed'
+                    ? 'bg-amber-500 text-[#22170F]'
+                    : driveSyncStatus === 'error'
+                      ? 'bg-red-500/80 text-white'
+                      : 'bg-white/10 text-[#F6EAD4]'
+                }`}
+              >
+                {driveSyncStatus === 'syncing' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E7C67A]" />
+                ) : driveSyncStatus === 'offline' ? (
+                  <CloudOff className="w-3.5 h-3.5 text-amber-300" />
+                ) : (
+                  <Cloud
+                    className={`w-3.5 h-3.5 ${
+                      driveSyncStatus === 'synced'
+                        ? 'text-emerald-400'
+                        : driveSyncStatus === 'auth_needed'
+                          ? 'text-[#22170F]'
+                          : 'text-amber-300'
+                    }`}
+                  />
+                )}
+                {driveSyncStatus === 'auth_needed' && <span>Reconnect</span>}
+                {driveSyncStatus === 'pending' && pendingSyncCount > 0 && <span>{pendingSyncCount}</span>}
+              </button>
+            )}
             {activeJobsCount > 0 && (
               <button
                 type="button"
@@ -1507,6 +1908,9 @@ export function App() {
               useSerif={useSerif}
               aiConfig={aiConfig}
               driveState={driveState}
+              driveSyncStatus={driveSyncStatus}
+              driveSyncMessage={driveSyncMessage}
+              pendingSyncCount={pendingSyncCount}
               passphrase={passphrase}
               primaryTranslation={primaryTranslation}
               onChangeFontSize={(d) => setFontSize((s) => Math.min(24, Math.max(12, s + d)))}
@@ -1518,12 +1922,29 @@ export function App() {
               onSetColorScheme={applyColorScheme}
               onUpdateAIConfig={setAiConfig}
               onUpdateDriveClientId={(cid) => setDriveState((prev) => ({ ...prev, clientId: cid }))}
-              onUpdatePassphrase={setPassphrase}
+              onToggleAutoSync={(enabled) => {
+                setDriveState((prev) => ({ ...prev, autoSync: enabled }));
+                if (enabled && driveState.connectedEmail && passphrase.length >= 6) {
+                  window.setTimeout(() => runDriveSync({ interactive: false, forceUpload: pendingSyncCountRef.current > 0 }), 100);
+                }
+              }}
+              onToggleRememberPassphrase={handleToggleRememberPassphrase}
+              onUpdatePassphrase={handleUpdatePassphrase}
               onConnectGoogleDrive={handleConnectGoogleDrive}
               onSyncGoogleDriveNow={handleSyncGoogleDriveNow}
               onDisconnectGoogleDrive={() => {
                 disconnectPersonalGoogleDrive();
-                setDriveState((prev) => ({ ...prev, connectedEmail: null }));
+                clearLocalSyncPassphrase().catch(() => {});
+                setPassphrase('');
+                passphraseRef.current = '';
+                setDriveSyncStatus('disconnected');
+                setDriveSyncMessage('');
+                setDriveState((prev) => ({
+                  ...prev,
+                  connectedEmail: null,
+                  hasPassphrase: false,
+                  lastRemoteModifiedTime: null,
+                }));
               }}
               onReloadUserData={reloadUserData}
             />

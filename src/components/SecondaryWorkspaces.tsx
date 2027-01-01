@@ -89,7 +89,11 @@ export const DevotionalsView: React.FC<{
 
   useEffect(() => {
     loadDevotionals().then(setAllDevs);
-    userDb.devotionalProgress.toArray().then((rows) => setCompleted(new Set(rows.map((r) => r.key))));
+    const loadProgress = () =>
+      userDb.devotionalProgress.toArray().then((rows) => setCompleted(new Set(rows.map((r) => r.key))));
+    loadProgress();
+    window.addEventListener('ihs-userdb-synced', loadProgress);
+    return () => window.removeEventListener('ihs-userdb-synced', loadProgress);
   }, []);
 
   const currentKey = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;

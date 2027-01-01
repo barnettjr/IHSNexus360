@@ -2,6 +2,14 @@ import { exportUserSnapshot, mergeUserSnapshot, type UserBackupPayload } from '.
 
 const SYNC_FILENAME = 'scriptura_encrypted_sync_v1.json';
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.email';
+const DRIVE_TOKEN_LS_KEY = 'scriptura.driveAuth.v1';
+
+export class DriveAuthRequiredError extends Error {
+  constructor(message = 'Google Drive session expired. Tap Reconnect to resume auto-sync.') {
+    super(message);
+    this.name = 'DriveAuthRequiredError';
+  }
+}
 
 export interface EncryptedEnvelope {
   format: 'scriptura-e2ee-v1';
@@ -69,14 +77,79 @@ export async function decryptPayload(env: EncryptedEnvelope, passphrase: string)
   }
 }
 
-// Lazy-load Google Identity Services only when user clicks Connect Google Drive
+// ============================================================================
+// GOOGLE IDENTITY SERVICES OAUTH (Persisted token + Silent refresh + Clean Errors)
+// ============================================================================
+interface PersistedDriveAuth {
+  accessToken: string;
+  expiresAt: number;
+  email?: string;
+}
+
+let cachedAccessToken: string | null = null;
+let cachedTokenExpiry = 0;
+let cachedEmail: string | null = null;
+
+function hydrateCachedToken(): void {
+  if (cachedAccessToken) return;
+  try {
+    const raw = localStorage.getItem(DRIVE_TOKEN_LS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as PersistedDriveAuth;
+    if (parsed?.accessToken && typeof parsed.expiresAt === 'number' && Date.now() < parsed.expiresAt - 30_000) {
+      cachedAccessToken = parsed.accessToken;
+      cachedTokenExpiry = parsed.expiresAt;
+      cachedEmail = parsed.email || null;
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+function saveCachedToken(token: string, expiresAt: number, email?: string): void {
+  cachedAccessToken = token;
+  cachedTokenExpiry = expiresAt;
+  if (email) cachedEmail = email;
+  try {
+    const payload: PersistedDriveAuth = { accessToken: token, expiresAt, email: cachedEmail || email };
+    localStorage.setItem(DRIVE_TOKEN_LS_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore
+  }
+}
+
+export function clearDriveAuthToken(): void {
+  cachedAccessToken = null;
+  cachedTokenExpiry = 0;
+  try {
+    localStorage.removeItem(DRIVE_TOKEN_LS_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function hasActiveDriveToken(): boolean {
+  hydrateCachedToken();
+  return Boolean(cachedAccessToken && Date.now() < cachedTokenExpiry - 60_000);
+}
+
+// Lazy-load Google Identity Services only when user enables/connects Google Drive
 let gsiLoaded = false;
 function loadGoogleGsiScript(): Promise<void> {
-  if (gsiLoaded || (window as unknown as Record<string, unknown>).google) {
+  if (gsiLoaded || (typeof window !== 'undefined' && (window as unknown as Record<string, unknown>).google)) {
     gsiLoaded = true;
     return Promise.resolve();
   }
   return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+    if (existing) {
+      existing.addEventListener('load', () => {
+        gsiLoaded = true;
+        resolve();
+      });
+      existing.addEventListener('error', () => reject(new Error('Could not load Google Identity Services.')));
+      return;
+    }
     const s = document.createElement('script');
     s.src = 'https://accounts.google.com/gsi/client';
     s.async = true;
@@ -90,24 +163,39 @@ function loadGoogleGsiScript(): Promise<void> {
   });
 }
 
-let cachedAccessToken: string | null = null;
-let cachedTokenExpiry = 0;
+interface GisTokenClientConfig {
+  client_id: string;
+  scope: string;
+  hint?: string;
+  callback: (resp: { access_token?: string; expires_in?: number; error?: string; error_description?: string }) => void;
+  error_callback?: (err: { type?: string; message?: string }) => void;
+}
 
-export async function requestPersonalGoogleDriveToken(clientId: string): Promise<{ accessToken: string; email: string }> {
+export interface DriveTokenOptions {
+  interactive?: boolean;
+  loginHint?: string;
+  forceConsent?: boolean;
+}
+
+export async function requestPersonalGoogleDriveToken(
+  clientId: string,
+  options: DriveTokenOptions = {}
+): Promise<{ accessToken: string; email: string }> {
   const cleanId = clientId.trim();
   if (!cleanId) {
     throw new Error('Enter your Google OAuth Web Client ID in Settings first.');
   }
+  const interactive = options.interactive ?? true;
+  const loginHint = options.loginHint || cachedEmail || undefined;
+
   await loadGoogleGsiScript();
   const g = (window as unknown as {
     google?: {
       accounts?: {
         oauth2?: {
-          initTokenClient: (cfg: {
-            client_id: string;
-            scope: string;
-            callback: (resp: { access_token?: string; expires_in?: number; error?: string }) => void;
-          }) => { requestAccessToken: (opts?: { prompt?: string }) => void };
+          initTokenClient: (cfg: GisTokenClientConfig) => {
+            requestAccessToken: (opts?: { prompt?: string; hint?: string }) => void;
+          };
         };
       };
     };
@@ -118,31 +206,75 @@ export async function requestPersonalGoogleDriveToken(clientId: string): Promise
   }
 
   const token = await new Promise<string>((resolve, reject) => {
+    let settled = false;
+    const timeoutMs = interactive ? 120_000 : 8_000;
+    const timer = globalThis.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(
+        interactive
+          ? new Error('Google sign-in timed out. Please try again.')
+          : new DriveAuthRequiredError('Background Google Drive token refresh timed out.')
+      );
+    }, timeoutMs);
+
+    const finish = (err: Error | null, accessToken?: string) => {
+      if (settled) return;
+      settled = true;
+      globalThis.clearTimeout(timer);
+      if (err || !accessToken) reject(err || new DriveAuthRequiredError());
+      else resolve(accessToken);
+    };
+
     const client = g.accounts!.oauth2!.initTokenClient({
       client_id: cleanId,
       scope: DRIVE_SCOPE,
+      hint: loginHint,
       callback: (resp) => {
         if (resp.error || !resp.access_token) {
-          reject(new Error(resp.error || 'Google sign-in cancelled.'));
+          if (!interactive) {
+            finish(new DriveAuthRequiredError(resp.error_description || resp.error || 'Google session refresh needed.'));
+          } else {
+            finish(new Error(resp.error_description || resp.error || 'Google sign-in cancelled.'));
+          }
           return;
         }
-        cachedAccessToken = resp.access_token;
-        cachedTokenExpiry = Date.now() + (resp.expires_in || 3500) * 1000;
-        resolve(resp.access_token);
+        const expiresAt = Date.now() + (resp.expires_in || 3500) * 1000;
+        saveCachedToken(resp.access_token, expiresAt, loginHint);
+        finish(null, resp.access_token);
+      },
+      error_callback: (err) => {
+        if (!interactive) {
+          finish(new DriveAuthRequiredError(err?.message || err?.type || 'Popup blocked for background token refresh.'));
+        } else {
+          finish(new Error(err?.message || (err?.type === 'popup_closed' ? 'Google sign-in window was closed.' : 'Google sign-in blocked by browser popup blocker.')));
+        }
       },
     });
-    client.requestAccessToken({ prompt: cachedAccessToken ? '' : 'consent' });
+
+    const promptVal = !interactive
+      ? ''
+      : options.forceConsent
+        ? 'consent'
+        : loginHint
+          ? ''
+          : 'consent';
+
+    client.requestAccessToken({ prompt: promptVal, hint: loginHint });
   });
 
-  // Fetch signed-in user email for display
-  let email = 'Personal Google Drive';
+  // Fetch signed-in user email for display (reuse hint if offline/rate-limited)
+  let email = loginHint || 'Personal Google Drive';
   try {
     const uResp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (uResp.ok) {
       const info = (await uResp.json()) as { email?: string };
-      if (info.email) email = info.email;
+      if (info.email) {
+        email = info.email;
+        saveCachedToken(token, cachedTokenExpiry, email);
+      }
     }
   } catch {
     // Non-critical
@@ -151,59 +283,152 @@ export async function requestPersonalGoogleDriveToken(clientId: string): Promise
   return { accessToken: token, email };
 }
 
-async function getValidToken(clientId: string): Promise<string> {
+async function getValidToken(clientId: string, options: DriveTokenOptions = {}): Promise<string> {
+  hydrateCachedToken();
   if (cachedAccessToken && Date.now() < cachedTokenExpiry - 60_000) {
     return cachedAccessToken;
   }
-  const { accessToken } = await requestPersonalGoogleDriveToken(clientId);
+  // Background auto-sync should NOT open intrusive popups when the token expired;
+  // only attempt silent refresh if we have a connected email hint, otherwise surface DriveAuthRequiredError cleanly.
+  if (options.interactive === false && !options.loginHint && !cachedEmail) {
+    throw new DriveAuthRequiredError();
+  }
+  const { accessToken } = await requestPersonalGoogleDriveToken(clientId, options);
   return accessToken;
 }
 
-async function findAppDataFileId(token: string): Promise<string | null> {
+async function findAppDataFileMeta(token: string): Promise<{ id: string; modifiedTime: string } | null> {
   const url = `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${encodeURIComponent(
     `name='${SYNC_FILENAME}' and trashed=false`
   )}&fields=files(id,name,modifiedTime)`;
   const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (resp.status === 401) {
+    clearDriveAuthToken();
+    throw new DriveAuthRequiredError('Google Drive authorization expired.');
+  }
   if (!resp.ok) throw new Error(`Google Drive list failed (${resp.status})`);
-  const json = (await resp.json()) as { files?: Array<{ id: string }> };
-  return json.files?.[0]?.id ?? null;
+  const json = (await resp.json()) as { files?: Array<{ id: string; modifiedTime?: string }> };
+  const first = json.files?.[0];
+  return first ? { id: first.id, modifiedTime: first.modifiedTime || '' } : null;
+}
+
+export interface DriveSyncOptions {
+  interactive?: boolean;
+  loginHint?: string;
+  hasLocalChanges?: boolean;
+  lastRemoteModifiedTime?: string | null;
+}
+
+export interface DriveSyncResult {
+  mergedNotes: number;
+  deletedCount: number;
+  totalApplied: number;
+  uploadedNotes: number;
+  syncedAt: string;
+  remoteModifiedTime: string | null;
+  skipped: boolean;
 }
 
 /**
  * Bidirectional End-to-End Encrypted Sync with the signed-in user's own private Google Drive appDataFolder.
+ * Supports background auto-sync, deletion tombstones, token persistence, and unchanged-remote fast skip.
  */
 export async function syncWithPersonalGoogleDrive(
   clientId: string,
-  passphrase: string
-): Promise<{ mergedNotes: number; uploadedNotes: number; syncedAt: string }> {
+  passphrase: string,
+  options: DriveSyncOptions = {}
+): Promise<DriveSyncResult> {
   if (!passphrase || passphrase.length < 6) {
     throw new Error('Set an encryption passphrase (at least 6 characters) before syncing to Google Drive.');
   }
-  const token = await getValidToken(clientId);
-  const existingFileId = await findAppDataFileId(token);
+
+  const interactive = options.interactive ?? true;
+  const hasLocalChanges = options.hasLocalChanges ?? true;
+
+  let token = await getValidToken(clientId, {
+    interactive,
+    loginHint: options.loginHint,
+  });
+
+  let existingFile: { id: string; modifiedTime: string } | null = null;
+  try {
+    existingFile = await findAppDataFileMeta(token);
+  } catch (err) {
+    if (err instanceof DriveAuthRequiredError && interactive) {
+      token = await requestPersonalGoogleDriveToken(clientId, {
+        interactive: true,
+        loginHint: options.loginHint,
+      }).then((r) => r.accessToken);
+      existingFile = await findAppDataFileMeta(token);
+    } else {
+      throw err;
+    }
+  }
+
+  // Fast no-op optimization for background pull checks when neither local nor remote changed!
+  if (
+    !hasLocalChanges &&
+    existingFile &&
+    options.lastRemoteModifiedTime &&
+    existingFile.modifiedTime === options.lastRemoteModifiedTime
+  ) {
+    return {
+      mergedNotes: 0,
+      deletedCount: 0,
+      totalApplied: 0,
+      uploadedNotes: 0,
+      syncedAt: new Date().toISOString(),
+      remoteModifiedTime: existingFile.modifiedTime,
+      skipped: true,
+    };
+  }
 
   let mergedNotes = 0;
-  // 1. Download & merge remote encrypted snapshot first (if one exists in this user's Drive)
-  if (existingFileId) {
-    const dl = await fetch(`https://www.googleapis.com/drive/v3/files/${existingFileId}?alt=media`, {
+  let deletedCount = 0;
+  let totalApplied = 0;
+
+  // 1. Download & tombstone-merge remote encrypted snapshot first whenever remote exists and changed (or first sync)
+  if (existingFile && (!options.lastRemoteModifiedTime || existingFile.modifiedTime !== options.lastRemoteModifiedTime)) {
+    const dl = await fetch(`https://www.googleapis.com/drive/v3/files/${existingFile.id}?alt=media`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (dl.status === 401) {
+      clearDriveAuthToken();
+      throw new DriveAuthRequiredError();
+    }
     if (dl.ok) {
       const remoteEnv = (await dl.json()) as EncryptedEnvelope;
       const remotePayload = await decryptPayload(remoteEnv, passphrase);
       const mergeRes = await mergeUserSnapshot(remotePayload);
       mergedNotes = mergeRes.mergedNotes;
+      deletedCount = mergeRes.deletedCount;
+      totalApplied = mergeRes.totalApplied;
     }
   }
 
-  // 2. Re-export merged local snapshot, encrypt locally with AES-256-GCM, and upload to user's appDataFolder
+  // If this was a pure pull check with zero pending local changes and we already had a remote file, skip redundant upload!
+  const shouldUpload = hasLocalChanges || !existingFile || !options.lastRemoteModifiedTime;
+  if (!shouldUpload && existingFile) {
+    return {
+      mergedNotes,
+      deletedCount,
+      totalApplied,
+      uploadedNotes: 0,
+      syncedAt: new Date().toISOString(),
+      remoteModifiedTime: existingFile.modifiedTime,
+      skipped: false,
+    };
+  }
+
+  // 2. Re-export merged local snapshot (including deletion tombstones), encrypt locally with AES-256-GCM, and upload
   const localSnapshot = await exportUserSnapshot();
   const encrypted = await encryptPayload(localSnapshot, passphrase);
   const bodyJson = JSON.stringify(encrypted);
+  let newModifiedTime: string | null = existingFile?.modifiedTime || null;
 
-  if (existingFileId) {
+  if (existingFile) {
     const up = await fetch(
-      `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=media`,
+      `https://www.googleapis.com/upload/drive/v3/files/${existingFile.id}?uploadType=media&fields=id,modifiedTime`,
       {
         method: 'PATCH',
         headers: {
@@ -213,7 +438,13 @@ export async function syncWithPersonalGoogleDrive(
         body: bodyJson,
       }
     );
+    if (up.status === 401) {
+      clearDriveAuthToken();
+      throw new DriveAuthRequiredError();
+    }
     if (!up.ok) throw new Error(`Google Drive upload failed (${up.status})`);
+    const upJson = (await up.json().catch(() => ({}))) as { modifiedTime?: string };
+    if (upJson.modifiedTime) newModifiedTime = upJson.modifiedTime;
   } else {
     const boundary = '-------scriptura314159';
     const metadata = JSON.stringify({ name: SYNC_FILENAME, parents: ['appDataFolder'] });
@@ -221,7 +452,7 @@ export async function syncWithPersonalGoogleDrive(
       `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
       `--${boundary}\r\nContent-Type: application/json\r\n\r\n${bodyJson}\r\n` +
       `--${boundary}--`;
-    const up = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+    const up = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -229,17 +460,27 @@ export async function syncWithPersonalGoogleDrive(
       },
       body: multipartBody,
     });
+    if (up.status === 401) {
+      clearDriveAuthToken();
+      throw new DriveAuthRequiredError();
+    }
     if (!up.ok) throw new Error(`Google Drive create failed (${up.status})`);
+    const upJson = (await up.json().catch(() => ({}))) as { modifiedTime?: string };
+    if (upJson.modifiedTime) newModifiedTime = upJson.modifiedTime;
   }
 
   return {
     mergedNotes,
+    deletedCount,
+    totalApplied,
     uploadedNotes: localSnapshot.notes.length,
     syncedAt: new Date().toISOString(),
+    remoteModifiedTime: newModifiedTime,
+    skipped: false,
   };
 }
 
 export function disconnectPersonalGoogleDrive(): void {
-  cachedAccessToken = null;
-  cachedTokenExpiry = 0;
+  clearDriveAuthToken();
+  cachedEmail = null;
 }

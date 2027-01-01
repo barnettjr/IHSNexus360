@@ -31,6 +31,8 @@ import {
   runBibleConcordance,
   searchStudySections,
 } from './studySectionsEngine';
+import { computeTableSyncMerge, filterExportableKv, type UserBackupPayload } from '../db/storage';
+import { decryptPayload, encryptPayload } from './cryptoAndDriveSync';
 import {
   buildLexiconSearchIndex,
   compileSearchQuery,
@@ -424,5 +426,75 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     const rag = formatStudySectionsRagContext('MIC.5.2', 'Bethlehem Ephratah', 'Micah Bethlehem prophecy', study);
     expect(rag).toContain('Prophecy & Fulfillment');
     expect(rag).toContain('Bethlehem');
+  });
+
+  it('propagates creations, edits, and deletions cleanly via tombstone CRDT merge and strips local-only passphrase keys', async () => {
+    interface MiniNote {
+      id: string;
+      title: string;
+      updatedAt: string;
+    }
+
+    const t1 = '2026-12-01T10:00:00.000Z';
+    const t2 = '2026-12-01T11:00:00.000Z';
+    const t3 = '2026-12-01T12:00:00.000Z';
+
+    // Case 1: Local deleted note-1 at t2; remote still has note-1 updated at t1 -> deletion MUST win (no resurrection!)
+    // Case 2: Remote deleted note-2 at t2; local still has note-2 updated at t1 -> local copy MUST be deleted!
+    // Case 3: Remote edited note-3 at t3 vs local at t1 -> remote newer edit wins!
+    // Case 4: note-4 was deleted at t1, then re-created at t3 -> live note-4 wins & tombstone clears!
+    const localNotes: MiniNote[] = [
+      { id: 'note-2', title: 'Stale local note deleted remotely', updatedAt: t1 },
+      { id: 'note-3', title: 'Old local draft', updatedAt: t1 },
+      { id: 'note-4', title: 'Re-created note', updatedAt: t3 },
+    ];
+    const remoteNotes: MiniNote[] = [
+      { id: 'note-1', title: 'Deleted locally on this device', updatedAt: t1 },
+      { id: 'note-3', title: 'Newer remote edit', updatedAt: t3 },
+      { id: 'note-5', title: 'Brand new remote note', updatedAt: t2 },
+    ];
+    const plan = computeTableSyncMerge(
+      localNotes,
+      remoteNotes,
+      (n) => n.id,
+      (n) => n.updatedAt,
+      { 'note-1': t2, 'note-4': t1 },
+      { 'note-2': t2 }
+    );
+
+    expect(plan.toPut.map((n) => n.id).sort()).toEqual(['note-3', 'note-5']);
+    expect(plan.toPut.find((n) => n.id === 'note-3')?.title).toBe('Newer remote edit');
+    expect(plan.toDeleteIds).toEqual(['note-2']);
+    expect(plan.mergedTombstones['note-1']).toBe(t2);
+    expect(plan.mergedTombstones['note-2']).toBe(t2);
+    expect(plan.mergedTombstones['note-4']).toBeUndefined();
+
+    // Local-only device vault keys MUST never be exported in backups or Drive payloads
+    const filteredKv = filterExportableKv([
+      { key: 'sermon_v2:123', value: '{}' },
+      { key: '__local_sync_passphrase__', value: 'secret' },
+      { key: '__local_sync_key__', value: 'secret' },
+      { key: '__sync_tombstones__', value: '{}' },
+    ]);
+    expect(filteredKv.map((r) => r.key)).toEqual(['sermon_v2:123']);
+
+    // E2EE AES-256-GCM round-trip preserves tombstones cleanly
+    const samplePayload: UserBackupPayload = {
+      schemaVersion: 2,
+      exportedAt: t3,
+      notes: [],
+      highlights: [],
+      bookmarks: [],
+      customTopics: [],
+      customConnections: [],
+      customTimelineEvents: [],
+      libraryDocuments: [],
+      devotionalProgress: [],
+      tombstones: { notes: { 'note-1': t2 }, bookmarks: { 'JHN.3.16': t2 } },
+    };
+    const env = await encryptPayload(samplePayload, 'MyStrongTestPassphrase!');
+    const decrypted = await decryptPayload(env, 'MyStrongTestPassphrase!');
+    expect(decrypted.tombstones?.notes?.['note-1']).toBe(t2);
+    expect(decrypted.tombstones?.bookmarks?.['JHN.3.16']).toBe(t2);
   });
 });

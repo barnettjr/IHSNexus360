@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ihs-nexus-360-v1.9.0';
+const CACHE_NAME = 'ihs-nexus-360-v1.9.1';
 const APP_SHELL = ['./manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {

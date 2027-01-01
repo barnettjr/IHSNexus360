@@ -1,14 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
+  AlertCircle,
   ArrowLeft,
   BookOpen,
+  CheckCircle2,
   Clock,
   Cloud,
   Cpu,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   HardDrive,
+  Loader2,
   Lock,
   MapPin,
   Mic,
@@ -33,6 +38,7 @@ import type {
   BiblicalPlace,
   BiblicalTopic,
   ColorSchemePreference,
+  DriveSyncRuntimeStatus,
   GoogleDriveSyncState,
   LibraryDocument,
   LocalAIConfig,
@@ -2472,6 +2478,9 @@ export const SettingsView: React.FC<{
   useSerif: boolean;
   aiConfig: LocalAIConfig;
   driveState: GoogleDriveSyncState;
+  driveSyncStatus: DriveSyncRuntimeStatus;
+  driveSyncMessage: string;
+  pendingSyncCount: number;
   passphrase: string;
   primaryTranslation: string;
   onChangeFontSize: (delta: number) => void;
@@ -2483,6 +2492,8 @@ export const SettingsView: React.FC<{
   onSetColorScheme: (pref: ColorSchemePreference) => void;
   onUpdateAIConfig: (next: LocalAIConfig) => void;
   onUpdateDriveClientId: (clientId: string) => void;
+  onToggleAutoSync: (enabled: boolean) => void;
+  onToggleRememberPassphrase: (remember: boolean) => void;
   onUpdatePassphrase: (pass: string) => void;
   onConnectGoogleDrive: () => void;
   onSyncGoogleDriveNow: () => void;
@@ -2494,6 +2505,9 @@ export const SettingsView: React.FC<{
   useSerif,
   aiConfig,
   driveState,
+  driveSyncStatus,
+  driveSyncMessage,
+  pendingSyncCount,
   passphrase,
   primaryTranslation,
   onChangeFontSize,
@@ -2505,6 +2519,8 @@ export const SettingsView: React.FC<{
   onSetColorScheme,
   onUpdateAIConfig,
   onUpdateDriveClientId,
+  onToggleAutoSync,
+  onToggleRememberPassphrase,
   onUpdatePassphrase,
   onConnectGoogleDrive,
   onSyncGoogleDriveNow,
@@ -2514,11 +2530,17 @@ export const SettingsView: React.FC<{
   const [aiStatus, setAiStatus] = useState('');
   const [backupStatus, setBackupStatus] = useState('');
   const [bibleStatus, setBibleStatus] = useState('');
+  const [showPassphrase, setShowPassphrase] = useState(false);
   const [customBibles, setCustomBibles] = useState<CustomTranslationRecord[]>([]);
 
   const reloadCustomBibles = () => userDb.customTranslations.toArray().then(setCustomBibles);
   useEffect(() => {
     reloadCustomBibles();
+    const onSynced = () => {
+      reloadCustomBibles();
+    };
+    window.addEventListener('ihs-userdb-synced', onSynced);
+    return () => window.removeEventListener('ihs-userdb-synced', onSynced);
   }, [primaryTranslation]);
 
   const BUILTIN_BIBLES = [
@@ -2875,17 +2897,119 @@ export const SettingsView: React.FC<{
             <div className="min-w-0">
               <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-1">
                 <Lock className="w-3 h-3 inline mr-1" />
-                Personal End-to-End Encryption Passphrase (Never leaves your device)
+                Personal End-to-End Encryption Passphrase (Stored locally in device vault)
               </label>
-              <input
-                type="password"
-                value={passphrase}
-                onChange={(e) => onUpdatePassphrase(e.target.value)}
-                placeholder="Enter a strong recovery passphrase (6+ chars)..."
-                className="w-full px-3 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs"
-              />
+              <div className="relative">
+                <input
+                  type={showPassphrase ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={passphrase}
+                  onChange={(e) => onUpdatePassphrase(e.target.value)}
+                  placeholder="Enter a strong recovery passphrase (6+ chars)..."
+                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-[var(--border-warm)] bg-[var(--bg-paper)] text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassphrase((v) => !v)}
+                  aria-label={showPassphrase ? 'Hide passphrase' : 'Show passphrase'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  {showPassphrase ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {passphrase.length >= 6 && driveState.rememberPassphrase !== false && (
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                  Saved in this device&apos;s encrypted vault — stays unlocked when you reopen the app.
+                </p>
+              )}
             </div>
           </div>
+
+          {/* Active Auto-Sync & Device Passphrase Persistence Controls */}
+          <div className="p-3.5 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] space-y-2.5">
+            <label className="flex items-start gap-2.5 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={driveState.autoSync}
+                onChange={(e) => onToggleAutoSync(e.target.checked)}
+                className="mt-0.5 accent-[var(--bronze-btn)]"
+              />
+              <div>
+                <div className="font-bold text-[var(--ink-primary)]">
+                  Active Real-Time Auto-Sync (Recommended)
+                </div>
+                <div className="text-[11px] text-[var(--ink-secondary)]">
+                  Automatically encrypts and syncs every note, highlight, bookmark, custom topic, timeline pin, library document, devotional checkmark, custom Bible, and deletion within ~2.5 seconds of changes—plus pulls updates from your other devices when you open or return to the app.
+                </div>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-2.5 text-xs cursor-pointer pt-2 border-t border-[var(--border-warm)]/70">
+              <input
+                type="checkbox"
+                checked={driveState.rememberPassphrase !== false}
+                onChange={(e) => onToggleRememberPassphrase(e.target.checked)}
+                className="mt-0.5 accent-[var(--bronze-btn)]"
+              />
+              <div>
+                <div className="font-bold text-[var(--ink-primary)]">
+                  Remember encryption passphrase on this device
+                </div>
+                <div className="text-[11px] text-[var(--ink-secondary)]">
+                  Wraps your passphrase with a non-extractable WebCrypto device key in an isolated local IndexedDB vault so active sync runs automatically across app restarts. Your passphrase is never included in cloud uploads or backup files.
+                </div>
+              </div>
+            </label>
+          </div>
+
+          {/* Live Sync Runtime Status Banner */}
+          {driveState.connectedEmail && (
+            <div
+              className={`p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                driveSyncStatus === 'auth_needed'
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                  : driveSyncStatus === 'error'
+                    ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-700 text-red-900 dark:text-red-200'
+                    : 'bg-[var(--bg-insight)] border-[var(--border-warm)] text-[var(--ink-primary)]'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {driveSyncStatus === 'syncing' ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--bronze-btn)] shrink-0" />
+                ) : driveSyncStatus === 'auth_needed' || driveSyncStatus === 'error' ? (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <div className="font-bold">
+                    {driveSyncStatus === 'syncing'
+                      ? 'Syncing with Google Drive...'
+                      : driveSyncStatus === 'auth_needed'
+                        ? 'Google Session Refresh Needed'
+                        : driveSyncStatus === 'offline'
+                          ? 'Offline — Changes Safely Queued Locally'
+                          : driveSyncStatus === 'pending'
+                            ? `${pendingSyncCount} Change${pendingSyncCount === 1 ? '' : 's'} Queued for Auto-Sync`
+                            : driveSyncStatus === 'error'
+                              ? 'Sync Error'
+                              : 'Active Sync Ready'}
+                  </div>
+                  {driveSyncMessage && <div className="text-[11px] opacity-90 break-words">{driveSyncMessage}</div>}
+                </div>
+              </div>
+              {driveSyncStatus === 'auth_needed' && (
+                <button
+                  type="button"
+                  onClick={onConnectGoogleDrive}
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  Reconnect &amp; Sync Now
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             {!driveState.connectedEmail ? (
@@ -2903,14 +3027,14 @@ export const SettingsView: React.FC<{
                   onClick={onSyncGoogleDriveNow}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" /> Sync Encrypted Notes Now
+                  <RefreshCw className="w-3.5 h-3.5" /> Sync Now
                 </button>
                 <button
                   type="button"
                   onClick={onDisconnectGoogleDrive}
                   className="px-4 py-2 rounded-lg border border-[var(--border-warm)] text-xs font-semibold cursor-pointer"
                 >
-                  Disconnect
+                  Disconnect &amp; Clear Saved Passphrase
                 </button>
               </>
             )}
@@ -2919,6 +3043,7 @@ export const SettingsView: React.FC<{
           {driveState.lastSyncedAt && (
             <p className="text-xs text-emerald-700 dark:text-emerald-400">
               Last encrypted Drive sync: {new Date(driveState.lastSyncedAt).toLocaleString()}
+              {pendingSyncCount > 0 ? ` · ${pendingSyncCount} local change(s) pending` : ''}
             </p>
           )}
         </section>
