@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ihs-nexus-360-v1.9.1';
+const CACHE_NAME = 'ihs-nexus-360-v1.10.0';
 const APP_SHELL = ['./manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -40,7 +40,9 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('/data/people.json') ||
     url.pathname.endsWith('/data/synchronology.json') ||
     url.pathname.endsWith('/data/timeline.json') ||
-    url.pathname.endsWith('/data/study_sections.json');
+    url.pathname.endsWith('/data/study_sections.json') ||
+    url.pathname.endsWith('/data/book_overviews.json') ||
+    url.pathname.endsWith('/data/bible_dictionary.json');
   if (isHtmlNav || isMutableData) {
     event.respondWith(
       fetch(req)

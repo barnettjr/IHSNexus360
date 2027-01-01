@@ -3,6 +3,8 @@ import synchronologyData from '../../public/data/synchronology.json';
 import peopleData from '../../public/data/people.json';
 import placesData from '../../public/data/places.json';
 import studySectionsData from '../../public/data/study_sections.json';
+import bookOverviewsData from '../../public/data/book_overviews.json';
+import fullDictionaryData from '../../public/data/bible_dictionary.json';
 import {
   extractScriptureReferences,
   findScriptureRefSpans,
@@ -21,14 +23,25 @@ import {
   getSynchronologySnapshotForYear,
   mapCustomEventToSynchronology,
 } from './synchronologyEngine';
-import type { BiblicalPerson, BiblicalPlace, StudySectionsDataset, SynchronologyEntry } from '../types/models';
+import type {
+  BiblicalPerson,
+  BiblicalPlace,
+  BookOverviewEntry,
+  FullDictionaryEntry,
+  StudySectionsDataset,
+  SynchronologyEntry,
+} from '../types/models';
 import {
   convertBiblicalMeasure,
+  formatBookOverviewRagContext,
   formatStudySectionsRagContext,
+  getBookOverviewById,
   getStudyLinksForPerson,
   getStudyLinksForPlace,
   getStudyLinksForVerse,
   runBibleConcordance,
+  searchBookOverviews,
+  searchFullDictionary,
   searchStudySections,
 } from './studySectionsEngine';
 import { computeTableSyncMerge, filterExportableKv, type UserBackupPayload } from '../db/storage';
@@ -496,5 +509,56 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     const decrypted = await decryptPayload(env, 'MyStrongTestPassphrase!');
     expect(decrypted.tombstones?.notes?.['note-1']).toBe(t2);
     expect(decrypted.tombstones?.bookmarks?.['JHN.3.16']).toBe(t2);
+  });
+
+  it('validates all 66 Book Overviews (oldest-to-newest ancient manuscripts only) and complete Easton+Smith Bible Dictionary', () => {
+    const overviews = bookOverviewsData as BookOverviewEntry[];
+    const fullDict = fullDictionaryData as FullDictionaryEntry[];
+    const people = peopleData as BiblicalPerson[];
+    const peopleById = new Map(people.map((p) => [p.id, p]));
+
+    // 1. All 66 canonical books present with strictly verified ancient manuscripts sorted oldest -> newest
+    expect(overviews.length).toBe(66);
+    for (const b of overviews) {
+      if (b.authorPersonId) expect(peopleById.has(b.authorPersonId)).toBe(true);
+      expect(b.manuscripts.length).toBeGreaterThanOrEqual(4);
+      for (let i = 0; i < b.manuscripts.length; i++) {
+        // Strictly ancient manuscripts only (<= AD 1050)
+        expect(b.manuscripts[i].sortYear).toBeLessThanOrEqual(1050);
+        if (i > 0) {
+          expect(b.manuscripts[i].sortYear).toBeGreaterThanOrEqual(b.manuscripts[i - 1].sortYear);
+        }
+      }
+    }
+
+    // Spot-check landmark ancient manuscript accuracy
+    const numOv = getBookOverviewById('NUM', overviews)!;
+    expect(numOv.manuscripts[0].name).toContain('Ketef Hinnom');
+    const isaOv = getBookOverviewById('ISA', overviews)!;
+    expect(isaOv.manuscripts[0].catalogId).toBe('1QIsaᵃ');
+    const jhnOv = getBookOverviewById('JHN', overviews)!;
+    expect(jhnOv.manuscripts[0].catalogId).toBe('𝔓52');
+    const estOv = getBookOverviewById('EST', overviews)!;
+    expect(estOv.manuscripts[0].catalogId).toBe('P967');
+
+    // Search & RAG for Book Overviews
+    expect(searchBookOverviews('1QIsa', overviews, 5)[0]?.id).toBe('ISA');
+    const ragBook = formatBookOverviewRagContext('ISA', overviews);
+    expect(ragBook).toContain('Great Isaiah Scroll');
+
+    // 2. Complete Easton's + Smith's + Curated Bible Dictionary (~6,000+ entries)
+    expect(fullDict.length).toBeGreaterThanOrEqual(5500);
+    expect(fullDict.some((d) => d.sources.includes('Easton') && d.sources.includes('Smith'))).toBe(true);
+
+    const abba = searchFullDictionary('abba', fullDict, { limit: 5 }).items[0];
+    expect(abba.id).toBe('dict-abba');
+    expect(abba.sources).toEqual(expect.arrayContaining(['Curated', 'Easton', 'Smith']));
+
+    const bethlehem = searchFullDictionary('bethlehem', fullDict, { limit: 5 }).items[0];
+    expect(bethlehem.term.toLowerCase()).toBe('bethlehem');
+    expect(bethlehem.sources).toEqual(expect.arrayContaining(['Easton', 'Smith']));
+
+    const sanhedrin = searchFullDictionary('sanhedrin', fullDict, { limit: 5 }).items[0];
+    expect(sanhedrin.term.toLowerCase()).toBe('sanhedrin');
   });
 });

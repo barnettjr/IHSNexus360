@@ -18,12 +18,80 @@ export type SidebarSection =
   | 'settings';
 
 export type StudySectionTab =
+  | 'books'
   | 'concordance'
   | 'dictionary'
   | 'prayers'
   | 'harmony'
   | 'measures'
   | 'prophecies';
+
+export interface AncientManuscriptWitness {
+  date: string;
+  sortYear: number;
+  name: string;
+  catalogId: string;
+  language: string;
+  extent: string;
+  location: string;
+  note: string;
+}
+
+export interface BookOverviewOutlineItem {
+  range: string;
+  startChapter: number;
+  title: string;
+}
+
+export interface BookOverviewKeyPassage {
+  ref: string;
+  title: string;
+  note: string;
+}
+
+export interface BookOverviewEntry {
+  bookId: string;
+  order: number;
+  name: string;
+  testament: 'OT' | 'NT';
+  genre: string;
+  chapters: number;
+  author: string;
+  authorPersonId: string;
+  authorNote: string;
+  dateWritten: string;
+  dateWrittenYear: number;
+  timelineSpan: string;
+  spanStartYear: number;
+  spanEndYear: number;
+  audience: string;
+  bigIdea: string;
+  summary: string;
+  whyWritten: string;
+  themes: string[];
+  outline: BookOverviewOutlineItem[];
+  manuscripts: AncientManuscriptWitness[];
+  keyPassages: BookOverviewKeyPassage[];
+}
+
+export type DictionarySourceTag = 'Curated' | 'Easton' | 'Smith';
+
+export interface FullDictionaryEntry {
+  id: string;
+  term: string;
+  letter: string;
+  category: string;
+  summary: string;
+  sources: DictionarySourceTag[];
+  curated?: string;
+  easton?: string;
+  smith?: string;
+  strongsNumbers?: string[];
+  keyVerses?: string[];
+  relatedTerms?: string[];
+  personId?: string;
+  placeId?: string;
+}
 
 export interface StudySectionDeepLink {
   tab: StudySectionTab;

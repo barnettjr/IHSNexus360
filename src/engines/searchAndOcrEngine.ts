@@ -22,7 +22,14 @@ import {
 } from './searchRanking';
 import { userDb } from '../db/storage';
 import type { LibraryDocument, StudySectionTab } from '../types/models';
-import { loadStudySections, searchStudySections } from './studySectionsEngine';
+import {
+  loadBookOverviews,
+  loadFullBibleDictionary,
+  loadStudySections,
+  searchBookOverviews,
+  searchFullDictionary,
+  searchStudySections,
+} from './studySectionsEngine';
 
 let cachedLexIndex: IndexedLexiconWord[] | null = null;
 let cachedLexOccCounts: Record<string, number> | null = null;
@@ -181,14 +188,16 @@ export async function runUnifiedLocalSearch(query: string, translationCode: stri
   verseHits.sort((a, b) => b.score - a.score);
   hits.push(...verseHits.slice(0, 60));
 
-  // 3. Topics, People, Places, Strong's (diacritic-aware!), Study Sections, Notes, Library
-  const [topics, people, places, lex, occMap, studyData, notes, docs] = await Promise.all([
+  // 3. Topics, People, Places, Strong's (diacritic-aware!), Study Sections, Book Overviews, Complete Dictionary, Notes, Library
+  const [topics, people, places, lex, occMap, studyData, bookOverviews, fullDict, notes, docs] = await Promise.all([
     loadTopics(),
     loadPeople(),
     loadPlaces(),
     loadStrongsLexicon(),
     loadStrongsOccurrences(),
     loadStudySections(),
+    loadBookOverviews(),
+    loadFullBibleDictionary(),
     userDb.notes.toArray(),
     userDb.libraryDocuments.toArray(),
   ]);
@@ -360,9 +369,28 @@ export async function runUnifiedLocalSearch(query: string, translationCode: stri
     }
   }
 
-  for (const sh of searchStudySections(q, studyData, 20)) {
+  const seenStudyHitIds = new Set<string>();
+  for (const bh of searchBookOverviews(q, bookOverviews, 8)) {
+    const id = `st:books:${bh.id}`;
+    seenStudyHitIds.add(id);
     hits.push({
-      id: `st:${sh.tab}:${sh.id}`,
+      id,
+      type: 'study',
+      title: bh.title,
+      subtitle: 'Study Section · Book Overview',
+      snippet: bh.subtitle,
+      score: bh.score,
+      targetId: bh.id,
+      studyTab: 'books',
+    });
+  }
+
+  for (const sh of searchStudySections(q, studyData, 18)) {
+    const id = `st:${sh.tab}:${sh.id}`;
+    if (seenStudyHitIds.has(id)) continue;
+    seenStudyHitIds.add(id);
+    hits.push({
+      id,
       type: 'study',
       title: sh.title,
       subtitle: `Study Section · ${sh.kindLabel}`,
@@ -371,6 +399,26 @@ export async function runUnifiedLocalSearch(query: string, translationCode: stri
       targetId: sh.id,
       studyTab: sh.tab,
     });
+  }
+
+  if (fullDict.length > 0) {
+    const fullDictMatches = searchFullDictionary(q, fullDict, { limit: 18 }).items;
+    for (let i = 0; i < fullDictMatches.length; i++) {
+      const d = fullDictMatches[i];
+      const id = `st:dictionary:${d.id}`;
+      if (seenStudyHitIds.has(id)) continue;
+      seenStudyHitIds.add(id);
+      hits.push({
+        id,
+        type: 'study',
+        title: d.term,
+        subtitle: `Bible Dictionary · ${d.sources.map((s) => (s === 'Curated' ? 'Modern' : s)).join(' + ')}`,
+        snippet: d.summary,
+        score: Math.max(320, 960 - i * 28),
+        targetId: d.id,
+        studyTab: 'dictionary',
+      });
+    }
   }
 
   // Ensure folded comparison for tie-breaking determinism

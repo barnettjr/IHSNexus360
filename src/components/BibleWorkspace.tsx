@@ -745,7 +745,18 @@ export const BibleWorkspace: React.FC<Props> = ({
                   {parallelTranslation ? ` / ${parallelTranslation}` : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onOpenStudySection && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenStudySection('books', activeBookId)}
+                    title={`Open ${book.name} Book Overview, Outline, Ancient Manuscripts & Timeline`}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-selected)]/70 bg-[var(--bg-insight)] text-[var(--bronze-btn)] hover:bg-[var(--bronze-btn)] hover:text-white text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Overview</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => stepChapter(-1)}
@@ -1188,23 +1199,36 @@ export const BibleWorkspace: React.FC<Props> = ({
                 {/* Study Sections Auto-Linked Reference Card */}
                 {(() => {
                   const sLinks = getStudyLinksForVerse(selectedVerseId, selectedVerseText, studySections);
-                  if (!onOpenStudySection || sLinks.totalCount === 0) return null;
+                  if (!onOpenStudySection) return null;
                   return (
                     <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
-                          <BookOpen className="w-3.5 h-3.5 text-[#DB2777] shrink-0" /> Study Sections ({sLinks.totalCount})
+                          <BookOpen className="w-3.5 h-3.5 text-[#DB2777] shrink-0" /> Study Sections
+                          {sLinks.totalCount > 0 ? ` (${sLinks.totalCount})` : ''}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileInspectorOpen(false);
-                            onOpenStudySection('concordance');
-                          }}
-                          className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
-                        >
-                          Concordance →
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileInspectorOpen(false);
+                              onOpenStudySection('books', activeBookId);
+                            }}
+                            className="text-xs font-bold text-[#DB2777] cursor-pointer hover:underline"
+                          >
+                            {book.name} Overview →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileInspectorOpen(false);
+                              onOpenStudySection('concordance');
+                            }}
+                            className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+                          >
+                            Concordance →
+                          </button>
+                        </div>
                       </div>
 
                       {sLinks.prophecies.length > 0 && (

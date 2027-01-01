@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookA,
+  BookMarked,
   BookOpen,
   Calculator,
   Clock,
@@ -11,6 +12,7 @@ import {
   MapPin,
   Printer,
   Scale,
+  ScrollText,
   Search,
   Sparkles,
   StickyNote,
@@ -18,9 +20,11 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  BibleDictionaryEntry,
   BiblePrayerEntry,
   BiblicalMeasureEntry,
+  BookOverviewEntry,
+  DictionarySourceTag,
+  FullDictionaryEntry,
   GospelHarmonyEntry,
   LexiconWord,
   ProphecyFulfillmentEntry,
@@ -28,11 +32,17 @@ import type {
   StudySectionDeepLink,
   StudySectionsDataset,
   StudySectionTab,
+  SynchronologyEntry,
 } from '../types/models';
 import { formatCanonicalRef, parseCanonicalId } from '../data/books';
 import { loadBibleTranslation, loadStrongsLexicon, type BibleTextData } from '../engines/dataLoader';
 import { printStudyDocument } from '../engines/printHelper';
-import { formatYearShort } from '../engines/synchronologyEngine';
+import {
+  STREAM_BY_ID,
+  formatYearRange,
+  formatYearShort,
+  loadSynchronologyEntries,
+} from '../engines/synchronologyEngine';
 import {
   buildLexiconSearchIndex,
   compileSearchQuery,
@@ -44,8 +54,11 @@ import {
   convertBiblicalMeasure,
   EMPTY_STUDY_SECTIONS,
   formatFulfillmentLabel,
+  loadBookOverviews,
+  loadFullBibleDictionary,
   loadStudySections,
   runBibleConcordance,
+  searchFullDictionary,
 } from '../engines/studySectionsEngine';
 
 export interface StudySectionsWorkspaceProps {
@@ -72,12 +85,19 @@ const STUDY_TABS: Array<{
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'concordance', label: 'Full Concordance', shortLabel: 'Concordance', icon: Search },
+  { id: 'books', label: 'Book Overviews', shortLabel: 'Books (66)', icon: BookMarked },
   { id: 'dictionary', label: 'Bible Dictionary', shortLabel: 'Dictionary', icon: BookA },
+  { id: 'concordance', label: 'Full Concordance', shortLabel: 'Concordance', icon: Search },
   { id: 'prayers', label: 'Prayers of the Bible', shortLabel: 'Prayers', icon: HandHeart },
   { id: 'harmony', label: 'Harmony of the Gospels', shortLabel: 'Gospel Harmony', icon: Columns4 },
   { id: 'measures', label: 'Weights, Measures & Currency', shortLabel: 'Weights & Measures', icon: Scale },
   { id: 'prophecies', label: 'Prophecies & Fulfillments', shortLabel: 'Prophecies', icon: Flame },
+];
+
+const ALPHABET = [
+  'ALL',
+  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
+  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'Y', 'Z',
 ];
 
 const CONCORDANCE_QUICK_WORDS = [
@@ -156,8 +176,12 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
   onCreateNote,
   onAskLocalAI,
 }) => {
-  const [activeTab, setActiveTab] = useState<StudySectionTab>('concordance');
+  const [activeTab, setActiveTab] = useState<StudySectionTab>('books');
   const [dataset, setDataset] = useState<StudySectionsDataset>(EMPTY_STUDY_SECTIONS);
+  const [bookOverviews, setBookOverviews] = useState<BookOverviewEntry[]>([]);
+  const [fullDictionary, setFullDictionary] = useState<FullDictionaryEntry[]>([]);
+  const [dictLoading, setDictLoading] = useState(false);
+  const [syncEntries, setSyncEntries] = useState<SynchronologyEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [bible, setBible] = useState<BibleTextData | null>(null);
   const [lexiconList, setLexiconList] = useState<LexiconWord[]>([]);
@@ -165,16 +189,25 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
   // Mobile master/detail toggle for split-pane tabs
   const [mobileShowDetail, setMobileShowDetail] = useState<boolean>(mobileInitialDetail);
 
+  // Tab 0: Book Overviews (All 66 Books — Option A Editorial Dossier)
+  const [bookQuery, setBookQuery] = useState('');
+  const [bookTestament, setBookTestament] = useState<'ALL' | 'OT' | 'NT'>('ALL');
+  const [bookGenre, setBookGenre] = useState('ALL');
+  const [selectedBookId, setSelectedBookId] = useState('ISA');
+
   // Tab 1: Full Concordance state
   const [concQuery, setConcQuery] = useState('grace');
   const [concTestament, setConcTestament] = useState<'ALL' | 'OT' | 'NT'>('ALL');
   const [concBookId, setConcBookId] = useState<string>('');
   const [concMatchMode, setConcMatchMode] = useState<'word' | 'contains'>('word');
 
-  // Tab 2: Bible Dictionary state
+  // Tab 2: Complete Bible Dictionary state (Option 2: Easton's + Smith's + Curated)
   const [dictQuery, setDictQuery] = useState('');
+  const [dictLetter, setDictLetter] = useState('ALL');
+  const [dictSource, setDictSource] = useState<'ALL' | DictionarySourceTag>('ALL');
   const [dictCategory, setDictCategory] = useState('ALL');
-  const [selectedDictId, setSelectedDictId] = useState('dict-grace');
+  const [dictLimit, setDictLimit] = useState(150);
+  const [selectedDictId, setSelectedDictId] = useState('dict-abba');
 
   // Tab 3: Prayers state
   const [prayerQuery, setPrayerQuery] = useState('');
@@ -200,33 +233,48 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
   const [prophecyType, setProphecyType] = useState<'ALL' | ProphecyFulfillmentType>('ALL');
   const [selectedProphecyId, setSelectedProphecyId] = useState('proph-bethlehem-birth');
 
-  // Load dataset + active translation + Strong's lexicon
+  // Load Study Sections + Book Overviews + Synchronology + Complete Dictionary + Strong's
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    Promise.all([loadStudySections(), loadStrongsLexicon().catch(() => ({ list: [] as LexiconWord[] }))]).then(
-      ([data, lex]) => {
-        if (!alive) return;
-        setDataset(data);
-        setLexiconList(lex.list);
-        if (data.dictionary.length > 0 && !data.dictionary.some((d) => d.id === selectedDictId)) {
-          setSelectedDictId(data.dictionary[0].id);
-        }
-        if (data.prayers.length > 0 && !data.prayers.some((p) => p.id === selectedPrayerId)) {
-          setSelectedPrayerId(data.prayers[0].id);
-        }
-        if (data.harmony.length > 0 && !data.harmony.some((h) => h.id === selectedHarmonyId)) {
-          setSelectedHarmonyId(data.harmony[0].id);
-        }
-        if (data.measures.length > 0 && !data.measures.some((m) => m.id === selectedMeasureId)) {
-          setSelectedMeasureId(data.measures[0].id);
-        }
-        if (data.prophecies.length > 0 && !data.prophecies.some((pr) => pr.id === selectedProphecyId)) {
-          setSelectedProphecyId(data.prophecies[0].id);
-        }
-        setLoading(false);
+    Promise.all([
+      loadStudySections(),
+      loadBookOverviews(),
+      loadSynchronologyEntries().catch(() => [] as SynchronologyEntry[]),
+      loadStrongsLexicon().catch(() => ({ list: [] as LexiconWord[] })),
+    ]).then(([data, books, syncs, lex]) => {
+      if (!alive) return;
+      setDataset(data);
+      setBookOverviews(books);
+      setSyncEntries(syncs);
+      setLexiconList(lex.list);
+      if (data.prayers.length > 0 && !data.prayers.some((p) => p.id === selectedPrayerId)) {
+        setSelectedPrayerId(data.prayers[0].id);
       }
-    );
+      if (data.harmony.length > 0 && !data.harmony.some((h) => h.id === selectedHarmonyId)) {
+        setSelectedHarmonyId(data.harmony[0].id);
+      }
+      if (data.measures.length > 0 && !data.measures.some((m) => m.id === selectedMeasureId)) {
+        setSelectedMeasureId(data.measures[0].id);
+      }
+      if (data.prophecies.length > 0 && !data.prophecies.some((pr) => pr.id === selectedProphecyId)) {
+        setSelectedProphecyId(data.prophecies[0].id);
+      }
+      setLoading(false);
+    });
+
+    // Load complete Easton's + Smith's + Curated dictionary (~6,031 entries) asynchronously so UI opens instantly
+    setDictLoading(true);
+    loadFullBibleDictionary()
+      .then((entries) => {
+        if (!alive) return;
+        setFullDictionary(entries);
+        setDictLoading(false);
+      })
+      .catch(() => {
+        if (alive) setDictLoading(false);
+      });
+
     return () => {
       alive = false;
     };
@@ -246,7 +294,15 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
   useEffect(() => {
     if (!deepLink) return;
     setActiveTab(deepLink.tab);
-    if (deepLink.tab === 'concordance') {
+    if (deepLink.tab === 'books') {
+      if (deepLink.itemId) {
+        setSelectedBookId(deepLink.itemId.toUpperCase());
+        setBookQuery('');
+        setBookTestament('ALL');
+        setBookGenre('ALL');
+        setMobileShowDetail(true);
+      }
+    } else if (deepLink.tab === 'concordance') {
       if (deepLink.query) {
         setConcQuery(deepLink.query);
         setConcBookId('');
@@ -255,6 +311,8 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
     } else if (deepLink.tab === 'dictionary' && deepLink.itemId) {
       setSelectedDictId(deepLink.itemId);
       setDictQuery('');
+      setDictLetter('ALL');
+      setDictSource('ALL');
       setDictCategory('ALL');
       setMobileShowDetail(true);
     } else if (deepLink.tab === 'prayers' && deepLink.itemId) {
@@ -311,34 +369,92 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
       .map((x) => x.w);
   }, [activeTab, concQuery, lexIndex]);
 
-  // ── 2. Dictionary computations ──────────────────────────────────────────────
-  const dictCategories = useMemo(
-    () => ['ALL', ...Array.from(new Set(dataset.dictionary.map((d) => d.category))).sort()],
-    [dataset.dictionary]
+  // ── 0. Book Overviews (All 66 Books) computations ───────────────────────────
+  const bookGenres = useMemo(
+    () => ['ALL', ...Array.from(new Set(bookOverviews.map((b) => b.genre)))],
+    [bookOverviews]
   );
 
-  const filteredDict = useMemo(() => {
-    const q = compileSearchQuery(dictQuery);
-    const list = dataset.dictionary.filter((d) => dictCategory === 'ALL' || d.category === dictCategory);
+  const filteredBooks = useMemo(() => {
+    const q = compileSearchQuery(bookQuery);
+    const list = bookOverviews.filter(
+      (b) =>
+        (bookTestament === 'ALL' || b.testament === bookTestament) &&
+        (bookGenre === 'ALL' || b.genre === bookGenre)
+    );
     if (!q.folded) return list;
     return list
-      .map((d) => {
-        const strongsHit = q.strongsNorm && d.strongsNumbers.some((s) => s.toLowerCase() === q.strongsNorm) ? 1100 : 0;
+      .map((b) => {
         const sc = Math.max(
-          strongsHit,
-          scoreTextField(d.term, q, { exact: 1050, startWord: 950, prefix: 850, word: 720, substring: 300 }),
-          scoreTextField(d.summary, q, { word: 420, allTokens: 320, substring: 150 }),
-          scoreTextField(d.definition, q, { word: 260, allTokens: 200, substring: 80 })
+          scoreTextField(b.name, q, { exact: 1080, startWord: 960, prefix: 860, word: 740, substring: 260 }),
+          scoreTextField(b.author, q, { exact: 800, word: 600, substring: 180 }),
+          scoreTextField(b.genre, q, { word: 480, substring: 160 }),
+          scoreTextField(b.bigIdea + ' ' + b.summary, q, { word: 340, allTokens: 260, substring: 100 }),
+          scoreTextField(b.manuscripts.map((m) => `${m.name} ${m.catalogId}`).join(' '), q, { word: 500, substring: 200 })
         );
-        return { d, sc };
+        return { b, sc };
       })
       .filter((x) => x.sc > 0)
-      .sort((a, b) => b.sc - a.sc || a.d.term.localeCompare(b.d.term))
-      .map((x) => x.d);
-  }, [dataset.dictionary, dictCategory, dictQuery]);
+      .sort((a, b) => b.sc - a.sc || a.b.order - b.b.order)
+      .map((x) => x.b);
+  }, [bookOverviews, bookTestament, bookGenre, bookQuery]);
 
-  const activeDict: BibleDictionaryEntry | undefined =
-    dataset.dictionary.find((d) => d.id === selectedDictId) || filteredDict[0];
+  const activeBook: BookOverviewEntry | undefined =
+    bookOverviews.find((b) => b.bookId === selectedBookId) || filteredBooks[0];
+
+  const activeBookEmpires = useMemo(() => {
+    if (!activeBook || syncEntries.length === 0) return [];
+    const s = Math.min(activeBook.spanStartYear, activeBook.spanEndYear);
+    const e = Math.max(activeBook.spanStartYear, activeBook.spanEndYear);
+    const worldStreams = new Set(['egypt_canaan', 'mesopotamia_assyria', 'babylon_persia', 'greece_rome']);
+    return syncEntries
+      .filter(
+        (entry) =>
+          worldStreams.has(entry.stream) &&
+          entry.historicalStart <= e &&
+          entry.historicalEnd >= s
+      )
+      .slice(0, 6);
+  }, [activeBook, syncEntries]);
+
+  // ── 2. Complete Bible Dictionary (Easton's + Smith's + Curated) ─────────────
+  const effectiveDictEntries = useMemo<FullDictionaryEntry[]>(() => {
+    if (fullDictionary.length > 0) return fullDictionary;
+    // Fallback to the 107 bundled curated entries while full 6,031-entry JSON loads
+    return dataset.dictionary.map((d) => ({
+      id: d.id,
+      term: d.term,
+      letter: d.term[0]?.toUpperCase() || '#',
+      category: d.category,
+      summary: d.summary,
+      sources: ['Curated'] as DictionarySourceTag[],
+      curated: d.definition,
+      strongsNumbers: d.strongsNumbers,
+      keyVerses: d.keyVerses,
+      relatedTerms: d.relatedTerms,
+    }));
+  }, [fullDictionary, dataset.dictionary]);
+
+  const dictCategories = useMemo(
+    () => ['ALL', ...Array.from(new Set(effectiveDictEntries.map((d) => d.category))).sort()],
+    [effectiveDictEntries]
+  );
+
+  const dictSearchResult = useMemo(
+    () =>
+      searchFullDictionary(dictQuery, effectiveDictEntries, {
+        letter: dictLetter,
+        source: dictSource,
+        category: dictCategory,
+        limit: dictLimit,
+      }),
+    [dictQuery, effectiveDictEntries, dictLetter, dictSource, dictCategory, dictLimit]
+  );
+
+  const filteredDict = dictSearchResult.items;
+
+  const activeDict: FullDictionaryEntry | undefined =
+    effectiveDictEntries.find((d) => d.id === selectedDictId) || filteredDict[0];
 
   // ── 3. Prayers computations ─────────────────────────────────────────────────
   const prayerCategories = useMemo(
@@ -507,7 +623,7 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
               <span>Study Sections</span>
             </h1>
             <p className="text-[11px] text-[var(--ink-secondary)]">
-              Concordance · {dataset.dictionary.length} Dictionary Articles · {dataset.prayers.length} Prayers ·{' '}
+              {bookOverviews.length || 66} Book Overviews · {effectiveDictEntries.length.toLocaleString()} Dictionary Articles (Easton&apos;s + Smith&apos;s) · Concordance · {dataset.prayers.length} Prayers ·{' '}
               {dataset.harmony.length} Gospel Pericopes · {dataset.measures.length} Measures ·{' '}
               {dataset.prophecies.length} Prophecies
             </p>
@@ -550,6 +666,481 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
         </div>
       ) : (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          {/* TAB 0: BOOK OVERVIEWS (OPTION A — EDITORIAL STUDY DOSSIER)      */}
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          {activeTab === 'books' && (
+            <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+              {/* Left 66-Book Navigator */}
+              <div
+                className={`${
+                  mobileShowDetail ? 'hidden lg:flex' : 'flex'
+                } flex-col w-full lg:w-[330px] xl:w-[360px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-toolbar)]/40 min-h-0`}
+              >
+                <div className="p-3 space-y-2 border-b border-[var(--border-warm)] shrink-0">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[var(--ink-secondary)] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      value={bookQuery}
+                      onChange={(e) => setBookQuery(e.target.value)}
+                      placeholder="Search 66 books, author, theme, or manuscript (1QIsa, P52)..."
+                      className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] text-xs focus:outline-none focus:border-[var(--border-selected)]"
+                    />
+                    {bookQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setBookQuery('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--ink-secondary)] cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {(['ALL', 'OT', 'NT'] as const).map((tm) => (
+                      <button
+                        key={tm}
+                        type="button"
+                        onClick={() => setBookTestament(tm)}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer border ${
+                          bookTestament === tm
+                            ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+                            : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                        }`}
+                      >
+                        {tm === 'ALL' ? 'All (66)' : tm === 'OT' ? 'OT (39)' : 'NT (27)'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1 overflow-x-auto pb-0.5 no-scrollbar">
+                    {bookGenres.map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setBookGenre(g)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer border ${
+                          bookGenre === g
+                            ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+                            : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto safe-bottom-scroll p-2 space-y-1.5">
+                  {filteredBooks.map((b) => {
+                    const selected = activeBook?.bookId === b.bookId;
+                    const oldest = b.manuscripts[0];
+                    return (
+                      <button
+                        key={b.bookId}
+                        type="button"
+                        onClick={() => {
+                          setSelectedBookId(b.bookId);
+                          setMobileShowDetail(true);
+                        }}
+                        className={`w-full text-left p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                          selected
+                            ? 'bg-[var(--bg-card)] border-[var(--border-selected)] shadow-sm'
+                            : 'bg-[var(--bg-card)]/60 border-[var(--border-warm)] hover:border-[var(--border-selected)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-serif-editorial font-bold text-sm truncate">
+                            {b.order}. {b.name}
+                          </span>
+                          <span className="text-[10px] font-mono text-[var(--ink-secondary)] shrink-0">
+                            {b.chapters} ch
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--ink-secondary)] mt-0.5">
+                          <span className="truncate">{b.genre} · {b.author.split('(')[0].trim()}</span>
+                          {oldest && (
+                            <span className="font-mono text-[var(--bronze-btn)] shrink-0">
+                              {oldest.catalogId.split(' ')[0]} · {oldest.date}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right Option A Editorial Study Dossier */}
+              <div
+                className={`${
+                  mobileShowDetail ? 'flex' : 'hidden lg:flex'
+                } flex-1 min-w-0 min-h-0 flex-col overflow-y-auto safe-bottom-scroll p-4 sm:p-6 space-y-5`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setMobileShowDetail(false)}
+                  className="lg:hidden inline-flex items-center gap-1.5 self-start px-3 py-1.5 rounded-lg bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-xs font-bold cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" /> Back to All 66 Books
+                </button>
+
+                {activeBook ? (
+                  <>
+                    {/* Hero Header */}
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-warm)] pb-4">
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-[var(--bronze-btn)]">
+                            {activeBook.testament === 'OT' ? 'Old Testament' : 'New Testament'} · {activeBook.genre}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--bg-card)] border border-[var(--border-warm)]">
+                            {activeBook.chapters} Chapter{activeBook.chapters === 1 ? '' : 's'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--bg-card)] border border-[var(--border-warm)]">
+                            Written {activeBook.dateWritten}
+                          </span>
+                        </div>
+                        <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold">
+                          Book of {activeBook.name}
+                        </h2>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-secondary)]">
+                          <span className="font-bold text-[var(--ink-primary)]">Author:</span>
+                          {activeBook.authorPersonId ? (
+                            <button
+                              type="button"
+                              onClick={() => onOpenPerson(activeBook.authorPersonId)}
+                              className="px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 inline-flex items-center gap-1 cursor-pointer hover:underline"
+                            >
+                              <User className="w-3 h-3" /> {activeBook.author} →
+                            </button>
+                          ) : (
+                            <span className="font-semibold text-[var(--ink-primary)]">{activeBook.author}</span>
+                          )}
+                          <span>· {activeBook.authorNote}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onNavigateVerse(`${activeBook.bookId}.1.1`)}
+                          className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-selected)] text-xs font-bold text-[var(--bronze-btn)] flex items-center gap-1 cursor-pointer hover:bg-[var(--bg-toolbar)]"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" /> Read {activeBook.name} 1 →
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            printStudyDocument({
+                              title: `Book Overview: ${activeBook.name}`,
+                              subtitle: `${activeBook.testament} · ${activeBook.genre} · ${activeBook.chapters} Chapters · Author: ${activeBook.author} (${activeBook.dateWritten})`,
+                              sections: [
+                                {
+                                  kind: 'meta',
+                                  items: [
+                                    { label: 'Author', value: `${activeBook.author} — ${activeBook.authorNote}` },
+                                    { label: 'Date Written', value: activeBook.dateWritten },
+                                    { label: 'Timeline Covered', value: activeBook.timelineSpan },
+                                    { label: 'Original Audience', value: activeBook.audience },
+                                  ],
+                                },
+                                { kind: 'markdown', heading: "Big Idea & Summary", content: `${activeBook.bigIdea}\n\n${activeBook.summary}` },
+                                { kind: 'markdown', heading: 'Why It Was Written', content: activeBook.whyWritten },
+                                {
+                                  kind: 'list',
+                                  heading: 'Book Outline',
+                                  items: activeBook.outline.map((o) => `${o.range}: ${o.title}`),
+                                },
+                                {
+                                  kind: 'list',
+                                  heading: 'Verified Ancient Manuscripts (Oldest to Newest)',
+                                  items: activeBook.manuscripts.map(
+                                    (m, i) => `#${i + 1} (${m.date}) ${m.name} [${m.language}] — ${m.extent}. ${m.note} (${m.location})`
+                                  ),
+                                },
+                                {
+                                  kind: 'verses',
+                                  heading: 'Key Passages',
+                                  items: activeBook.keyPassages.map((kp) => ({
+                                    ref: `${formatCanonicalRef(kp.ref)} (${kp.title})`,
+                                    text: getVerseFromBible(bible, kp.ref) || kp.note,
+                                  })),
+                                },
+                              ],
+                            })
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" /> Print
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onCreateNote(
+                              `Book Overview: ${activeBook.name}`,
+                              'Book Overviews',
+                              `# Book of ${activeBook.name}\n\n**Author:** ${activeBook.author} (${activeBook.dateWritten})\n**Timeline Covered:** ${activeBook.timelineSpan}\n**Audience:** ${activeBook.audience}\n\n## Big Idea\n> ${activeBook.bigIdea}\n\n## Summary\n${activeBook.summary}\n\n## Why It Was Written\n${activeBook.whyWritten}\n\n## Oldest Surviving Ancient Manuscripts\n${activeBook.manuscripts
+                                .map((m, i) => `${i + 1}. **${m.date} — ${m.name}** (${m.language}): ${m.extent}`)
+                                .join('\n')}\n\n## Key Passages\n${activeBook.keyPassages
+                                .map((kp) => `- **${formatCanonicalRef(kp.ref)}** (${kp.title}): ${kp.note}`)
+                                .join('\n')}\n\n## My Study Notes\n\n`,
+                              { linkedEntityIds: [activeBook.bookId, ...(activeBook.authorPersonId ? [activeBook.authorPersonId] : [])] }
+                            )
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <StickyNote className="w-3.5 h-3.5" /> Add Note
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onAskLocalAI(
+                              `Provide an in-depth biblical study overview of the Book of ${activeBook.name} (authored by ${activeBook.author}, written ${activeBook.dateWritten}, covering ${activeBook.timelineSpan}), exploring its core themes (${activeBook.themes.join(', ')}), key passages (${activeBook.keyPassages.map((k) => formatCanonicalRef(k.ref)).join(', ')}), and how it points to Christ and redemptive history.`
+                            )
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" /> Local AI Insights
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Direction 1: Embedded Mini Stream-of-Time Strip + 1-Tap Jump into Full Timeline */}
+                    {(() => {
+                      const minT = -4050;
+                      const maxT = 110;
+                      const totalSpan = maxT - minT;
+                      const s = Math.max(minT, Math.min(maxT, activeBook.spanStartYear));
+                      const e = Math.max(s, Math.min(maxT, activeBook.spanEndYear));
+                      const leftPct = Math.max(0, Math.min(97, ((s - minT) / totalSpan) * 100));
+                      const widthPct = Math.max(2.5, Math.min(100 - leftPct, ((e - s) / totalSpan) * 100));
+                      const jumpYear = Math.round((activeBook.spanStartYear + activeBook.spanEndYear) / 2);
+
+                      return (
+                        <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--bronze-btn)] flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5" /> Timeline Covered on the Stream of Time
+                              </div>
+                              <div className="text-xs sm:text-sm font-bold mt-0.5">{activeBook.timelineSpan}</div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onOpenTimelineAtYear(jumpYear)}
+                              className="px-3 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-bold flex items-center gap-1 cursor-pointer hover:opacity-95 shrink-0"
+                            >
+                              <Clock className="w-3.5 h-3.5" /> Inspect Era on Stream of Time →
+                            </button>
+                          </div>
+
+                          {/* Proportional 4,100-year visual bar */}
+                          <div className="space-y-1">
+                            <div className="relative h-5 rounded-full bg-[var(--bg-paper)] border border-[var(--border-warm)] overflow-hidden">
+                              <div
+                                className="absolute inset-y-0 rounded-full bg-[var(--bronze-btn)]"
+                                style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                                title={`${formatYearRange(activeBook.spanStartYear, activeBook.spanEndYear)}`}
+                              />
+                              <span className="absolute left-2 top-0.5 text-[10px] font-mono text-[var(--ink-secondary)]">
+                                4000 BC
+                              </span>
+                              <span className="absolute left-1/2 -translate-x-1/2 top-0.5 text-[10px] font-mono text-[var(--ink-secondary)]">
+                                2000 BC
+                              </span>
+                              <span className="absolute right-2 top-0.5 text-[10px] font-mono text-[var(--ink-secondary)]">
+                                AD 100
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-secondary)]">
+                              <span>
+                                Span: <strong className="font-mono text-[var(--ink-primary)]">{formatYearRange(activeBook.spanStartYear, activeBook.spanEndYear)}</strong>
+                              </span>
+                              <span>
+                                Composition: <strong className="font-mono text-[var(--ink-primary)]">{activeBook.dateWritten}</strong>
+                              </span>
+                            </div>
+                          </div>
+
+                          {activeBookEmpires.length > 0 && (
+                            <div className="pt-2 border-t border-[var(--border-warm)] space-y-1.5">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                                Parallel World Empires During This Book&apos;s Era
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {activeBookEmpires.map((emp) => (
+                                  <button
+                                    key={emp.id}
+                                    type="button"
+                                    onClick={() =>
+                                      onOpenTimelineAtYear(
+                                        Math.round((emp.historicalStart + emp.historicalEnd) / 2),
+                                        emp.id
+                                      )
+                                    }
+                                    className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[var(--bg-paper)] border border-[var(--border-warm)] hover:border-[var(--border-selected)] cursor-pointer text-left"
+                                    style={{ borderLeftWidth: 3, borderLeftColor: STREAM_BY_ID[emp.stream].color }}
+                                  >
+                                    {emp.title.split('(')[0].trim()}{' '}
+                                    <span className="font-mono text-[10px] text-[var(--ink-secondary)]">
+                                      ({formatYearRange(emp.historicalStart, emp.historicalEnd)})
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {/* Big Idea Banner */}
+                    <div className="p-4 rounded-xl bg-[var(--bg-toolbar)]/70 border-l-4 border-[var(--bronze-btn)]">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--bronze-btn)] mb-1">
+                        Core Message (Big Idea)
+                      </div>
+                      <p className="font-serif-editorial text-base sm:text-lg leading-relaxed text-[var(--ink-primary)]">
+                        {activeBook.bigIdea}
+                      </p>
+                    </div>
+
+                    {/* What It's About & Why It Was Written */}
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--bronze-btn)]">
+                          What the Book Is About (Summary)
+                        </h3>
+                        <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{activeBook.summary}</p>
+                        <div className="flex flex-wrap gap-1.5 pt-2">
+                          {activeBook.themes.map((th) => (
+                            <span
+                              key={th}
+                              className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-toolbar)] border border-[var(--border-warm)]"
+                            >
+                              #{th}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--bronze-btn)]">
+                          Why It Was Written (Purpose &amp; Audience)
+                        </h3>
+                        <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{activeBook.whyWritten}</p>
+                        <div className="pt-2 border-t border-[var(--border-warm)] text-xs text-[var(--ink-secondary)]">
+                          <strong className="text-[var(--ink-primary)]">Original Audience:</strong> {activeBook.audience}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Book Outline (clickable to jump to exact chapter!) */}
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                        Book Structure &amp; Outline (Tap Any Section to Read)
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {activeBook.outline.map((o) => (
+                          <button
+                            key={`${o.range}-${o.startChapter}`}
+                            type="button"
+                            onClick={() => onNavigateVerse(`${activeBook.bookId}.${o.startChapter}.1`)}
+                            className="text-left p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--border-selected)] cursor-pointer transition-colors"
+                          >
+                            <div className="text-xs font-mono font-bold text-[var(--bronze-btn)]">{o.range} →</div>
+                            <div className="text-xs sm:text-sm font-semibold mt-0.5">{o.title}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Verified Ancient Manuscripts Ladder (Strictly Oldest -> Newest, Ancient Texts Only!) */}
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--bronze-btn)] flex items-center gap-1.5">
+                            <ScrollText className="w-4 h-4" /> Verified Ancient Manuscripts (Oldest → Newest · Ancient Texts Only)
+                          </h3>
+                          <p className="text-[11px] text-[var(--ink-secondary)] mt-0.5">
+                            Historically verified ancient biblical witnesses sorted chronologically from oldest surviving manuscript to earliest complete codex.
+                          </p>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--bg-toolbar)] border border-[var(--border-warm)]">
+                          {activeBook.manuscripts.length} verified ancient copies
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        {activeBook.manuscripts.map((m, idx) => (
+                          <div
+                            key={`${m.catalogId}-${idx}`}
+                            className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] flex flex-col sm:flex-row sm:items-start gap-3"
+                          >
+                            <div className="shrink-0 flex sm:flex-col items-center sm:items-start gap-1.5 sm:w-36">
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[var(--bronze-btn)] text-white">
+                                #{idx + 1} · {m.date}
+                              </span>
+                              <span className="text-[11px] font-semibold text-[var(--ink-secondary)]">{m.language}</span>
+                            </div>
+                            <div className="flex-1 min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                <span className="font-serif-editorial font-bold text-sm sm:text-base">{m.name}</span>
+                                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--bg-paper)] border border-[var(--border-warm)] text-[var(--bronze-btn)]">
+                                  {m.extent}
+                                </span>
+                              </div>
+                              <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">{m.note}</p>
+                              <div className="text-[11px] font-mono text-[var(--ink-secondary)]">
+                                Archive / Repository: {m.location}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Key Passages with Live Bible Text */}
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                        Key Passages ({activeBook.keyPassages.length})
+                      </h3>
+                      <div className="grid grid-cols-1 gap-2">
+                        {activeBook.keyPassages.map((kp) => {
+                          const liveText = getVerseFromBible(bible, kp.ref);
+                          return (
+                            <button
+                              key={kp.ref}
+                              type="button"
+                              onClick={() => onNavigateVerse(kp.ref)}
+                              className="w-full text-left p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--border-selected)] transition-colors cursor-pointer group"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                <span className="text-xs font-bold text-[var(--bronze-btn)] group-hover:underline">
+                                  {formatCanonicalRef(kp.ref)} — {kp.title} →
+                                </span>
+                                <span className="text-[10px] font-mono text-[var(--ink-secondary)]">{primaryTranslation}</span>
+                              </div>
+                              {liveText && (
+                                <p className="font-serif-editorial text-sm leading-relaxed text-[var(--ink-primary)] mb-1">
+                                  &ldquo;{liveText}&rdquo;
+                                </p>
+                              )}
+                              <p className="text-xs text-[var(--ink-secondary)]">{kp.note}</p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-sm text-[var(--ink-secondary)]">Select any of the 66 books to view its full Editorial Study Dossier.</div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* ═══════════════════════════════════════════════════════════════ */}
           {/* TAB 1: FULL BIBLE CONCORDANCE                                   */}
           {/* ═══════════════════════════════════════════════════════════════ */}
@@ -837,15 +1428,15 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
           )}
 
           {/* ═══════════════════════════════════════════════════════════════ */}
-          {/* TAB 2: BIBLE DICTIONARY                                         */}
+          {/* TAB 2: COMPLETE BIBLE DICTIONARY (EASTON'S + SMITH'S + CURATED) */}
           {/* ═══════════════════════════════════════════════════════════════ */}
           {activeTab === 'dictionary' && (
             <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-              {/* Left Master List */}
+              {/* Left Master List with A–Z Jump Bar & Source Filters */}
               <div
                 className={`${
                   mobileShowDetail ? 'hidden lg:flex' : 'flex'
-                } flex-col w-full lg:w-[330px] xl:w-[360px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-toolbar)]/40 min-h-0`}
+                } flex-col w-full lg:w-[345px] xl:w-[380px] shrink-0 border-r border-[var(--border-warm)] bg-[var(--bg-toolbar)]/40 min-h-0`}
               >
                 <div className="p-3 space-y-2 border-b border-[var(--border-warm)] shrink-0">
                   <div className="relative">
@@ -854,26 +1445,86 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                       type="text"
                       autoComplete="off"
                       value={dictQuery}
-                      onChange={(e) => setDictQuery(e.target.value)}
-                      placeholder="Search terms, theology, or Strong's (G5485)..."
+                      onChange={(e) => {
+                        setDictQuery(e.target.value);
+                        setDictLimit(150);
+                      }}
+                      placeholder={`Search ${effectiveDictEntries.length.toLocaleString()} entries (Easton's + Smith's) or Strong's...`}
                       className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] text-xs focus:outline-none focus:border-[var(--border-selected)]"
                     />
                     {dictQuery && (
                       <button
                         type="button"
-                        onClick={() => setDictQuery('')}
+                        onClick={() => {
+                          setDictQuery('');
+                          setDictLimit(150);
+                        }}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--ink-secondary)] cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
+
+                  {/* A–Z Quick Jump Bar */}
+                  <div className="flex flex-wrap gap-1">
+                    {ALPHABET.map((lt) => (
+                      <button
+                        key={lt}
+                        type="button"
+                        onClick={() => {
+                          setDictLetter(lt);
+                          setDictLimit(150);
+                        }}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold cursor-pointer border ${
+                          dictLetter === lt
+                            ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+                            : 'bg-[var(--bg-card)] border-[var(--border-warm)] hover:border-[var(--border-selected)]'
+                        }`}
+                      >
+                        {lt}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Source Filter Pills (Option 2: Easton's + Smith's + Featured) */}
+                  <div className="flex gap-1 overflow-x-auto pb-0.5 no-scrollbar">
+                    {(
+                      [
+                        ['ALL', 'All Sources'],
+                        ['Curated', 'Featured Modern'],
+                        ['Easton', "Easton's (1897)"],
+                        ['Smith', "Smith's"],
+                      ] as const
+                    ).map(([src, lbl]) => (
+                      <button
+                        key={src}
+                        type="button"
+                        onClick={() => {
+                          setDictSource(src);
+                          setDictLimit(150);
+                        }}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer border ${
+                          dictSource === src
+                            ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
+                            : 'bg-[var(--bg-card)] border-[var(--border-warm)]'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Category Filter Pills */}
                   <div className="flex gap-1 overflow-x-auto pb-0.5 no-scrollbar">
                     {dictCategories.map((cat) => (
                       <button
                         key={cat}
                         type="button"
-                        onClick={() => setDictCategory(cat)}
+                        onClick={() => {
+                          setDictCategory(cat);
+                          setDictLimit(150);
+                        }}
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer border ${
                           dictCategory === cat
                             ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
@@ -883,6 +1534,15 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                         {cat}
                       </button>
                     ))}
+                  </div>
+
+                  <div className="flex items-center justify-between text-[10px] text-[var(--ink-secondary)]">
+                    <span>
+                      {dictLoading
+                        ? 'Loading Easton’s + Smith’s full lexicon…'
+                        : `Showing ${filteredDict.length.toLocaleString()} of ${dictSearchResult.totalMatches.toLocaleString()} matches`}
+                    </span>
+                    <span className="font-mono">{effectiveDictEntries.length.toLocaleString()} total</span>
                   </div>
                 </div>
 
@@ -906,18 +1566,35 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-serif-editorial font-bold text-sm truncate">{d.term}</span>
                           <span className="text-[10px] font-mono text-[var(--bronze-btn)] shrink-0">
-                            {d.strongsNumbers[0] || ''}
+                            {d.strongsNumbers?.[0] || d.sources.join('+')}
                           </span>
                         </div>
-                        <div className="text-[10px] text-[var(--ink-secondary)] mb-0.5">{d.category}</div>
+                        <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--ink-secondary)] mb-0.5">
+                          <span className="truncate">{d.category}</span>
+                          <span className="shrink-0 font-semibold">
+                            {d.sources
+                              .map((s) => (s === 'Curated' ? 'Modern' : s))
+                              .join(' · ')}
+                          </span>
+                        </div>
                         <div className="text-xs text-[var(--ink-secondary)] line-clamp-2">{d.summary}</div>
                       </button>
                     );
                   })}
+
+                  {filteredDict.length < dictSearchResult.totalMatches && (
+                    <button
+                      type="button"
+                      onClick={() => setDictLimit((l) => l + 200)}
+                      className="w-full py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-selected)] text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:bg-[var(--bg-toolbar)]"
+                    >
+                      Load More ({(dictSearchResult.totalMatches - filteredDict.length).toLocaleString()} remaining)
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* Right Detail Pane */}
+              {/* Right Dual-Source Detail Pane */}
               <div
                 className={`${
                   mobileShowDetail ? 'flex' : 'hidden lg:flex'
@@ -935,11 +1612,44 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-warm)] pb-4">
                       <div>
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-[var(--bronze-btn)] mb-1.5">
-                          {activeDict.category}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-toolbar)] border border-[var(--border-warm)] text-[var(--bronze-btn)]">
+                            {activeDict.category}
+                          </span>
+                          {activeDict.sources.map((src) => (
+                            <span
+                              key={src}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                src === 'Curated'
+                                  ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+                                  : src === 'Easton'
+                                    ? 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-700'
+                                    : 'bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-700'
+                              }`}
+                            >
+                              {src === 'Curated' ? 'Modern Study' : src === 'Easton' ? "Easton's (1897)" : "Smith's"}
+                            </span>
+                          ))}
+                          {activeDict.personId && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenPerson(activeDict.personId!)}
+                              className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bg-card)] border border-[var(--border-selected)] text-[var(--bronze-btn)] inline-flex items-center gap-1 cursor-pointer hover:underline"
+                            >
+                              <User className="w-3 h-3" /> Open Person →
+                            </button>
+                          )}
+                          {activeDict.placeId && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenPlace(activeDict.placeId!)}
+                              className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--bg-card)] border border-[var(--border-selected)] text-[var(--bronze-btn)] inline-flex items-center gap-1 cursor-pointer hover:underline"
+                            >
+                              <MapPin className="w-3 h-3" /> Open Place →
+                            </button>
+                          )}
+                        </div>
                         <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold">{activeDict.term}</h2>
-                        <p className="text-sm text-[var(--ink-secondary)] mt-1">{activeDict.summary}</p>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         <button
@@ -958,20 +1668,32 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                           onClick={() =>
                             printStudyDocument({
                               title: `Bible Dictionary: ${activeDict.term}`,
-                              subtitle: activeDict.category,
+                              subtitle: `${activeDict.category} · Sources: ${activeDict.sources.join(', ')}`,
                               sections: [
-                                { kind: 'markdown', heading: 'Definition', content: `${activeDict.summary}\n\n${activeDict.definition}` },
-                                ...(activeDict.strongsNumbers.length
+                                ...(activeDict.curated
+                                  ? [{ kind: 'markdown' as const, heading: 'Modern Theological Study Summary', content: activeDict.curated }]
+                                  : []),
+                                ...(activeDict.easton
+                                  ? [{ kind: 'markdown' as const, heading: "Easton's Bible Dictionary (1897 · Public Domain)", content: activeDict.easton }]
+                                  : []),
+                                ...(activeDict.smith
+                                  ? [{ kind: 'markdown' as const, heading: "Smith's Bible Dictionary (Public Domain)", content: activeDict.smith }]
+                                  : []),
+                                ...(activeDict.strongsNumbers?.length
                                   ? [{ kind: 'chips' as const, heading: "Strong's Numbers", items: activeDict.strongsNumbers }]
                                   : []),
-                                {
-                                  kind: 'verses',
-                                  heading: 'Key Scriptures',
-                                  items: activeDict.keyVerses.map((v) => ({
-                                    ref: formatCanonicalRef(v),
-                                    text: getVerseFromBible(bible, v),
-                                  })),
-                                },
+                                ...(activeDict.keyVerses?.length
+                                  ? [
+                                      {
+                                        kind: 'verses' as const,
+                                        heading: 'Key Scriptures',
+                                        items: activeDict.keyVerses.map((v) => ({
+                                          ref: formatCanonicalRef(v),
+                                          text: getVerseFromBible(bible, v),
+                                        })),
+                                      },
+                                    ]
+                                  : []),
                               ],
                             })
                           }
@@ -986,13 +1708,17 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                               `Dictionary: ${activeDict.term}`,
                               'Bible Dictionary',
                               `# ${activeDict.term}\n\n**Category:** ${activeDict.category}\n${
-                                activeDict.strongsNumbers.length
+                                activeDict.strongsNumbers?.length
                                   ? `**Strong's:** ${activeDict.strongsNumbers.join(', ')}\n`
                                   : ''
-                              }\n${activeDict.definition}\n\n**Key Verses:** ${activeDict.keyVerses
-                                .map(formatCanonicalRef)
-                                .join(', ')}\n\n## My Study Notes\n\n`,
-                              { linkedEntityIds: [activeDict.id, ...activeDict.strongsNumbers] }
+                              }${activeDict.curated ? `\n## Modern Study Summary\n${activeDict.curated}\n` : ''}${
+                                activeDict.easton ? `\n## Easton's Bible Dictionary (1897)\n${activeDict.easton}\n` : ''
+                              }${activeDict.smith ? `\n## Smith's Bible Dictionary\n${activeDict.smith}\n` : ''}${
+                                activeDict.keyVerses?.length
+                                  ? `\n**Key Verses:** ${activeDict.keyVerses.map(formatCanonicalRef).join(', ')}\n`
+                                  : ''
+                              }\n## My Study Notes\n\n`,
+                              { linkedEntityIds: [activeDict.id, ...(activeDict.strongsNumbers || [])] }
                             )
                           }
                           className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] text-xs font-semibold flex items-center gap-1 cursor-pointer"
@@ -1003,9 +1729,13 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                           type="button"
                           onClick={() =>
                             onAskLocalAI(
-                              `Explain the biblical concept "${activeDict.term}" (${activeDict.strongsNumbers.join(', ')}) across Old and New Testament Scripture, citing ${activeDict.keyVerses
-                                .map(formatCanonicalRef)
-                                .join(', ')}.`
+                              `Explain the biblical subject "${activeDict.term}"${
+                                activeDict.strongsNumbers?.length ? ` (${activeDict.strongsNumbers.join(', ')})` : ''
+                              } across Old and New Testament Scripture${
+                                activeDict.keyVerses?.length
+                                  ? `, citing ${activeDict.keyVerses.slice(0, 8).map(formatCanonicalRef).join(', ')}`
+                                  : ''
+                              }.`
                             )
                           }
                           className="px-2.5 py-1.5 rounded-lg bg-[var(--bronze-btn)] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
@@ -1015,17 +1745,45 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                       </div>
                     </div>
 
-                    <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] text-sm sm:text-base leading-relaxed">
-                      {activeDict.definition}
-                    </div>
+                    {/* Stacked Multi-Source Scholarly Perspectives */}
+                    {activeDict.curated && (
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border-2 border-[var(--border-selected)]/70 space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--bronze-btn)]">
+                          Modern Theological Study Summary
+                        </div>
+                        <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line">{activeDict.curated}</p>
+                      </div>
+                    )}
 
-                    {activeDict.strongsNumbers.length > 0 && (
+                    {activeDict.easton && (
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                            Easton&apos;s Bible Dictionary (1897 · Public Domain)
+                          </span>
+                        </div>
+                        <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line">{activeDict.easton}</p>
+                      </div>
+                    )}
+
+                    {activeDict.smith && (
+                      <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                            Smith&apos;s Bible Dictionary (Public Domain)
+                          </span>
+                        </div>
+                        <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line">{activeDict.smith}</p>
+                      </div>
+                    )}
+
+                    {(activeDict.strongsNumbers?.length ?? 0) > 0 && (
                       <div className="space-y-2">
                         <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
                           Original Language Links (Strong&apos;s Lexicon)
                         </h3>
                         <div className="flex flex-wrap gap-2">
-                          {activeDict.strongsNumbers.map((s) => (
+                          {activeDict.strongsNumbers!.map((s) => (
                             <button
                               key={s}
                               type="button"
@@ -1039,14 +1797,14 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                       </div>
                     )}
 
-                    {activeDict.relatedTerms.length > 0 && (
+                    {(activeDict.relatedTerms?.length ?? 0) > 0 && (
                       <div className="space-y-2">
                         <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
-                          Related Dictionary Articles
+                          Cross-Referenced Dictionary Entries
                         </h3>
                         <div className="flex flex-wrap gap-1.5">
-                          {activeDict.relatedTerms.map((rt) => {
-                            const target = dataset.dictionary.find(
+                          {activeDict.relatedTerms!.map((rt) => {
+                            const target = effectiveDictEntries.find(
                               (d) =>
                                 d.term.toLowerCase() === rt.toLowerCase() ||
                                 d.term.toLowerCase().startsWith(`${rt.toLowerCase()} (`)
@@ -1056,15 +1814,18 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                                 key={rt}
                                 type="button"
                                 onClick={() => {
-                                  if (target) setSelectedDictId(target.id);
-                                  else {
-                                    setConcQuery(rt);
-                                    setActiveTab('concordance');
+                                  if (target) {
+                                    setSelectedDictId(target.id);
+                                  } else {
+                                    setDictQuery(rt);
+                                    setDictLetter('ALL');
+                                    setDictSource('ALL');
+                                    setDictCategory('ALL');
                                   }
                                 }}
                                 className="px-2.5 py-1 rounded-full bg-[var(--bg-toolbar)] border border-[var(--border-warm)] hover:border-[var(--border-selected)] text-xs font-semibold cursor-pointer"
                               >
-                                {rt} {target ? '→' : '(Concordance)'}
+                                {rt} {target ? '→' : '(Search)'}
                               </button>
                             );
                           })}
@@ -1072,12 +1833,14 @@ export const StudySectionsWorkspace: React.FC<StudySectionsWorkspaceProps> = ({
                       </div>
                     )}
 
-                    <div className="space-y-2">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
-                        Key Scriptures ({activeDict.keyVerses.length})
-                      </h3>
-                      <div className="grid grid-cols-1 gap-2">{activeDict.keyVerses.map(renderVerseCard)}</div>
-                    </div>
+                    {(activeDict.keyVerses?.length ?? 0) > 0 && (
+                      <div className="space-y-2">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                          Cited Scriptures ({activeDict.keyVerses!.length})
+                        </h3>
+                        <div className="grid grid-cols-1 gap-2">{activeDict.keyVerses!.map(renderVerseCard)}</div>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="text-sm text-[var(--ink-secondary)]">Select a dictionary term to view its article.</div>

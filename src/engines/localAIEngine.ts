@@ -37,7 +37,9 @@ import {
 } from './synchronologyEngine';
 import {
   EMPTY_STUDY_SECTIONS,
+  formatBookOverviewRagContext,
   formatStudySectionsRagContext,
+  loadBookOverviews,
   loadStudySections,
 } from './studySectionsEngine';
 import { guardedLocalLLMFetch } from './privacyGuard';
@@ -381,7 +383,7 @@ export async function generateFullVerseStudySynthesis(
     surrounding.push({ cid: `${bookId}.${ch}.${v}`, text: chapterTexts[v - 1] });
   }
 
-  const [connections, allTopics, commentaries, interlinear, allEvents, syncEntries, studySections, notes, docs] = await Promise.all([
+  const [connections, allTopics, commentaries, interlinear, allEvents, syncEntries, studySections, bookOverviews, notes, docs] = await Promise.all([
     getConnectionsForVerse(verseId).catch(() => []),
     loadTopics().catch(() => []),
     loadCommentariesForVerse(verseId).catch(() => []),
@@ -389,6 +391,7 @@ export async function generateFullVerseStudySynthesis(
     loadTimelineEvents().catch(() => []),
     loadSynchronologyEntries().catch(() => []),
     loadStudySections().catch(() => EMPTY_STUDY_SECTIONS),
+    loadBookOverviews().catch(() => []),
     userDb.notes.where('linkedRefs').equals(verseId).toArray().catch(() => []),
     userDb.libraryDocuments.where('linkedRefs').equals(verseId).toArray().catch(() => []),
   ]);
@@ -423,7 +426,10 @@ export async function generateFullVerseStudySynthesis(
     .slice(0, 3);
   const verseSync = syncEntries.length > 0 ? getSynchronologyForVerse(verseId, syncEntries, 'historical') : null;
   const syncRagBlock = syncEntries.length > 0 ? formatSynchronologyRagContext(verseId, question, syncEntries) : '';
-  const studyRagBlock = formatStudySectionsRagContext(verseId, primaryText, question, studySections);
+  const bookOverviewRag = formatBookOverviewRagContext(bookId, bookOverviews);
+  const studyRagBlock = [bookOverviewRag, formatStudySectionsRagContext(verseId, primaryText, question, studySections)]
+    .filter(Boolean)
+    .join('\n');
 
   const citedBase = Array.from(new Set([verseId, ...surrounding.map((s) => s.cid), ...topConns.map((c) => c.otherRef)]));
 

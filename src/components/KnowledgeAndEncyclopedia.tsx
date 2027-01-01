@@ -74,11 +74,13 @@ import {
   EMPTY_STUDY_SECTIONS,
   findStudyItemById,
   formatFulfillmentLabel,
+  getBookOverviewById,
   getStudyLinksForPerson,
   getStudyLinksForPlace,
   getStudyLinksForStrongs,
   getStudyLinksForTopic,
   getStudyLinksForVerse,
+  loadBookOverviews,
   loadStudySections,
 } from '../engines/studySectionsEngine';
 import { printStudyDocument } from '../engines/printHelper';
@@ -1804,7 +1806,7 @@ export const KnowledgeGraphView: React.FC<{
         items.push(it);
       };
 
-      const [allPeople, allPlaces, bible, strongsData, occMap, allSync, studyData] = await Promise.all([
+      const [allPeople, allPlaces, bible, strongsData, occMap, allSync, studyData, bookOverviews] = await Promise.all([
         loadPeople(),
         loadPlaces(),
         loadBibleTranslation(primaryTranslation),
@@ -1812,6 +1814,7 @@ export const KnowledgeGraphView: React.FC<{
         loadStrongsOccurrences(),
         loadSynchronologyEntries().catch(() => [] as SynchronologyEntry[]),
         loadStudySections().catch(() => EMPTY_STUDY_SECTIONS),
+        loadBookOverviews().catch(() => []),
       ]);
       if (cancelled) return;
 
@@ -1920,6 +1923,10 @@ export const KnowledgeGraphView: React.FC<{
           }
           for (const dir of vsync.directEntries.slice(0, 2)) addEraNode(dir);
         }
+        const bkOv = getBookOverviewById(bk, bookOverviews);
+        if (bkOv) {
+          addStudyNode('books', bkOv.bookId, `Book of ${bkOv.name}`, `Book Overview · ${bkOv.author.split('(')[0].trim()}`);
+        }
         const vStudy = getStudyLinksForVerse(cid, verseText, studyData);
         for (const pr of vStudy.prophecies.slice(0, 3)) addStudyNode('prophecies', pr.id, pr.title, `Prophecy · ${formatFulfillmentLabel(pr.fulfillmentType)}`);
         for (const h of vStudy.harmony.slice(0, 2)) addStudyNode('harmony', h.id, h.title, `Gospel Harmony #${h.order}`);
@@ -1988,6 +1995,9 @@ export const KnowledgeGraphView: React.FC<{
           const pStudy = getStudyLinksForPerson(person.id, person.name, studyData);
           for (const py of pStudy.prayers.slice(0, 4)) addStudyNode('prayers', py.id, py.title, `Prayer · ${formatCanonicalRef(py.startRef)}`);
           for (const pr of pStudy.prophecies.slice(0, 4)) addStudyNode('prophecies', pr.id, pr.title, `Prophecy · ${formatFulfillmentLabel(pr.fulfillmentType)}`);
+          for (const bkOv of bookOverviews.filter((b) => b.authorPersonId === person.id).slice(0, 6)) {
+            addStudyNode('books', bkOv.bookId, `Book of ${bkOv.name}`, `Authored · ${bkOv.dateWritten}`);
+          }
         }
       } else if (focused.kind === 'place') {
         const place = allPlaces.find((pl) => pl.id === focused.targetId);
@@ -2109,50 +2119,67 @@ export const KnowledgeGraphView: React.FC<{
           for (const o of overlapping) addEraNode(o, `Synchronized · ${STREAM_BY_ID[o.stream].shortLabel}`);
         }
       } else if (focused.kind === 'study') {
-        const found = findStudyItemById(focused.studyTab || 'dictionary', focused.targetId, studyData);
-        if (found) {
-          if (found.tab === 'dictionary') {
-            const d = found.item;
-            for (const cid of d.keyVerses.slice(0, 10)) addVerseNode(cid, 'Dictionary Reference');
-            for (const sn of d.strongsNumbers.slice(0, 6)) addLexNode(sn);
-            for (const rt of d.relatedTerms.slice(0, 5)) {
-              const other = studyData.dictionary.find((x) => x.term.toLowerCase().startsWith(rt.toLowerCase()));
-              if (other) addStudyNode('dictionary', other.id, other.term, 'Related Term');
-            }
-            const vSet = new Set(d.keyVerses);
-            for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 5)) addTopicNode(t);
-          } else if (found.tab === 'prayers') {
-            const py = found.item;
-            const sp = py.personId ? personById.get(py.personId) : personByName.get(py.speaker.toLowerCase());
-            if (sp) addPersonNode(sp, 'Prayer Offered By');
-            for (const cid of py.keyVerses.slice(0, 10)) addVerseNode(cid, py.category);
-            const vSet = new Set(py.keyVerses);
-            for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 5)) addTopicNode(t);
-          } else if (found.tab === 'harmony') {
-            const h = found.item;
-            const pl = allPlaces.find((p) => p.id === h.placeId);
-            if (pl) addPlaceNode(pl, 'Gospel Location');
-            const jesus = personById.get('jesus_905');
-            if (jesus) addPersonNode(jesus, 'Ministry of Christ');
-            for (const cid of h.keyVerses.slice(0, 10)) addVerseNode(cid, `Gospel Harmony #${h.order}`);
-            for (const er of allSync.filter((s) => s.historicalStart <= h.approxYear && s.historicalEnd >= h.approxYear).slice(0, 4)) {
+        if (focused.studyTab === 'books') {
+          const bkOv = getBookOverviewById(focused.targetId, bookOverviews);
+          if (bkOv) {
+            const authorP = bkOv.authorPersonId ? personById.get(bkOv.authorPersonId) : undefined;
+            if (authorP) addPersonNode(authorP, `Author of ${bkOv.name}`);
+            for (const kp of bkOv.keyPassages.slice(0, 8)) addVerseNode(kp.ref, kp.title);
+            const sY = Math.min(bkOv.spanStartYear, bkOv.spanEndYear);
+            const eY = Math.max(bkOv.spanStartYear, bkOv.spanEndYear);
+            for (const er of allSync.filter((s) => s.historicalStart <= eY && s.historicalEnd >= sY).slice(0, 5)) {
               addEraNode(er);
             }
-          } else if (found.tab === 'measures') {
-            const m = found.item;
-            for (const cid of m.keyVerses.slice(0, 10)) addVerseNode(cid, `${m.imperialDisplay} / ${m.metricDisplay}`);
-            for (const sn of m.strongsNumbers.slice(0, 6)) addLexNode(sn);
-          } else if (found.tab === 'prophecies') {
-            const pr = found.item;
-            const prophet = pr.personId ? personById.get(pr.personId) : undefined;
-            if (prophet) addPersonNode(prophet, 'Prophet');
-            for (const cid of pr.prophecyRefs.slice(0, 6)) addVerseNode(cid, 'Prophecy');
-            for (const cid of pr.fulfillmentRefs.slice(0, 6)) addVerseNode(cid, 'Fulfillment');
-            for (const er of allSync.filter((s) => s.historicalStart <= pr.approxProphecyYear && s.historicalEnd >= pr.approxProphecyYear).slice(0, 3)) {
-              addEraNode(er, 'Prophecy Era');
-            }
+            const kpSet = new Set(bkOv.keyPassages.map((k) => k.ref));
+            for (const t of topics.filter((t) => t.keyVerses.some((kv) => kpSet.has(kv))).slice(0, 5)) addTopicNode(t);
+            for (const n of notes.filter((n) => (n.linkedEntityIds || []).includes(bkOv.bookId)).slice(0, 5)) addNoteNode(n);
           }
-          for (const n of notes.filter((n) => (n.linkedEntityIds || []).includes(focused.targetId)).slice(0, 5)) addNoteNode(n);
+        } else {
+          const found = findStudyItemById(focused.studyTab || 'dictionary', focused.targetId, studyData);
+          if (found) {
+            if (found.tab === 'dictionary') {
+              const d = found.item;
+              for (const cid of d.keyVerses.slice(0, 10)) addVerseNode(cid, 'Dictionary Reference');
+              for (const sn of d.strongsNumbers.slice(0, 6)) addLexNode(sn);
+              for (const rt of d.relatedTerms.slice(0, 5)) {
+                const other = studyData.dictionary.find((x) => x.term.toLowerCase().startsWith(rt.toLowerCase()));
+                if (other) addStudyNode('dictionary', other.id, other.term, 'Related Term');
+              }
+              const vSet = new Set(d.keyVerses);
+              for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 5)) addTopicNode(t);
+            } else if (found.tab === 'prayers') {
+              const py = found.item;
+              const sp = py.personId ? personById.get(py.personId) : personByName.get(py.speaker.toLowerCase());
+              if (sp) addPersonNode(sp, 'Prayer Offered By');
+              for (const cid of py.keyVerses.slice(0, 10)) addVerseNode(cid, py.category);
+              const vSet = new Set(py.keyVerses);
+              for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 5)) addTopicNode(t);
+            } else if (found.tab === 'harmony') {
+              const h = found.item;
+              const pl = allPlaces.find((p) => p.id === h.placeId);
+              if (pl) addPlaceNode(pl, 'Gospel Location');
+              const jesus = personById.get('jesus_905');
+              if (jesus) addPersonNode(jesus, 'Ministry of Christ');
+              for (const cid of h.keyVerses.slice(0, 10)) addVerseNode(cid, `Gospel Harmony #${h.order}`);
+              for (const er of allSync.filter((s) => s.historicalStart <= h.approxYear && s.historicalEnd >= h.approxYear).slice(0, 4)) {
+                addEraNode(er);
+              }
+            } else if (found.tab === 'measures') {
+              const m = found.item;
+              for (const cid of m.keyVerses.slice(0, 10)) addVerseNode(cid, `${m.imperialDisplay} / ${m.metricDisplay}`);
+              for (const sn of m.strongsNumbers.slice(0, 6)) addLexNode(sn);
+            } else if (found.tab === 'prophecies') {
+              const pr = found.item;
+              const prophet = pr.personId ? personById.get(pr.personId) : undefined;
+              if (prophet) addPersonNode(prophet, 'Prophet');
+              for (const cid of pr.prophecyRefs.slice(0, 6)) addVerseNode(cid, 'Prophecy');
+              for (const cid of pr.fulfillmentRefs.slice(0, 6)) addVerseNode(cid, 'Fulfillment');
+              for (const er of allSync.filter((s) => s.historicalStart <= pr.approxProphecyYear && s.historicalEnd >= pr.approxProphecyYear).slice(0, 3)) {
+                addEraNode(er, 'Prophecy Era');
+              }
+            }
+            for (const n of notes.filter((n) => (n.linkedEntityIds || []).includes(focused.targetId)).slice(0, 5)) addNoteNode(n);
+          }
         }
       }
 

@@ -2,6 +2,9 @@ import type {
   BibleDictionaryEntry,
   BiblePrayerEntry,
   BiblicalMeasureEntry,
+  BookOverviewEntry,
+  DictionarySourceTag,
+  FullDictionaryEntry,
   GospelHarmonyEntry,
   ProphecyFulfillmentEntry,
   ProphecyFulfillmentType,
@@ -16,6 +19,10 @@ const DATA_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 
 
 let studySectionsCache: StudySectionsDataset | null = null;
 let studySectionsPromise: Promise<StudySectionsDataset> | null = null;
+let bookOverviewsCache: BookOverviewEntry[] | null = null;
+let bookOverviewsPromise: Promise<BookOverviewEntry[]> | null = null;
+let fullDictCache: FullDictionaryEntry[] | null = null;
+let fullDictPromise: Promise<FullDictionaryEntry[]> | null = null;
 
 export const EMPTY_STUDY_SECTIONS: StudySectionsDataset = {
   dictionary: [],
@@ -59,6 +66,187 @@ export async function loadStudySections(): Promise<StudySectionsDataset> {
 
 export function getStudySectionsSync(): StudySectionsDataset {
   return studySectionsCache || EMPTY_STUDY_SECTIONS;
+}
+
+export async function loadBookOverviews(): Promise<BookOverviewEntry[]> {
+  if (bookOverviewsCache) return bookOverviewsCache;
+  if (bookOverviewsPromise) return bookOverviewsPromise;
+
+  bookOverviewsPromise = (async () => {
+    const controller = new AbortController();
+    const timer = globalThis.setTimeout(() => controller.abort(), 18000);
+    try {
+      const res = await fetch(`./data/book_overviews.json?v=${encodeURIComponent(DATA_VERSION)}`, {
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`Failed to load ./data/book_overviews.json (${res.status})`);
+      const data = (await res.json()) as BookOverviewEntry[];
+      bookOverviewsCache = Array.isArray(data) ? data : [];
+      return bookOverviewsCache;
+    } catch {
+      return [];
+    } finally {
+      globalThis.clearTimeout(timer);
+      bookOverviewsPromise = null;
+    }
+  })();
+
+  return bookOverviewsPromise;
+}
+
+export function getBookOverviewsSync(): BookOverviewEntry[] {
+  return bookOverviewsCache || [];
+}
+
+export function getBookOverviewById(bookId: string, overviews: BookOverviewEntry[]): BookOverviewEntry | undefined {
+  const upper = bookId.toUpperCase();
+  return overviews.find((b) => b.bookId === upper);
+}
+
+export async function loadFullBibleDictionary(): Promise<FullDictionaryEntry[]> {
+  if (fullDictCache) return fullDictCache;
+  if (fullDictPromise) return fullDictPromise;
+
+  fullDictPromise = (async () => {
+    const controller = new AbortController();
+    const timer = globalThis.setTimeout(() => controller.abort(), 24000);
+    try {
+      const res = await fetch(`./data/bible_dictionary.json?v=${encodeURIComponent(DATA_VERSION)}`, {
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`Failed to load ./data/bible_dictionary.json (${res.status})`);
+      const data = (await res.json()) as FullDictionaryEntry[];
+      fullDictCache = Array.isArray(data) ? data : [];
+      return fullDictCache;
+    } catch {
+      return [];
+    } finally {
+      globalThis.clearTimeout(timer);
+      fullDictPromise = null;
+    }
+  })();
+
+  return fullDictPromise;
+}
+
+export function getFullBibleDictionarySync(): FullDictionaryEntry[] {
+  return fullDictCache || [];
+}
+
+export function searchFullDictionary(
+  rawQuery: string,
+  entries: FullDictionaryEntry[],
+  options: {
+    letter?: string;
+    source?: 'ALL' | DictionarySourceTag;
+    category?: string;
+    limit?: number;
+  } = {}
+): { totalMatches: number; items: FullDictionaryEntry[] } {
+  const letter = options.letter || 'ALL';
+  const source = options.source || 'ALL';
+  const category = options.category || 'ALL';
+  const limit = options.limit ?? 200;
+  const q = compileSearchQuery(rawQuery);
+
+  const filtered = entries.filter((e) => {
+    if (letter !== 'ALL' && e.letter !== letter) return false;
+    if (source !== 'ALL' && !e.sources.includes(source)) return false;
+    if (category !== 'ALL' && e.category !== category) return false;
+    return true;
+  });
+
+  if (!q.folded) {
+    return { totalMatches: filtered.length, items: filtered.slice(0, limit) };
+  }
+
+  const scored: Array<{ entry: FullDictionaryEntry; score: number }> = [];
+  for (const e of filtered) {
+    const strongsHit =
+      q.strongsNorm && (e.strongsNumbers || []).some((s) => s.toLowerCase() === q.strongsNorm) ? 1150 : 0;
+    const termScore = scoreTextField(e.term, q, {
+      exact: 1100,
+      startWord: 980,
+      prefix: 880,
+      word: 740,
+      wordPrefix: 600,
+      allTokens: 520,
+      substring: 280,
+    });
+    const sumScore =
+      termScore < 740
+        ? scoreTextField(e.summary, q, { word: 420, allTokens: 320, substring: 140 })
+        : 0;
+    const bodyScore =
+      Math.max(strongsHit, termScore, sumScore) < 420
+        ? Math.max(
+            e.curated ? scoreTextField(e.curated, q, { word: 300, allTokens: 220, substring: 80 }) : 0,
+            e.easton ? scoreTextField(e.easton.slice(0, 1200), q, { word: 250, allTokens: 190, substring: 70 }) : 0,
+            e.smith ? scoreTextField(e.smith.slice(0, 1200), q, { word: 250, allTokens: 190, substring: 70 }) : 0
+          )
+        : 0;
+
+    let best = Math.max(strongsHit, termScore, sumScore, bodyScore);
+    if (best > 0) {
+      // Gently lift richer curated / dual-source articles on near-ties
+      if (e.sources.includes('Curated')) best += 18;
+      if (e.sources.length >= 2) best += 10;
+      scored.push({ entry: e, score: best });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.entry.term.length - b.entry.term.length || a.entry.term.localeCompare(b.entry.term));
+  return {
+    totalMatches: scored.length,
+    items: scored.slice(0, limit).map((x) => x.entry),
+  };
+}
+
+export function searchBookOverviews(
+  rawQuery: string,
+  overviews: BookOverviewEntry[],
+  limit = 10
+): StudySectionSearchHit[] {
+  const q = compileSearchQuery(rawQuery);
+  if (!q.folded) return [];
+  const scored: StudySectionSearchHit[] = [];
+
+  for (const b of overviews) {
+    const score = Math.max(
+      scoreTextField(b.name, q, { exact: 1080, startWord: 960, prefix: 860, word: 740, substring: 260 }),
+      scoreTextField(b.author, q, { exact: 780, word: 580, substring: 180 }),
+      scoreTextField(b.genre, q, { exact: 600, word: 460, substring: 140 }),
+      scoreTextField(b.bigIdea + ' ' + b.summary, q, { word: 360, allTokens: 280, substring: 100 }),
+      scoreTextField(b.manuscripts.map((m) => `${m.name} ${m.catalogId}`).join(' '), q, { word: 480, substring: 200 })
+    );
+    if (score > 0) {
+      scored.push({
+        id: b.bookId,
+        tab: 'books',
+        kindLabel: 'Book Overview',
+        title: `Book of ${b.name}`,
+        subtitle: `${b.testament} · ${b.genre} · ${b.author} · Oldest MS: ${b.manuscripts[0]?.catalogId || ''} (${b.manuscripts[0]?.date || ''})`,
+        keyVerses: b.keyPassages.map((kp) => kp.ref),
+        score,
+      });
+    }
+  }
+
+  return scored.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, limit);
+}
+
+export function formatBookOverviewRagContext(bookId: string, overviews: BookOverviewEntry[]): string {
+  const b = getBookOverviewById(bookId, overviews);
+  if (!b) return '';
+  const oldest = b.manuscripts[0];
+  return [
+    `• Book Overview (${b.name}, ${b.testament} · ${b.genre}, ${b.chapters} chapters): Author: ${b.author} (${b.dateWritten}).`,
+    `• Timeline Covered: ${b.timelineSpan}.`,
+    `• Purpose: ${b.whyWritten}`,
+    oldest ? `• Oldest Surviving Ancient Manuscript: ${oldest.name} (${oldest.date}, ${oldest.language} — ${oldest.extent}).` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export interface ConcordanceBookCount {
