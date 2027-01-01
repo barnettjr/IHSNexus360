@@ -32,6 +32,8 @@ import type {
   LocalAIResponse,
   PersonalNote,
   SermonItem,
+  StudySectionsDataset,
+  StudySectionTab,
 } from '../types/models';
 import {
   getSermonArchiveStats,
@@ -54,6 +56,11 @@ import {
 } from '../engines/searchRanking';
 import { findMatchingTopic } from '../engines/topicChainEngine';
 import { printStudyDocument } from '../engines/printHelper';
+import {
+  EMPTY_STUDY_SECTIONS,
+  getStudyLinksForStrongs,
+  loadStudySections,
+} from '../engines/studySectionsEngine';
 import { userDb } from '../db/storage';
 import { CollapsibleLinksBar } from './CollapsibleLinksBar';
 import { RichEditorialPreview } from './RichEditorialPreview';
@@ -426,6 +433,7 @@ export const DiscoverSearchView: React.FC<{
   onOpenWordStudy: (strongs: string) => void;
   onOpenNote: (id: string) => void;
   onOpenLibraryDoc: (id: string) => void;
+  onOpenStudySection?: (tab: StudySectionTab, itemId?: string, query?: string) => void;
 }> = ({
   primaryTranslation,
   onNavigateVerse,
@@ -435,6 +443,7 @@ export const DiscoverSearchView: React.FC<{
   onOpenWordStudy,
   onOpenNote,
   onOpenLibraryDoc,
+  onOpenStudySection,
 }) => {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<UnifiedSearchHit[]>([]);
@@ -485,7 +494,7 @@ export const DiscoverSearchView: React.FC<{
           </button>
         </form>
         <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-          {['all', 'verse', 'topic', 'person', 'place', 'word', 'note', 'library'].map((f) => (
+          {['all', 'verse', 'study', 'topic', 'person', 'place', 'word', 'note', 'library'].map((f) => (
             <button
               key={f}
               type="button"
@@ -496,7 +505,7 @@ export const DiscoverSearchView: React.FC<{
                   : 'bg-[var(--bg-card)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
               }`}
             >
-              {f} ({f === 'all' ? hits.length : hits.filter((h) => h.type === f).length})
+              {f === 'study' ? 'Study Sections' : f} ({f === 'all' ? hits.length : hits.filter((h) => h.type === f).length})
             </button>
           ))}
         </div>
@@ -508,7 +517,7 @@ export const DiscoverSearchView: React.FC<{
             <div className="text-center py-14 space-y-3 text-[var(--ink-secondary)]">
               <Search className="w-9 h-9 mx-auto text-[var(--gold-accent)]" />
               <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                Search across all 66 Bible books, 14,197 Strong&apos;s words, 5,333 topics, people, places, notes &amp; library
+                Search across all 66 Bible books, Study Sections (Dictionary, Prayers, Harmony, Measures &amp; Prophecies), 14,197 Strong&apos;s words, 5,333 topics, people, places, notes &amp; library
               </p>
               <div className="flex flex-wrap justify-center gap-1.5 pt-1">
                 {["God's faithfulness", 'John 3:16', 'Abba', 'G5485', 'David', 'Jerusalem'].map((ex) => (
@@ -539,6 +548,7 @@ export const DiscoverSearchView: React.FC<{
                 else if (h.type === 'word') onOpenWordStudy(h.targetId);
                 else if (h.type === 'note') onOpenNote(h.targetId);
                 else if (h.type === 'library') onOpenLibraryDoc(h.targetId);
+                else if (h.type === 'study') onOpenStudySection?.(h.studyTab || 'dictionary', h.targetId);
               }}
               className="w-full text-left p-3.5 sm:p-4 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer space-y-1 min-w-0 overflow-hidden"
             >
@@ -1438,6 +1448,7 @@ export const WordStudiesView: React.FC<{
   onSelectStrongs: (s: string) => void;
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
+  onOpenStudySection?: (tab: StudySectionTab, itemId?: string, query?: string) => void;
   onAddNoteForWord: (word: LexiconWord, sampleRefs: string[]) => void;
   onAskLocalAI: (prompt: string) => void;
 }> = ({
@@ -1448,11 +1459,13 @@ export const WordStudiesView: React.FC<{
   onSelectStrongs,
   onNavigateVerse,
   onOpenNote,
+  onOpenStudySection,
   onAddNoteForWord,
   onAskLocalAI,
 }) => {
   const [words, setWords] = useState<LexiconWord[]>([]);
   const [occMap, setOccMap] = useState<Record<string, [string, number][]>>({});
+  const [studyData, setStudyData] = useState<StudySectionsDataset>(EMPTY_STUDY_SECTIONS);
   const [query, setQuery] = useState('');
   const [lang, setLang] = useState<'ALL' | 'Hebrew' | 'Aramaic' | 'Greek'>('ALL');
   const [bookFilter, setBookFilter] = useState<string>('ALL');
@@ -1465,6 +1478,7 @@ export const WordStudiesView: React.FC<{
   useEffect(() => {
     loadStrongsLexicon().then((r) => setWords(r.list));
     loadStrongsOccurrences().then(setOccMap);
+    loadStudySections().then(setStudyData).catch(() => {});
   }, []);
 
   const lexIndex = useMemo(() => buildLexiconSearchIndex(words), [words]);
@@ -1678,6 +1692,40 @@ export const WordStudiesView: React.FC<{
                   </button>
                 </div>
               </div>
+
+              {(() => {
+                const sLinks = getStudyLinksForStrongs(active.strongsNumber, studyData);
+                if (!onOpenStudySection || (sLinks.dictionary.length === 0 && sLinks.measures.length === 0)) return null;
+                return (
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
+                      Linked Study Sections ({sLinks.dictionary.length + sLinks.measures.length})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {sLinks.dictionary.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => onOpenStudySection('dictionary', d.id)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                        >
+                          <BookOpen className="w-3 h-3 text-[#DB2777]" /> Dictionary: {d.term} →
+                        </button>
+                      ))}
+                      {sLinks.measures.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => onOpenStudySection('measures', m.id)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] text-xs font-semibold cursor-pointer"
+                        >
+                          <BookOpen className="w-3 h-3 text-amber-600" /> Measure: {m.name} ({m.imperialDisplay}) →
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {(() => {
                 const linked = notes.filter(

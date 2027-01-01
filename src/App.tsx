@@ -7,6 +7,7 @@ import {
   Hash,
   Highlighter,
   Languages,
+  Layers,
   Loader2,
   MapPin,
   Menu,
@@ -36,6 +37,8 @@ import type {
   LocalAIResponse,
   PersonalNote,
   SidebarSection,
+  StudySectionDeepLink,
+  StudySectionTab,
 } from './types/models';
 import { BOOK_CHRONOLOGY, BOOKS, extractScriptureReferences, formatCanonicalRef, parseCanonicalId } from './data/books';
 import { loadHighlightLegend, saveHighlightLegend, type HighlightColorKey } from './data/highlights';
@@ -52,6 +55,7 @@ import {
 import { userDb } from './db/storage';
 import { BibleWorkspace } from './components/BibleWorkspace';
 import { BookmarksHighlightsView } from './components/BookmarksHighlightsView';
+import { StudySectionsWorkspace } from './components/StudySectionsWorkspace';
 import {
   DevotionalsView,
   DiscoverSearchView,
@@ -163,10 +167,17 @@ export function App() {
     eventId?: string;
     nonce: number;
   } | null>(null);
+  const [studySectionDeepLink, setStudySectionDeepLink] = useState<StudySectionDeepLink | null>(null);
 
   const openTimelineAtYear = useCallback((year: number, syncId?: string) => {
     setTimelineJumpTarget({ year, syncId, nonce: Date.now() + Math.random() });
     setSection('timeline');
+  }, []);
+
+  const openStudySection = useCallback((tab: StudySectionTab, itemId?: string, query?: string) => {
+    setStudySectionDeepLink({ tab, itemId, query, nonce: Date.now() + Math.random() });
+    setMobileDeepLink(Boolean(itemId));
+    setSection('studySections');
   }, []);
 
   // Sequential FIFO Background Job Queue (pure imperative queue ref — zero side effects inside setState!)
@@ -752,6 +763,7 @@ export function App() {
     {
       title: 'RESEARCH LIBRARY',
       items: [
+        { id: 'studySections', label: 'Study Sections', icon: Layers },
         { id: 'sermons', label: 'Sermons', icon: Mic },
         { id: 'library', label: 'Research Library', icon: BookMarked },
         { id: 'wordStudies', label: 'Word Studies', icon: Languages },
@@ -1014,6 +1026,7 @@ export function App() {
                 setSection('timeline');
               }}
               onOpenTimelineAtYear={openTimelineAtYear}
+              onOpenStudySection={openStudySection}
               onPinVerseToTimeline={async (cid, txt) => {
                 const bk = cid.split('.')[0];
                 const era = BOOK_CHRONOLOGY[bk];
@@ -1105,6 +1118,7 @@ export function App() {
                 setMobileDeepLink(true);
                 setSection('library');
               }}
+              onOpenStudySection={openStudySection}
             />
           )}
 
@@ -1205,6 +1219,34 @@ export function App() {
                 setSection('wordStudies');
               }}
               onOpenTimelineAtYear={openTimelineAtYear}
+              onOpenStudySection={openStudySection}
+            />
+          )}
+
+          {section === 'studySections' && (
+            <StudySectionsWorkspace
+              primaryTranslation={primaryTranslation}
+              deepLink={studySectionDeepLink}
+              mobileInitialDetail={mobileDeepLink}
+              onNavigateVerse={navigateToVerse}
+              onOpenWordStudy={(strongs) => {
+                setSelectedStrongs(strongs);
+                setMobileDeepLink(true);
+                setSection('wordStudies');
+              }}
+              onOpenPerson={(id) => {
+                setSelectedPersonId(id);
+                setMobileDeepLink(true);
+                setSection('people');
+              }}
+              onOpenPlace={(id) => {
+                setSelectedPlaceId(id);
+                setMobileDeepLink(true);
+                setSection('places');
+              }}
+              onOpenTimelineAtYear={openTimelineAtYear}
+              onCreateNote={(title, folder, body, links) => createNote(title, folder, body, links)}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 
@@ -1286,6 +1328,7 @@ export function App() {
                 setMobileDeepLink(true);
                 setSection('notes');
               }}
+              onOpenStudySection={openStudySection}
               onAddNoteForWord={(w, sampleRefs) =>
                 createNote(
                   `Word Study: ${w.originalScript} (${w.strongsNumber})`,
@@ -1347,6 +1390,7 @@ export function App() {
                 setSection('notes');
               }}
               onOpenTimelineAtYear={openTimelineAtYear}
+              onOpenStudySection={openStudySection}
               onAddNoteForPerson={(p, sampleRefs) =>
                 createNote(
                   `Person Study: ${p.name}`,
@@ -1373,6 +1417,7 @@ export function App() {
                 setSection('notes');
               }}
               onOpenTimelineAtYear={openTimelineAtYear}
+              onOpenStudySection={openStudySection}
               onAddNoteForPlace={(pl, sampleRefs) =>
                 createNote(
                   `Place Study: ${pl.name}`,

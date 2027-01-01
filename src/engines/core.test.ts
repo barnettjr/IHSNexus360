@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import synchronologyData from '../../public/data/synchronology.json';
 import peopleData from '../../public/data/people.json';
+import placesData from '../../public/data/places.json';
+import studySectionsData from '../../public/data/study_sections.json';
 import {
   extractScriptureReferences,
   findScriptureRefSpans,
@@ -19,7 +21,16 @@ import {
   getSynchronologySnapshotForYear,
   mapCustomEventToSynchronology,
 } from './synchronologyEngine';
-import type { BiblicalPerson, SynchronologyEntry } from '../types/models';
+import type { BiblicalPerson, BiblicalPlace, StudySectionsDataset, SynchronologyEntry } from '../types/models';
+import {
+  convertBiblicalMeasure,
+  formatStudySectionsRagContext,
+  getStudyLinksForPerson,
+  getStudyLinksForPlace,
+  getStudyLinksForVerse,
+  runBibleConcordance,
+  searchStudySections,
+} from './studySectionsEngine';
 import {
   buildLexiconSearchIndex,
   compileSearchQuery,
@@ -337,5 +348,81 @@ describe('IHS Nexus 360 Web Core Engines', () => {
       }
     }
     expect(asymmetric).toBe(0);
+  });
+
+  it('powers Study Sections (Concordance, Dictionary, Prayers, Gospel Harmony, Weights/Measures Converter & Prophecies) with full cross-app linking', () => {
+    const study = studySectionsData as StudySectionsDataset;
+    const people = peopleData as BiblicalPerson[];
+    const places = placesData as BiblicalPlace[];
+    const peopleById = new Map(people.map((p) => [p.id, p]));
+    const placesById = new Map(places.map((p) => [p.id, p]));
+
+    // 1. Dataset completeness & strict referential integrity
+    expect(study.dictionary.length).toBeGreaterThanOrEqual(100);
+    expect(study.prayers.length).toBeGreaterThanOrEqual(40);
+    expect(study.harmony.length).toBeGreaterThanOrEqual(55);
+    expect(study.measures.length).toBeGreaterThanOrEqual(30);
+    expect(study.prophecies.length).toBeGreaterThanOrEqual(35);
+
+    for (const pr of study.prayers) {
+      if (pr.personId) expect(peopleById.has(pr.personId)).toBe(true);
+    }
+    for (const pr of study.prophecies) {
+      if (pr.personId) expect(peopleById.has(pr.personId)).toBe(true);
+    }
+    for (const h of study.harmony) {
+      if (h.placeId) expect(placesById.has(h.placeId)).toBe(true);
+    }
+
+    // 2. Live 66-book Concordance counts occurrences, OT/NT split, and book distribution accurately
+    const miniBible = {
+      GEN: [['In the beginning God created the heaven and the earth.', 'And Noah found grace in the eyes of the LORD.']],
+      JHN: [['And the Word was made flesh, and dwelt among us, full of grace and truth.', 'And of his fulness have all we received, and grace for grace.']],
+      EPH: [['For by grace are ye saved through faith; and that not of yourselves.']],
+    };
+    const conc = runBibleConcordance(miniBible, 'grace');
+    expect(conc.totalOccurrences).toBe(5);
+    expect(conc.verseCount).toBe(4);
+    expect(conc.bookCount).toBe(3);
+    expect(conc.otOccurrences).toBe(1);
+    expect(conc.ntOccurrences).toBe(4);
+    expect(conc.hits.find((h) => h.cid === 'JHN.1.2')?.matchCount).toBe(2);
+
+    // 3. Interactive Biblical Unit Converter (Noah's Ark 300 cubits & Unforgiving Servant 10,000 talents)
+    const cubit = study.measures.find((m) => m.id === 'meas-cubit')!;
+    const arkLen = convertBiblicalMeasure(cubit, 300);
+    expect(arkLen.usCustomary).toContain('450');
+    expect(arkLen.metric).toContain('137.16');
+
+    const talent = study.measures.find((m) => m.id === 'meas-talent-weight')!;
+    const debt = convertBiblicalMeasure(talent, 10000);
+    expect(debt.wageContext).toContain('60,000,000');
+
+    // 4. Verse cross-linking surfaces Prophecies, Gospel Harmony, Prayers, Measures & Dictionary
+    const micahLinks = getStudyLinksForVerse('MIC.5.2', 'But thou, Bethlehem Ephratah...', study);
+    expect(micahLinks.prophecies.some((p) => p.id === 'proph-bethlehem-birth')).toBe(true);
+
+    const feedingLinks = getStudyLinksForVerse('MAT.14.17', 'We have here but five loaves, and two fishes.', study);
+    expect(feedingLinks.harmony.some((h) => h.title.toLowerCase().includes('5,000'))).toBe(true);
+
+    const arkLinks = getStudyLinksForVerse('GEN.6.15', 'The length of the ark shall be three hundred cubits.', study);
+    expect(arkLinks.measures.some((m) => m.id === 'meas-cubit')).toBe(true);
+
+    const prayerLinks = getStudyLinksForVerse('MAT.6.9', 'After this manner therefore pray ye: Our Father which art in heaven.', study);
+    expect(prayerLinks.prayers.some((p) => p.title.toLowerCase().includes("lord's prayer"))).toBe(true);
+
+    // 5. Person, Place, Search, and Local AI RAG linking
+    const jesusLinks = getStudyLinksForPerson('jesus_905', 'Jesus Christ', study);
+    expect(jesusLinks.prayers.length).toBeGreaterThanOrEqual(4);
+
+    const jerusalemLinks = getStudyLinksForPlace('jerusalem_636', 'Jerusalem', study);
+    expect(jerusalemLinks.harmony.length).toBeGreaterThanOrEqual(10);
+
+    const hits = searchStudySections('denarius', study, 10);
+    expect(hits.some((h) => h.tab === 'measures' && h.id === 'meas-denarius')).toBe(true);
+
+    const rag = formatStudySectionsRagContext('MIC.5.2', 'Bethlehem Ephratah', 'Micah Bethlehem prophecy', study);
+    expect(rag).toContain('Prophecy & Fulfillment');
+    expect(rag).toContain('Bethlehem');
   });
 });

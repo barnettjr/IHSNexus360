@@ -39,6 +39,8 @@ import type {
   LocalAIProvider,
   PersonalNote,
   SermonItem,
+  StudySectionsDataset,
+  StudySectionTab,
   SynchronologyEntry,
 } from '../types/models';
 import {
@@ -62,6 +64,17 @@ import {
   getSynchronologyForVerse,
   loadSynchronologyEntries,
 } from '../engines/synchronologyEngine';
+import {
+  EMPTY_STUDY_SECTIONS,
+  findStudyItemById,
+  formatFulfillmentLabel,
+  getStudyLinksForPerson,
+  getStudyLinksForPlace,
+  getStudyLinksForStrongs,
+  getStudyLinksForTopic,
+  getStudyLinksForVerse,
+  loadStudySections,
+} from '../engines/studySectionsEngine';
 import { printStudyDocument } from '../engines/printHelper';
 export { TimelineView } from './TimelineWorkspace';
 import { normalizeTopicKey } from '../engines/topicChainEngine';
@@ -612,6 +625,7 @@ export const PeopleView: React.FC<{
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
   onOpenTimelineAtYear?: (year: number, syncId?: string) => void;
+  onOpenStudySection?: (tab: StudySectionTab, itemId?: string, query?: string) => void;
   onAddNoteForPerson: (person: BiblicalPerson, sampleRefs: string[]) => void;
   onAskLocalAI: (prompt: string) => void;
 }> = ({
@@ -623,11 +637,13 @@ export const PeopleView: React.FC<{
   onNavigateVerse,
   onOpenNote,
   onOpenTimelineAtYear,
+  onOpenStudySection,
   onAddNoteForPerson,
   onAskLocalAI,
 }) => {
   const [people, setPeople] = useState<BiblicalPerson[]>([]);
   const [syncEntries, setSyncEntries] = useState<SynchronologyEntry[]>([]);
+  const [studyData, setStudyData] = useState<StudySectionsDataset>(EMPTY_STUDY_SECTIONS);
   const [search, setSearch] = useState('');
   const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
   const [mobileShowDetail, setMobileShowDetail] = useState(mobileInitialDetail);
@@ -639,6 +655,7 @@ export const PeopleView: React.FC<{
   useEffect(() => {
     loadPeople().then(setPeople);
     loadSynchronologyEntries().then(setSyncEntries).catch(() => {});
+    loadStudySections().then(setStudyData).catch(() => {});
   }, []);
 
   const filtered = useMemo(() => {
@@ -971,6 +988,57 @@ export const PeopleView: React.FC<{
                 );
               })()}
 
+              {/* Linked Prayers & Prophecies from Study Sections */}
+              {(() => {
+                const pLinks = getStudyLinksForPerson(active.id, active.name, studyData);
+                if (!onOpenStudySection || (pLinks.prayers.length === 0 && pLinks.prophecies.length === 0)) return null;
+                return (
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-[#DB2777]">
+                      <BookOpen className="w-3.5 h-3.5" /> Study Sections: Prayers &amp; Prophecies ({pLinks.prayers.length + pLinks.prophecies.length})
+                    </div>
+                    {pLinks.prayers.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase text-[var(--ink-secondary)]">
+                          Prayers Offered ({pLinks.prayers.length})
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {pLinks.prayers.map((pr) => (
+                            <button
+                              key={pr.id}
+                              type="button"
+                              onClick={() => onOpenStudySection('prayers', pr.id)}
+                              className="text-xs px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 hover:border-[#DB2777] font-semibold cursor-pointer"
+                            >
+                              {pr.title} ({formatCanonicalRef(pr.startRef)}) →
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {pLinks.prophecies.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase text-[var(--ink-secondary)]">
+                          Prophecies &amp; Fulfillments ({pLinks.prophecies.length})
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {pLinks.prophecies.map((pr) => (
+                            <button
+                              key={pr.id}
+                              type="button"
+                              onClick={() => onOpenStudySection('prophecies', pr.id)}
+                              className="text-xs px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-700 hover:border-[#DB2777] font-semibold cursor-pointer"
+                            >
+                              {pr.title} ({formatFulfillmentLabel(pr.fulfillmentType)}) →
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {(active.rels || []).length > 0 && (
                 <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
@@ -1033,6 +1101,7 @@ export const PlacesView: React.FC<{
   onNavigateVerse: (cid: string) => void;
   onOpenNote: (id: string) => void;
   onOpenTimelineAtYear?: (year: number, syncId?: string) => void;
+  onOpenStudySection?: (tab: StudySectionTab, itemId?: string, query?: string) => void;
   onAddNoteForPlace: (place: BiblicalPlace, sampleRefs: string[]) => void;
   onAskLocalAI: (prompt: string) => void;
 }> = ({
@@ -1044,11 +1113,13 @@ export const PlacesView: React.FC<{
   onNavigateVerse,
   onOpenNote,
   onOpenTimelineAtYear,
+  onOpenStudySection,
   onAddNoteForPlace,
   onAskLocalAI,
 }) => {
   const [places, setPlaces] = useState<BiblicalPlace[]>([]);
   const [syncEntries, setSyncEntries] = useState<SynchronologyEntry[]>([]);
+  const [studyData, setStudyData] = useState<StudySectionsDataset>(EMPTY_STUDY_SECTIONS);
   const [search, setSearch] = useState('');
   const [matchedVerses, setMatchedVerses] = useState<Array<{ cid: string; text: string }>>([]);
   const [mapStyle, setMapStyle] = useState<'english' | 'satellite'>('english');
@@ -1067,6 +1138,7 @@ export const PlacesView: React.FC<{
   useEffect(() => {
     loadPlaces().then(setPlaces);
     loadSynchronologyEntries().then(setSyncEntries).catch(() => {});
+    loadStudySections().then(setStudyData).catch(() => {});
   }, []);
 
   const filtered = useMemo(() => {
@@ -1508,6 +1580,35 @@ export const PlacesView: React.FC<{
                     </div>
                   );
                 })()}
+
+                {/* Linked Gospel Harmony Events at This Location */}
+                {(() => {
+                  const plLinks = getStudyLinksForPlace(active.id, active.name, studyData);
+                  if (!onOpenStudySection || plLinks.harmony.length === 0) return null;
+                  return (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-[#DB2777]">
+                        <BookOpen className="w-3.5 h-3.5" /> Harmony of the Gospels at {active.name} ({plLinks.harmony.length})
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {plLinks.harmony.map((h) => {
+                          const gCount = [h.matthew, h.mark, h.luke, h.john].filter((g) => g.length > 0).length;
+                          return (
+                            <button
+                              key={h.id}
+                              type="button"
+                              onClick={() => onOpenStudySection('harmony', h.id)}
+                              className="text-xs px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-700 hover:border-[#DB2777] font-semibold cursor-pointer text-left"
+                            >
+                              #{h.order} {h.title} ({gCount} Gospel{gCount === 1 ? '' : 's'}) →
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <div className="space-y-2">
                   <h3 className="text-xs font-bold uppercase text-[var(--ink-secondary)]">
                     Scripture Passages ({(active.vc ?? matchedVerses.length).toLocaleString()} mentions · showing {matchedVerses.length})
@@ -1550,6 +1651,7 @@ export const KnowledgeGraphView: React.FC<{
   onOpenPlace: (id: string) => void;
   onOpenWordStudy: (strongs: string) => void;
   onOpenTimelineAtYear?: (year: number, syncId?: string) => void;
+  onOpenStudySection?: (tab: StudySectionTab, itemId?: string, query?: string) => void;
 }> = ({
   anchorVerseId,
   primaryTranslation,
@@ -1564,8 +1666,9 @@ export const KnowledgeGraphView: React.FC<{
   onOpenPlace,
   onOpenWordStudy,
   onOpenTimelineAtYear,
+  onOpenStudySection,
 }) => {
-  type GraphKind = 'verse' | 'topic' | 'note' | 'library' | 'person' | 'place' | 'lexicon' | 'era';
+  type GraphKind = 'verse' | 'topic' | 'note' | 'library' | 'person' | 'place' | 'lexicon' | 'era' | 'study';
   interface FocusedNode {
     kind: GraphKind;
     targetId: string;
@@ -1573,6 +1676,7 @@ export const KnowledgeGraphView: React.FC<{
     sub: string;
     color: string;
     yearHint?: number;
+    studyTab?: StudySectionTab;
   }
   interface GraphItem {
     id: string;
@@ -1582,6 +1686,7 @@ export const KnowledgeGraphView: React.FC<{
     sub: string;
     color: string;
     yearHint?: number;
+    studyTab?: StudySectionTab;
   }
 
   const KIND_META: Record<GraphKind, { color: string; badge: string }> = {
@@ -1593,6 +1698,7 @@ export const KnowledgeGraphView: React.FC<{
     place: { color: '#059669', badge: 'PLACE' },
     lexicon: { color: '#4F46E5', badge: 'LEXICON' },
     era: { color: '#0F766E', badge: 'EMPIRE / ERA' },
+    study: { color: '#DB2777', badge: 'STUDY REF' },
   };
 
   const makeVerseFocus = (cid: string): FocusedNode => ({
@@ -1634,6 +1740,7 @@ export const KnowledgeGraphView: React.FC<{
       sub: item.sub,
       color: KIND_META[item.kind].color,
       yearHint: item.yearHint,
+      studyTab: item.studyTab,
     });
     setFilterKind('ALL');
     setSearch('');
@@ -1670,6 +1777,9 @@ export const KnowledgeGraphView: React.FC<{
           onOpenTimelineAtYear(focused.yearHint, focused.targetId);
         }
         break;
+      case 'study':
+        onOpenStudySection?.(focused.studyTab || 'dictionary', focused.targetId);
+        break;
     }
   };
 
@@ -1688,13 +1798,14 @@ export const KnowledgeGraphView: React.FC<{
         items.push(it);
       };
 
-      const [allPeople, allPlaces, bible, strongsData, occMap, allSync] = await Promise.all([
+      const [allPeople, allPlaces, bible, strongsData, occMap, allSync, studyData] = await Promise.all([
         loadPeople(),
         loadPlaces(),
         loadBibleTranslation(primaryTranslation),
         loadStrongsLexicon(),
         loadStrongsOccurrences(),
         loadSynchronologyEntries().catch(() => [] as SynchronologyEntry[]),
+        loadStudySections().catch(() => EMPTY_STUDY_SECTIONS),
       ]);
       if (cancelled) return;
 
@@ -1738,6 +1849,16 @@ export const KnowledgeGraphView: React.FC<{
           color: '#4F46E5',
         });
       };
+      const addStudyNode = (tab: StudySectionTab, targetId: string, label: string, sub: string) =>
+        push({
+          id: `st:${tab}:${targetId}`,
+          kind: 'study',
+          targetId,
+          label,
+          sub,
+          color: '#DB2777',
+          studyTab: tab,
+        });
 
       if (focused.kind === 'verse') {
         const cid = focused.targetId;
@@ -1793,6 +1914,12 @@ export const KnowledgeGraphView: React.FC<{
           }
           for (const dir of vsync.directEntries.slice(0, 2)) addEraNode(dir);
         }
+        const vStudy = getStudyLinksForVerse(cid, verseText, studyData);
+        for (const pr of vStudy.prophecies.slice(0, 3)) addStudyNode('prophecies', pr.id, pr.title, `Prophecy · ${formatFulfillmentLabel(pr.fulfillmentType)}`);
+        for (const h of vStudy.harmony.slice(0, 2)) addStudyNode('harmony', h.id, h.title, `Gospel Harmony #${h.order}`);
+        for (const py of vStudy.prayers.slice(0, 2)) addStudyNode('prayers', py.id, py.title, `Prayer · ${py.speaker}`);
+        for (const m of vStudy.measures.slice(0, 2)) addStudyNode('measures', m.id, m.name, `${m.imperialDisplay} (${m.metricDisplay})`);
+        for (const d of vStudy.dictionary.slice(0, 3)) addStudyNode('dictionary', d.id, d.term, `Dictionary · ${d.category}`);
       } else if (focused.kind === 'topic') {
         const tp = topicById.get(focused.targetId);
         if (tp) {
@@ -1813,6 +1940,9 @@ export const KnowledgeGraphView: React.FC<{
               addPersonNode(p);
               if (++pCnt >= 5) break;
             }
+          }
+          for (const sh of getStudyLinksForTopic(tp.name, tp.keyVerses, studyData, 5)) {
+            addStudyNode(sh.tab, sh.id, sh.title, sh.kindLabel);
           }
         }
       } else if (focused.kind === 'person') {
@@ -1849,6 +1979,9 @@ export const KnowledgeGraphView: React.FC<{
               addEraNode(emp, emp.danielKingdom || `Ruling Empire · ${formatYearRange(emp.historicalStart, emp.historicalEnd)}`);
             }
           }
+          const pStudy = getStudyLinksForPerson(person.id, person.name, studyData);
+          for (const py of pStudy.prayers.slice(0, 4)) addStudyNode('prayers', py.id, py.title, `Prayer · ${formatCanonicalRef(py.startRef)}`);
+          for (const pr of pStudy.prophecies.slice(0, 4)) addStudyNode('prophecies', pr.id, pr.title, `Prophecy · ${formatFulfillmentLabel(pr.fulfillmentType)}`);
         }
       } else if (focused.kind === 'place') {
         const place = allPlaces.find((pl) => pl.id === focused.targetId);
@@ -1883,6 +2016,8 @@ export const KnowledgeGraphView: React.FC<{
             const plSync = getHistoricalEmpiresForPlace(place.name, allSync, 'historical');
             for (const er of plSync.entries.slice(0, 5)) addEraNode(er);
           }
+          const plStudy = getStudyLinksForPlace(place.id, place.name, studyData);
+          for (const h of plStudy.harmony.slice(0, 5)) addStudyNode('harmony', h.id, h.title, `Gospel Harmony #${h.order}`);
         }
       } else if (focused.kind === 'note') {
         const note = notes.find((n) => n.id === focused.targetId);
@@ -1936,6 +2071,9 @@ export const KnowledgeGraphView: React.FC<{
         if (w?.rootWord) {
           for (const sp of findStrongsRefSpans(w.rootWord).slice(0, 6)) addLexNode(sp.strongsNumber);
         }
+        const lStudy = getStudyLinksForStrongs(sn, studyData);
+        for (const d of lStudy.dictionary.slice(0, 4)) addStudyNode('dictionary', d.id, d.term, `Dictionary · ${d.category}`);
+        for (const m of lStudy.measures.slice(0, 3)) addStudyNode('measures', m.id, m.name, `${m.imperialDisplay} (${m.metricDisplay})`);
       } else if (focused.kind === 'era') {
         const entry = syncById.get(focused.targetId);
         if (entry) {
@@ -1963,6 +2101,52 @@ export const KnowledgeGraphView: React.FC<{
             )
             .slice(0, 5);
           for (const o of overlapping) addEraNode(o, `Synchronized · ${STREAM_BY_ID[o.stream].shortLabel}`);
+        }
+      } else if (focused.kind === 'study') {
+        const found = findStudyItemById(focused.studyTab || 'dictionary', focused.targetId, studyData);
+        if (found) {
+          if (found.tab === 'dictionary') {
+            const d = found.item;
+            for (const cid of d.keyVerses.slice(0, 10)) addVerseNode(cid, 'Dictionary Reference');
+            for (const sn of d.strongsNumbers.slice(0, 6)) addLexNode(sn);
+            for (const rt of d.relatedTerms.slice(0, 5)) {
+              const other = studyData.dictionary.find((x) => x.term.toLowerCase().startsWith(rt.toLowerCase()));
+              if (other) addStudyNode('dictionary', other.id, other.term, 'Related Term');
+            }
+            const vSet = new Set(d.keyVerses);
+            for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 5)) addTopicNode(t);
+          } else if (found.tab === 'prayers') {
+            const py = found.item;
+            const sp = py.personId ? personById.get(py.personId) : personByName.get(py.speaker.toLowerCase());
+            if (sp) addPersonNode(sp, 'Prayer Offered By');
+            for (const cid of py.keyVerses.slice(0, 10)) addVerseNode(cid, py.category);
+            const vSet = new Set(py.keyVerses);
+            for (const t of topics.filter((t) => t.keyVerses.some((kv) => vSet.has(kv))).slice(0, 5)) addTopicNode(t);
+          } else if (found.tab === 'harmony') {
+            const h = found.item;
+            const pl = allPlaces.find((p) => p.id === h.placeId);
+            if (pl) addPlaceNode(pl, 'Gospel Location');
+            const jesus = personById.get('jesus_905');
+            if (jesus) addPersonNode(jesus, 'Ministry of Christ');
+            for (const cid of h.keyVerses.slice(0, 10)) addVerseNode(cid, `Gospel Harmony #${h.order}`);
+            for (const er of allSync.filter((s) => s.historicalStart <= h.approxYear && s.historicalEnd >= h.approxYear).slice(0, 4)) {
+              addEraNode(er);
+            }
+          } else if (found.tab === 'measures') {
+            const m = found.item;
+            for (const cid of m.keyVerses.slice(0, 10)) addVerseNode(cid, `${m.imperialDisplay} / ${m.metricDisplay}`);
+            for (const sn of m.strongsNumbers.slice(0, 6)) addLexNode(sn);
+          } else if (found.tab === 'prophecies') {
+            const pr = found.item;
+            const prophet = pr.personId ? personById.get(pr.personId) : undefined;
+            if (prophet) addPersonNode(prophet, 'Prophet');
+            for (const cid of pr.prophecyRefs.slice(0, 6)) addVerseNode(cid, 'Prophecy');
+            for (const cid of pr.fulfillmentRefs.slice(0, 6)) addVerseNode(cid, 'Fulfillment');
+            for (const er of allSync.filter((s) => s.historicalStart <= pr.approxProphecyYear && s.historicalEnd >= pr.approxProphecyYear).slice(0, 3)) {
+              addEraNode(er, 'Prophecy Era');
+            }
+          }
+          for (const n of notes.filter((n) => (n.linkedEntityIds || []).includes(focused.targetId)).slice(0, 5)) addNoteNode(n);
         }
       }
 
@@ -2044,6 +2228,7 @@ export const KnowledgeGraphView: React.FC<{
     { id: 'place', label: 'Places', count: countByKind('place'), dot: '#059669' },
     { id: 'lexicon', label: 'Lexicon', count: countByKind('lexicon'), dot: '#4F46E5' },
     { id: 'era', label: 'Empires & Eras', count: countByKind('era'), dot: '#0F766E' },
+    { id: 'study', label: 'Study Sections', count: countByKind('study'), dot: '#DB2777' },
   ];
 
   return (

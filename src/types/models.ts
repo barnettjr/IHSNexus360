@@ -6,6 +6,7 @@ export type SidebarSection =
   | 'assistant'
   | 'notes'
   | 'graph'
+  | 'studySections'
   | 'sermons'
   | 'library'
   | 'wordStudies'
@@ -15,6 +16,109 @@ export type SidebarSection =
   | 'timeline'
   | 'jobs'
   | 'settings';
+
+export type StudySectionTab =
+  | 'concordance'
+  | 'dictionary'
+  | 'prayers'
+  | 'harmony'
+  | 'measures'
+  | 'prophecies';
+
+export interface StudySectionDeepLink {
+  tab: StudySectionTab;
+  itemId?: string;
+  query?: string;
+  nonce: number;
+}
+
+export interface BibleDictionaryEntry {
+  id: string;
+  term: string;
+  category: string;
+  summary: string;
+  definition: string;
+  strongsNumbers: string[];
+  keyVerses: string[];
+  relatedTerms: string[];
+}
+
+export interface BiblePrayerEntry {
+  id: string;
+  title: string;
+  speaker: string;
+  personId: string;
+  testament: 'OT' | 'NT';
+  category: string;
+  occasion: string;
+  keyThemes: string[];
+  startRef: string;
+  keyVerses: string[];
+  summary: string;
+}
+
+export interface GospelHarmonyEntry {
+  id: string;
+  order: number;
+  period: string;
+  title: string;
+  location: string;
+  placeId: string;
+  approxYear: number;
+  summary: string;
+  matthew: string[];
+  mark: string[];
+  luke: string[];
+  john: string[];
+  keyVerses: string[];
+}
+
+export interface BiblicalMeasureEntry {
+  id: string;
+  name: string;
+  altNames: string[];
+  category: 'Length & Distance' | 'Dry Volume' | 'Liquid Volume' | 'Weights' | 'Currency & Coins' | string;
+  testament: 'OT' | 'NT' | 'OT & NT' | string;
+  metricValue: number;
+  metricUnit: 'm' | 'L' | 'g' | 'days' | string;
+  imperialDisplay: string;
+  metricDisplay: string;
+  wageDaysEquivalent?: number;
+  strongsNumbers: string[];
+  notes: string;
+  keyVerses: string[];
+  matchKeywords: string[];
+}
+
+export type ProphecyFulfillmentType =
+  | 'explicit_fulfillment'
+  | 'historical_fulfillment'
+  | 'typological'
+  | 'future_promise';
+
+export interface ProphecyFulfillmentEntry {
+  id: string;
+  title: string;
+  category: string;
+  prophet: string;
+  personId: string;
+  approxProphecyYear: number;
+  approxFulfillmentYear?: number;
+  fulfillmentType: ProphecyFulfillmentType;
+  prophecyRefs: string[];
+  fulfillmentRefs: string[];
+  prophecySummary: string;
+  fulfillmentSummary: string;
+  notes: string;
+}
+
+export interface StudySectionsDataset {
+  dictionary: BibleDictionaryEntry[];
+  prayers: BiblePrayerEntry[];
+  harmony: GospelHarmonyEntry[];
+  measures: BiblicalMeasureEntry[];
+  prophecies: ProphecyFulfillmentEntry[];
+}
 
 export type ColorSchemePreference = 'system' | 'light' | 'dark';
 

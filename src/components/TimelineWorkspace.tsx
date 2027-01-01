@@ -157,6 +157,7 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
   const [placesList, setPlacesList] = useState<BiblicalPlace[]>([]);
 
   const [streamZoom, setStreamZoom] = useState<number>(1.35);
+  const [chartHeightMode, setChartHeightMode] = useState<'normal' | 'tall' | 'compact'>('normal');
   const [trackZoom, setTrackZoom] = useState<number>(1.8);
   const [category, setCategory] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
@@ -507,6 +508,66 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
     });
   };
 
+  // Sync the focused left-panel record whenever the user drags the slider, clicks the ruler, or nudges the year!
+  const handleScrubberYearChange = (rawYear: number) => {
+    const nextYear = Math.max(winStart, Math.min(winEnd, rawYear));
+    setScrubberYear(nextYear);
+
+    // Keep current selection ONLY if it is genuinely active at `nextYear`
+    if (focusedEntry) {
+      const b = getYearBounds(focusedEntry, chronoMode);
+      const tol = b.end - b.start <= 4 ? 12 : 0;
+      if (nextYear >= b.start - tol && nextYear <= b.end + tol) {
+        return;
+      }
+    }
+
+    const snap = getSynchronologySnapshotForYear(nextYear, chronoMode, syncEntries, 12);
+    const visibleSnap = snap.filter((e) => enabledStreams.has(e.stream));
+    const pick = visibleSnap[0] || snap[0];
+    if (pick) {
+      setFocusedEntryId(pick.id);
+    } else if (syncEntries.length > 0) {
+      // Sparse gap (e.g. 2900 BC): snap selection to nearest active visible entry in this window
+      const nearest = [...syncEntries]
+        .filter((e) => enabledStreams.has(e.stream))
+        .sort((a, b) => {
+          const ba = getYearBounds(a, chronoMode);
+          const bb = getYearBounds(b, chronoMode);
+          const da = nextYear < ba.start ? ba.start - nextYear : nextYear > ba.end ? nextYear - ba.end : 0;
+          const db = nextYear < bb.start ? bb.start - nextYear : nextYear > bb.end ? nextYear - bb.end : 0;
+          return da - db;
+        })[0];
+      if (nearest) setFocusedEntryId(nearest.id);
+    }
+  };
+
+  // Preserve the currently selected item when switching eras (especially "All Eras"!) if it exists in the new era window.
+  const handleSelectEraPreset = (preset: (typeof SYNCHRONOLOGY_ERA_PRESETS)[number]) => {
+    setEraPresetId(preset.id);
+    if (focusedEntry) {
+      const b = getYearBounds(focusedEntry, chronoMode);
+      const overlapsWindow = b.end >= preset.startYear && b.start <= preset.endYear;
+      if (overlapsWindow) {
+        // Keep the selected item AND keep/clamp the scrubber year inside both the item and the new era window!
+        const minOk = Math.max(preset.startYear, b.start);
+        const maxOk = Math.min(preset.endYear, b.end);
+        const nextYr =
+          scrubberYear >= minOk && scrubberYear <= maxOk
+            ? scrubberYear
+            : Math.round((minOk + maxOk) / 2);
+        setScrubberYear(nextYr);
+        return;
+      }
+    }
+    // Selected item does NOT exist in the new era window -> move to the preset's focal year & top active record
+    setScrubberYear(preset.defaultFocusYear);
+    const snap = getSynchronologySnapshotForYear(preset.defaultFocusYear, chronoMode, syncEntries, 18);
+    const visibleSnap = snap.filter((e) => enabledStreams.has(e.stream));
+    const pick = visibleSnap[0] || snap[0];
+    if (pick) setFocusedEntryId(pick.id);
+  };
+
   // =========================================================================
   // CHRONOLOGICAL TRACK MODE (Preserved & Enriched with Custom Pins)
   // =========================================================================
@@ -794,11 +855,12 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
 
       {/* ===================================================================== */}
       {/* VIEW MODE A: ADAMS "STREAM OF TIME" MULTI-STREAM SYNCHRONOLOGY        */}
+      {/* Unified smooth vertical scroll prevents squishing on phones & laptops */}
       {/* ===================================================================== */}
       {viewMode === 'stream' && (
-        <>
+        <div className="flex-1 min-h-0 overflow-y-auto safe-bottom-scroll">
           {/* Era Window Quick-Jump Presets + Stream Visibility Pills */}
-          <div className="px-3.5 sm:px-5 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] space-y-1.5 shrink-0">
+          <div className="px-3.5 sm:px-5 py-2 bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] space-y-1.5">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] shrink-0 mr-1">
                 Era Window:
@@ -809,12 +871,7 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => {
-                      setEraPresetId(p.id);
-                      setScrubberYear(p.defaultFocusYear);
-                      const snap = getSynchronologySnapshotForYear(p.defaultFocusYear, chronoMode, syncEntries, 18);
-                      if (snap[0]) setFocusedEntryId(snap[0].id);
-                    }}
+                    onClick={() => handleSelectEraPreset(p)}
                     className={`px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 cursor-pointer border transition-colors ${
                       act
                         ? 'bg-[var(--bronze-btn)] text-white border-[var(--bronze-btn)]'
@@ -857,9 +914,17 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
             </div>
           </div>
 
-          {/* Multi-Lane Synchronological Canvas (Sticky Left Stream Labels + Scrollable Parallel SVG) */}
-          <div className="border-b border-[var(--border-warm)] bg-[var(--bg-paper)] shrink-0 max-h-[47vh] min-h-[220px] flex overflow-hidden">
-            {/* Synchronized Left Stream Labels (scrolls vertically with canvas via unified scroll container below!) */}
+          {/* Multi-Lane Synchronological Canvas (Responsive Height + Sticky Left Stream Labels) */}
+          <div
+            className={`border-b border-[var(--border-warm)] bg-[var(--bg-paper)] flex overflow-hidden transition-all ${
+              chartHeightMode === 'compact'
+                ? 'h-[190px] sm:h-[220px]'
+                : chartHeightMode === 'tall'
+                  ? 'h-[390px] sm:h-[470px]'
+                  : 'h-[260px] sm:h-[320px] lg:h-[350px]'
+            }`}
+          >
+            {/* Synchronized Left Stream Labels + Scrollable Parallel SVG */}
             <div className="flex-1 flex overflow-auto" ref={streamScrollRef}>
               {/* Sticky Left Stream Column */}
               <div
@@ -911,7 +976,7 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     const yr = Math.max(winStart, Math.min(winEnd, xToYear(e.clientX - rect.left)));
-                    setScrubberYear(yr);
+                    handleScrubberYearChange(yr);
                   }}
                 />
 
@@ -1091,8 +1156,8 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
             </div>
           </div>
 
-          {/* Interactive Synchronism Scrubber Bar */}
-          <div className="px-3.5 sm:px-5 py-2 bg-[var(--bg-toolbar)] border-b border-[var(--border-warm)] flex flex-wrap items-center gap-2 text-xs shrink-0">
+          {/* Sticky Interactive Synchronism Scrubber Bar */}
+          <div className="sticky top-0 z-30 px-3.5 sm:px-5 py-2 bg-[var(--bg-toolbar)]/95 backdrop-blur-xs border-b border-[var(--border-warm)] flex flex-wrap items-center gap-2 text-xs">
             <span className="font-bold text-red-700 dark:text-red-400 flex items-center gap-1.5 shrink-0">
               <span className="w-2 h-2 rounded-full bg-red-600" />
               Synchronism Year: <span className="font-mono text-sm">{formatYearShort(scrubberYear)}</span>
@@ -1102,10 +1167,7 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
                 <button
                   key={delta}
                   type="button"
-                  onClick={() => {
-                    const next = Math.max(winStart, Math.min(winEnd, scrubberYear + delta));
-                    setScrubberYear(next);
-                  }}
+                  onClick={() => handleScrubberYearChange(scrubberYear + delta)}
                   className="px-2 py-0.5 rounded border border-[var(--border-warm)] bg-[var(--bg-card)] hover:border-[var(--bronze-btn)] font-mono font-semibold cursor-pointer"
                 >
                   {delta > 0 ? `+${delta}` : delta}
@@ -1119,16 +1181,30 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
               max={winEnd}
               step={winSpan <= 200 ? 1 : 5}
               value={Math.max(winStart, Math.min(winEnd, scrubberYear))}
-              onChange={(e) => setScrubberYear(Number(e.target.value))}
+              onChange={(e) => handleScrubberYearChange(Number(e.target.value))}
               className="flex-1 min-w-[140px] accent-red-600 cursor-pointer"
             />
             <span className="text-[11px] text-[var(--ink-secondary)] shrink-0">
               {snapshotAtScrubber.length} parallel streams active
             </span>
+            <div className="flex rounded-md border border-[var(--border-warm)] bg-[var(--bg-card)] text-[10px] font-bold overflow-hidden shrink-0">
+              {(['compact', 'normal', 'tall'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setChartHeightMode(m)}
+                  className={`px-2 py-0.5 capitalize cursor-pointer ${
+                    chartHeightMode === m ? 'bg-[var(--bronze-btn)] text-white' : 'text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* BELOW CANVAS: 2-Column Focused Entry Inspector + Synchronized World Snapshot */}
-          <div className="flex-1 overflow-y-auto px-3.5 sm:px-5 pt-3.5 sm:pt-4 safe-bottom-scroll min-w-0">
+          {/* BELOW CANVAS: Un-squished 2-Column Focused Entry Inspector + Synchronized World Snapshot */}
+          <div className="px-3.5 sm:px-5 pt-4 pb-6 min-w-0">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 max-w-7xl mx-auto">
               {/* LEFT: Focused Record Detail Card */}
               <div className="lg:col-span-7 space-y-4 min-w-0">
@@ -1426,15 +1502,15 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
               </div>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* ===================================================================== */}
-      {/* VIEW MODE B: CLASSIC CHRONOLOGICAL EVENT TRACK (Preserved!)           */}
+      {/* VIEW MODE B: CLASSIC CHRONOLOGICAL EVENT TRACK (Un-squished Scroll!)  */}
       {/* ===================================================================== */}
       {viewMode === 'track' && (
-        <>
-          <div className="flex gap-1.5 px-3.5 sm:px-5 py-2 overflow-x-auto bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)] shrink-0">
+        <div className="flex-1 min-h-0 overflow-y-auto safe-bottom-scroll">
+          <div className="flex gap-1.5 px-3.5 sm:px-5 py-2 overflow-x-auto bg-[var(--bg-subtoolbar)] border-b border-[var(--border-warm)]">
             {CATEGORIES.map((c) => {
               const isAct = category === c;
               const col = c === 'ALL' ? '#8E622B' : categoryColor(c);
@@ -1548,7 +1624,7 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 safe-bottom-scroll space-y-5 min-w-0">
+          <div className="px-3.5 sm:px-6 pt-3.5 sm:pt-5 pb-6 space-y-5 min-w-0">
             {activeTrackEvent && (
               <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-3 min-w-0">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1564,8 +1640,8 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setScrubberYear(activeTrackEvent.yearNumeric);
                           setEraPresetId(choosePresetForYear(activeTrackEvent.yearNumeric));
+                          handleScrubberYearChange(activeTrackEvent.yearNumeric);
                           setViewMode('stream');
                         }}
                         className="px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] font-bold hover:underline cursor-pointer"
@@ -1668,7 +1744,7 @@ export const TimelineView: React.FC<TimelineWorkspaceProps> = ({
               })}
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* ENHANCED <dialog> MODAL: POST CUSTOM PIN / SPAN TO STREAM OF TIME & TRACK */}

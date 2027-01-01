@@ -35,6 +35,11 @@ import {
   getSynchronologyForVerse,
   loadSynchronologyEntries,
 } from './synchronologyEngine';
+import {
+  EMPTY_STUDY_SECTIONS,
+  formatStudySectionsRagContext,
+  loadStudySections,
+} from './studySectionsEngine';
 import { guardedLocalLLMFetch } from './privacyGuard';
 import { userDb } from '../db/storage';
 
@@ -376,13 +381,14 @@ export async function generateFullVerseStudySynthesis(
     surrounding.push({ cid: `${bookId}.${ch}.${v}`, text: chapterTexts[v - 1] });
   }
 
-  const [connections, allTopics, commentaries, interlinear, allEvents, syncEntries, notes, docs] = await Promise.all([
+  const [connections, allTopics, commentaries, interlinear, allEvents, syncEntries, studySections, notes, docs] = await Promise.all([
     getConnectionsForVerse(verseId).catch(() => []),
     loadTopics().catch(() => []),
     loadCommentariesForVerse(verseId).catch(() => []),
     loadStepBibleInterlinear(verseId).catch(() => []),
     loadTimelineEvents().catch(() => []),
     loadSynchronologyEntries().catch(() => []),
+    loadStudySections().catch(() => EMPTY_STUDY_SECTIONS),
     userDb.notes.where('linkedRefs').equals(verseId).toArray().catch(() => []),
     userDb.libraryDocuments.where('linkedRefs').equals(verseId).toArray().catch(() => []),
   ]);
@@ -417,6 +423,7 @@ export async function generateFullVerseStudySynthesis(
     .slice(0, 3);
   const verseSync = syncEntries.length > 0 ? getSynchronologyForVerse(verseId, syncEntries, 'historical') : null;
   const syncRagBlock = syncEntries.length > 0 ? formatSynchronologyRagContext(verseId, question, syncEntries) : '';
+  const studyRagBlock = formatStudySectionsRagContext(verseId, primaryText, question, studySections);
 
   const citedBase = Array.from(new Set([verseId, ...surrounding.map((s) => s.cid), ...topConns.map((c) => c.otherRef)]));
 
@@ -503,6 +510,14 @@ export async function generateFullVerseStudySynthesis(
       sections.push({ title: '3. Connected Scriptures & Thompson Topic Chains', accent: 'blue', body: connBlocks.join('\n\n') });
     }
 
+    if (studyRagBlock) {
+      sections.push({
+        title: 'Study Sections Reference (Prophecies, Gospel Harmony, Dictionary, Prayers & Measures)',
+        accent: 'purple',
+        body: studyRagBlock,
+      });
+    }
+
     if (commentaries.length > 0) {
       sections.push({
         title: '4. Classic Commentary Synthesis',
@@ -567,6 +582,7 @@ export async function generateFullVerseStudySynthesis(
     linkedTopics.length > 0
       ? `Linked Thompson Chain Topics:\n${linkedTopics.slice(0, 8).map((t) => `- Chain #${t.chainNumber} ${t.name}: ${t.description}`).join('\n')}`
       : '',
+    studyRagBlock ? `Study Sections Reference (Prophecies, Gospel Harmony, Prayers, Dictionary & Measures):\n${studyRagBlock}` : '',
     commentaries.length > 0
       ? `Classic Commentaries:\n${commentaries.slice(0, 2).map((c) => `- ${c.source}: ${c.text.slice(0, 500)}`).join('\n')}`
       : '',
@@ -635,7 +651,7 @@ export async function askLocalStudyAssistant(
   const mentionedRefs = extractScriptureReferences(question);
   const anchorRef = mentionedRefs[0] || contextVerseId;
 
-  const [bible, allTopics, allNotes, allDocs, interlinear, conns, strongsData, allPeople, allPlaces, syncEntries] = await Promise.all([
+  const [bible, allTopics, allNotes, allDocs, interlinear, conns, strongsData, allPeople, allPlaces, syncEntries, studySections] = await Promise.all([
     loadBibleTranslation(translationCode).catch(() => ({} as Record<string, string[][]>)),
     loadTopics().catch(() => []),
     userDb.notes.toArray().catch(() => []),
@@ -646,6 +662,7 @@ export async function askLocalStudyAssistant(
     loadPeople().catch(() => []),
     loadPlaces().catch(() => []),
     loadSynchronologyEntries().catch(() => []),
+    loadStudySections().catch(() => EMPTY_STUDY_SECTIONS),
   ]);
 
   const stopWords = new Set([
@@ -736,6 +753,8 @@ export async function askLocalStudyAssistant(
     .slice(0, 4);
 
   const syncRagContext = syncEntries.length > 0 ? formatSynchronologyRagContext(anchorRef, question, syncEntries) : '';
+  const anchorText = getVerseTextSync(translationCode, anchorRef);
+  const studyRagContext = formatStudySectionsRagContext(anchorRef, anchorText, question, studySections);
 
   const buildDet = (warning?: string): LocalAIResponse => {
     const sections: StudyResponseSection[] = [];
@@ -783,6 +802,13 @@ export async function askLocalStudyAssistant(
           .split('\n')
           .map((l) => `• ${l}`)
           .join('\n'),
+      });
+    }
+    if (studyRagContext) {
+      sections.push({
+        title: 'Study Sections Reference (Prophecies, Gospel Harmony, Dictionary, Prayers & Measures)',
+        accent: 'purple',
+        body: studyRagContext,
       });
     }
     if (retrievedVerses.length > 0) {
@@ -848,6 +874,7 @@ ${matchedTopics.length > 0 ? `Related Topics:\n${matchedTopics.map((t) => `- #${
 ${matchedNotes.length > 0 ? `Personal Notes:\n${matchedNotes.map((n) => `- ${n.title}: ${n.content.slice(0, 260)}`).join('\n')}` : ''}
 ${lexWords.length > 0 ? `Verified Lexicon:\n${lexWords.map((w) => `- ${w.originalScript} (${w.strongsNumber}): ${w.shortDefinition}`).join('\n')}` : ''}
 ${syncRagContext ? `Verified Adams Synchronology & World History:\n${syncRagContext}` : ''}
+${studyRagContext ? `Verified Study Sections Reference:\n${studyRagContext}` : ''}
 
 Answer thoroughly with Markdown ## headings and cite supporting Scripture references.`;
 

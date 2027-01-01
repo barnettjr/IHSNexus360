@@ -21,19 +21,21 @@ import {
   type IndexedLexiconWord,
 } from './searchRanking';
 import { userDb } from '../db/storage';
-import type { LibraryDocument } from '../types/models';
+import type { LibraryDocument, StudySectionTab } from '../types/models';
+import { loadStudySections, searchStudySections } from './studySectionsEngine';
 
 let cachedLexIndex: IndexedLexiconWord[] | null = null;
 let cachedLexOccCounts: Record<string, number> | null = null;
 
 export interface UnifiedSearchHit {
   id: string;
-  type: 'verse' | 'topic' | 'person' | 'place' | 'word' | 'note' | 'library';
+  type: 'verse' | 'topic' | 'person' | 'place' | 'word' | 'note' | 'library' | 'study';
   title: string;
   subtitle: string;
   snippet: string;
   score: number;
   targetId: string;
+  studyTab?: StudySectionTab;
 }
 
 // Local semantic concept expansion (zero cloud AI!)
@@ -179,13 +181,14 @@ export async function runUnifiedLocalSearch(query: string, translationCode: stri
   verseHits.sort((a, b) => b.score - a.score);
   hits.push(...verseHits.slice(0, 60));
 
-  // 3. Topics, People, Places, Strong's (diacritic-aware!), Notes, Library
-  const [topics, people, places, lex, occMap, notes, docs] = await Promise.all([
+  // 3. Topics, People, Places, Strong's (diacritic-aware!), Study Sections, Notes, Library
+  const [topics, people, places, lex, occMap, studyData, notes, docs] = await Promise.all([
     loadTopics(),
     loadPeople(),
     loadPlaces(),
     loadStrongsLexicon(),
     loadStrongsOccurrences(),
+    loadStudySections(),
     userDb.notes.toArray(),
     userDb.libraryDocuments.toArray(),
   ]);
@@ -357,9 +360,22 @@ export async function runUnifiedLocalSearch(query: string, translationCode: stri
     }
   }
 
+  for (const sh of searchStudySections(q, studyData, 20)) {
+    hits.push({
+      id: `st:${sh.tab}:${sh.id}`,
+      type: 'study',
+      title: sh.title,
+      subtitle: `Study Section · ${sh.kindLabel}`,
+      snippet: sh.subtitle,
+      score: sh.score,
+      targetId: sh.id,
+      studyTab: sh.tab,
+    });
+  }
+
   // Ensure folded comparison for tie-breaking determinism
   void foldSearchText;
-  return hits.sort((a, b) => b.score - a.score).slice(0, 140);
+  return hits.sort((a, b) => b.score - a.score).slice(0, 160);
 }
 
 /**

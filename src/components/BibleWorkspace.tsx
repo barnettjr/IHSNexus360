@@ -37,6 +37,8 @@ import type {
   LibraryDocument,
   PersonalNote,
   ScriptureConnection,
+  StudySectionsDataset,
+  StudySectionTab,
   SynchronologyEntry,
 } from '../types/models';
 import {
@@ -54,6 +56,12 @@ import {
   getSynchronologyForVerse,
   loadSynchronologyEntries,
 } from '../engines/synchronologyEngine';
+import {
+  EMPTY_STUDY_SECTIONS,
+  formatFulfillmentLabel,
+  getStudyLinksForVerse,
+  loadStudySections,
+} from '../engines/studySectionsEngine';
 import { printStudyDocument } from '../engines/printHelper';
 import { userDb, type HighlightRecord } from '../db/storage';
 import { RichEditorialPreview } from './RichEditorialPreview';
@@ -88,6 +96,7 @@ interface Props {
   onSaveCommentaryToNote: (entry: CommentaryEntry, refLabel: string) => void;
   onOpenTimelineEvent: (eventId: string, yearNumeric?: number) => void;
   onOpenTimelineAtYear: (year: number, syncId?: string) => void;
+  onOpenStudySection?: (tab: StudySectionTab, itemId?: string, query?: string) => void;
   onPinVerseToTimeline: (canonicalId: string, verseText: string) => void;
   onGenerateFullStudySynthesis: (canonicalId: string) => void;
   onImportCustomBibleFiles: (files: FileList | File[]) => Promise<string[]>;
@@ -195,6 +204,7 @@ export const BibleWorkspace: React.FC<Props> = ({
   onSaveCommentaryToNote,
   onOpenTimelineEvent,
   onOpenTimelineAtYear,
+  onOpenStudySection,
   onPinVerseToTimeline,
   onGenerateFullStudySynthesis,
   onImportCustomBibleFiles,
@@ -211,6 +221,7 @@ export const BibleWorkspace: React.FC<Props> = ({
   const [verseDocs, setVerseDocs] = useState<LibraryDocument[]>([]);
   const [timelineMatches, setTimelineMatches] = useState<BiblicalEvent[]>([]);
   const [syncEntries, setSyncEntries] = useState<SynchronologyEntry[]>([]);
+  const [studySections, setStudySections] = useState<StudySectionsDataset>(EMPTY_STUDY_SECTIONS);
   const [testamentFilter, setTestamentFilter] = useState<'ALL' | 'OT' | 'NT'>('ALL');
   const [copiedToast, setCopiedToast] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
@@ -224,6 +235,7 @@ export const BibleWorkspace: React.FC<Props> = ({
 
   useEffect(() => {
     loadSynchronologyEntries().then(setSyncEntries).catch(() => {});
+    loadStudySections().then(setStudySections).catch(() => {});
   }, []);
 
   const verseSync = React.useMemo(
@@ -1167,6 +1179,149 @@ export const BibleWorkspace: React.FC<Props> = ({
                     )}
                   </div>
                 )}
+
+                {/* Study Sections Auto-Linked Reference Card */}
+                {(() => {
+                  const sLinks = getStudyLinksForVerse(selectedVerseId, selectedVerseText, studySections);
+                  if (!onOpenStudySection || sLinks.totalCount === 0) return null;
+                  return (
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-warm)] space-y-2.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
+                          <BookOpen className="w-3.5 h-3.5 text-[#DB2777] shrink-0" /> Study Sections ({sLinks.totalCount})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileInspectorOpen(false);
+                            onOpenStudySection('concordance');
+                          }}
+                          className="text-xs font-bold text-[var(--bronze-btn)] cursor-pointer hover:underline"
+                        >
+                          Concordance →
+                        </button>
+                      </div>
+
+                      {sLinks.prophecies.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                            Prophecies &amp; Fulfillments
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {sLinks.prophecies.map((p) => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => {
+                                  setMobileInspectorOpen(false);
+                                  onOpenStudySection('prophecies', p.id);
+                                }}
+                                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-700 hover:border-[#DB2777] cursor-pointer text-left"
+                              >
+                                {p.title} <span className="opacity-75">({formatFulfillmentLabel(p.fulfillmentType)})</span> →
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {sLinks.harmony.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                            Harmony of the Gospels
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {sLinks.harmony.map((h) => {
+                              const gCount = [h.matthew, h.mark, h.luke, h.john].filter((g) => g.length > 0).length;
+                              return (
+                                <button
+                                  key={h.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setMobileInspectorOpen(false);
+                                    onOpenStudySection('harmony', h.id);
+                                  }}
+                                  className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-700 cursor-pointer text-left"
+                                >
+                                  #{h.order} {h.title} ({gCount} Gospel{gCount === 1 ? '' : 's'}) →
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {sLinks.prayers.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                            Prayers of the Bible
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {sLinks.prayers.map((pr) => (
+                              <button
+                                key={pr.id}
+                                type="button"
+                                onClick={() => {
+                                  setMobileInspectorOpen(false);
+                                  onOpenStudySection('prayers', pr.id);
+                                }}
+                                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-700 cursor-pointer text-left"
+                              >
+                                {pr.title} ({pr.speaker}) →
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {sLinks.measures.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                            Weights, Measures &amp; Currency
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {sLinks.measures.map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => {
+                                  setMobileInspectorOpen(false);
+                                  onOpenStudySection('measures', m.id);
+                                }}
+                                className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 cursor-pointer text-left"
+                              >
+                                {m.name}: {m.imperialDisplay} ({m.metricDisplay}) →
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {sLinks.dictionary.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                            Bible Dictionary
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {sLinks.dictionary.map((d) => (
+                              <button
+                                key={d.id}
+                                type="button"
+                                onClick={() => {
+                                  setMobileInspectorOpen(false);
+                                  onOpenStudySection('dictionary', d.id);
+                                }}
+                                className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-insight)] text-[var(--bronze-btn)] border border-[var(--border-warm)] hover:border-[var(--bronze-btn)] cursor-pointer"
+                              >
+                                {d.term} →
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Commentary Preview */}
                 {commentaries.length > 0 && (
