@@ -70,6 +70,7 @@ import {
 } from './db/storage';
 import { BibleWorkspace } from './components/BibleWorkspace';
 import { BookmarksHighlightsView } from './components/BookmarksHighlightsView';
+import { KnowledgeGraphWorkspace } from './components/KnowledgeGraphWorkspace';
 import { StudySectionsWorkspace } from './components/StudySectionsWorkspace';
 import {
   DevotionalsView,
@@ -82,7 +83,6 @@ import {
   WordStudiesView,
 } from './components/SecondaryWorkspaces';
 import {
-  KnowledgeGraphView,
   PeopleView,
   PlacesView,
   SettingsView,
@@ -1582,7 +1582,7 @@ export function App() {
           )}
 
           {section === 'graph' && (
-            <KnowledgeGraphView
+            <KnowledgeGraphWorkspace
               anchorVerseId={selectedVerseId}
               primaryTranslation={primaryTranslation}
               topics={topics}
@@ -1619,8 +1619,14 @@ export function App() {
                 setMobileDeepLink(true);
                 setSection('wordStudies');
               }}
+              onOpenSermon={(sermonId) => {
+                setSelectedSermonId(sermonId);
+                setMobileDeepLink(true);
+                setSection('sermons');
+              }}
               onOpenTimelineAtYear={openTimelineAtYear}
               onOpenStudySection={openStudySection}
+              onAskLocalAI={(p) => handleAskAssistant(p, true)}
             />
           )}
 

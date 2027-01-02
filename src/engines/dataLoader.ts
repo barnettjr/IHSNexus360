@@ -27,6 +27,7 @@ let peopleCache: BiblicalPerson[] | null = null;
 let placesCache: BiblicalPlace[] | null = null;
 let timelineCache: BiblicalEvent[] | null = null;
 let crossRefsCache: Record<string, string[]> | null = null;
+let reverseCrossRefsCache: Map<string, string[]> | null = null;
 let curatedConnsCache: ScriptureConnection[] | null = null;
 let devotionalsCache: Record<string, DailyDevotional> | null = null;
 let sermonsCache: SermonItem[] | null = null;
@@ -204,9 +205,69 @@ export async function loadTimelineEvents(): Promise<BiblicalEvent[]> {
   return [...timelineCache, ...custom].sort((a, b) => a.yearNumeric - b.yearNumeric || a.title.localeCompare(b.title));
 }
 
+export function buildReverseCrossRefMap(xrefs: Record<string, string[]>): Map<string, string[]> {
+  const rev = new Map<string, string[]>();
+  for (const [src, targets] of Object.entries(xrefs)) {
+    if (!Array.isArray(targets)) continue;
+    for (const tgt of targets) {
+      if (!tgt || tgt === src) continue;
+      let list = rev.get(tgt);
+      if (!list) {
+        list = [];
+        rev.set(tgt, list);
+      }
+      list.push(src);
+    }
+  }
+  return rev;
+}
+
 export async function loadCrossRefs(): Promise<Record<string, string[]>> {
   if (!crossRefsCache) crossRefsCache = await fetchJson<Record<string, string[]>>('cross_refs.json');
   return crossRefsCache;
+}
+
+export async function loadReverseCrossRefs(): Promise<Map<string, string[]>> {
+  if (!reverseCrossRefsCache) {
+    const xrefs = await loadCrossRefs();
+    reverseCrossRefsCache = buildReverseCrossRefMap(xrefs);
+  }
+  return reverseCrossRefsCache;
+}
+
+export function getBidirectionalTskRefs(
+  canonicalId: string,
+  xrefs: Record<string, string[]>,
+  reverseMap: Map<string, string[]>
+): Array<{ ref: string; direction: 'outgoing' | 'incoming' | 'mutual' }> {
+  const outgoing = xrefs[canonicalId] || [];
+  const incoming = reverseMap.get(canonicalId) || [];
+  const outSet = new Set(outgoing);
+  const inSet = new Set(incoming);
+  const seen = new Set<string>();
+  const result: Array<{ ref: string; direction: 'outgoing' | 'incoming' | 'mutual' }> = [];
+
+  // Mutual cross-references first (strongest bidirectional biblical anchors!), then outgoing, then incoming
+  for (const r of outgoing) {
+    if (r === canonicalId || seen.has(r)) continue;
+    if (inSet.has(r)) {
+      seen.add(r);
+      result.push({ ref: r, direction: 'mutual' });
+    }
+  }
+  for (const r of outgoing) {
+    if (r === canonicalId || seen.has(r)) continue;
+    seen.add(r);
+    result.push({ ref: r, direction: 'outgoing' });
+  }
+  for (const r of incoming) {
+    if (r === canonicalId || seen.has(r)) continue;
+    if (!outSet.has(r)) {
+      seen.add(r);
+      result.push({ ref: r, direction: 'incoming' });
+    }
+  }
+  return result;
 }
 
 export async function loadCuratedConnections(): Promise<ScriptureConnection[]> {
@@ -221,42 +282,59 @@ export async function loadCuratedConnections(): Promise<ScriptureConnection[]> {
   return curatedConnsCache;
 }
 
+const CANONICAL_VERSE_RX = /^[1-3]?[A-Z]{2,3}\.\d+\.\d+$/;
+
 export async function getConnectionsForVerse(canonicalId: string): Promise<ScriptureConnection[]> {
-  const [curated, xrefs, customConns] = await Promise.all([
+  const [curated, xrefs, revMap, customConns] = await Promise.all([
     loadCuratedConnections(),
     loadCrossRefs(),
+    loadReverseCrossRefs(),
     userDb.customConnections.where('sourceRef').equals(canonicalId).or('targetRef').equals(canonicalId).toArray(),
   ]);
 
   const out: ScriptureConnection[] = [];
   const seen = new Set<string>();
+  const seenVerses = new Set<string>();
 
-  for (const c of [...curated, ...customConns]) {
+  for (const c of [...customConns, ...curated]) {
     if (c.sourceRef === canonicalId || c.targetRef === canonicalId) {
       const other = c.sourceRef === canonicalId ? c.targetRef : c.sourceRef;
+      // Ignore general typed graph edges (e.g. "topic:t-12") in pure verse-to-verse lists
+      if (!CANONICAL_VERSE_RX.test(other)) continue;
       const key = `${other}:${c.relationshipType}`;
       if (other === canonicalId || seen.has(key)) continue;
       seen.add(key);
+      seenVerses.add(other);
       out.push({ ...c, otherRef: other, otherLabel: formatCanonicalRef(other) });
     }
   }
 
-  for (const target of xrefs[canonicalId] || []) {
-    const key = `${target}:cross_reference`;
-    if (target === canonicalId || seen.has(key)) continue;
-    seen.add(key);
+  for (const { ref: target, direction } of getBidirectionalTskRefs(canonicalId, xrefs, revMap)) {
+    if (target === canonicalId || seenVerses.has(target)) continue;
+    seenVerses.add(target);
+    const relLabel =
+      direction === 'mutual'
+        ? 'mutual_cross_reference'
+        : direction === 'incoming'
+          ? 'reverse_cross_reference'
+          : 'cross_reference';
     out.push({
       id: `tsk-${canonicalId}-${target}`,
-      sourceRef: canonicalId,
-      targetRef: target,
+      sourceRef: direction === 'incoming' ? target : canonicalId,
+      targetRef: direction === 'incoming' ? canonicalId : target,
       otherRef: target,
       otherLabel: formatCanonicalRef(target),
-      relationshipType: 'cross_reference',
+      relationshipType: relLabel,
       category: 'direct',
-      explanation: `Treasury of Scripture Knowledge cross-reference linking ${formatCanonicalRef(canonicalId)} and ${formatCanonicalRef(target)}.`,
+      explanation:
+        direction === 'mutual'
+          ? `Mutual Treasury of Scripture Knowledge cross-reference linking ${formatCanonicalRef(canonicalId)} ↔ ${formatCanonicalRef(target)}.`
+          : direction === 'incoming'
+            ? `Reverse TSK cross-reference: ${formatCanonicalRef(target)} points directly to ${formatCanonicalRef(canonicalId)}.`
+            : `Treasury of Scripture Knowledge cross-reference linking ${formatCanonicalRef(canonicalId)} and ${formatCanonicalRef(target)}.`,
       supportingEvidence: `${formatCanonicalRef(canonicalId)} ↔ ${formatCanonicalRef(target)}`,
       sourceDataset: 'TSK-OpenBible',
-      confidence: 'strong_textual',
+      confidence: direction === 'mutual' ? 'verified_mutual' : 'strong_textual',
     });
   }
 

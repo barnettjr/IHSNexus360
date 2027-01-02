@@ -5,6 +5,7 @@ import placesData from '../../public/data/places.json';
 import studySectionsData from '../../public/data/study_sections.json';
 import bookOverviewsData from '../../public/data/book_overviews.json';
 import fullDictionaryData from '../../public/data/bible_dictionary.json';
+import crossRefsData from '../../public/data/cross_refs.json';
 import {
   extractScriptureReferences,
   findScriptureRefSpans,
@@ -55,6 +56,18 @@ import {
   scorePerson,
   scorePlace,
 } from './searchRanking';
+import {
+  buildReverseCrossRefMap,
+  getBidirectionalTskRefs,
+} from './dataLoader';
+import {
+  computeGraphLayout,
+  decodeGraphRef,
+  encodeGraphRef,
+  GRAPH_KIND_META,
+  type GraphItem,
+  type GraphKind,
+} from './knowledgeGraphEngine';
 
 describe('IHS Nexus 360 Web Core Engines', () => {
   it('extracts and validates canonical Scripture references accurately', () => {
@@ -585,5 +598,73 @@ describe('IHS Nexus 360 Web Core Engines', () => {
     expect(new Set(snap1860.map((e) => e.id))).toEqual(new Set(activeByPredicate1860.map((e) => e.id)));
     expect(snap1860.some((e) => e.title.includes('Joseph in Egypt'))).toBe(true);
     expect(snap1860.some((e) => e.title.includes("Jacob's Blessing"))).toBe(true);
+  });
+
+  it('powers bidirectional TSK cross-refs, custom graph link refs, and zero-overlap Constellation/Mind Map/Hierarchy layouts', () => {
+    const xrefs = crossRefsData as Record<string, string[]>;
+    const revMap = buildReverseCrossRefMap(xrefs);
+
+    // 1. Bidirectional TSK recovers incoming Scripture links on Deuteronomy 29:29 (8 outgoing -> 15 total including Prov 25:2 & Rev 10:4!)
+    const biDeut = getBidirectionalTskRefs('DEU.29.29', xrefs, revMap);
+    const biRefs = biDeut.map((x) => x.ref);
+    expect(biDeut.length).toBeGreaterThanOrEqual(15);
+    expect(biRefs).toContain('DAN.2.22');
+    expect(biRefs).toContain('PRO.25.2');
+    expect(biRefs).toContain('JOB.15.8');
+    expect(biRefs).toContain('REV.10.4');
+    expect(biDeut.find((x) => x.ref === 'PRO.25.2')?.direction).toBe('incoming');
+
+    // 2. Typed custom link reference encoding & decoding stays 100% compatible with plain verse canonical IDs
+    expect(encodeGraphRef('verse', 'DEU.29.29')).toBe('DEU.29.29');
+    expect(decodeGraphRef('DEU.29.29')).toEqual({ kind: 'verse', targetId: 'DEU.29.29' });
+    expect(encodeGraphRef('topic', 't-42')).toBe('topic:t-42');
+    expect(decodeGraphRef('topic:t-42')).toEqual({ kind: 'topic', targetId: 't-42' });
+    expect(encodeGraphRef('study', 'DEU', 'books')).toBe('study:books:DEU');
+    expect(decodeGraphRef('study:books:DEU')).toEqual({ kind: 'study', studyTab: 'books', targetId: 'DEU' });
+
+    // 3. Zero-overlap bounding-box invariant across 54 nodes + expanded sub-nodes in all 3 layouts!
+    const kinds: GraphKind[] = ['verse', 'topic', 'lexicon', 'sermon', 'note', 'person', 'place', 'era', 'study'];
+    const syntheticItems: GraphItem[] = [];
+    for (let i = 0; i < 48; i++) {
+      const k = i < 18 ? 'verse' : kinds[i % kinds.length];
+      syntheticItems.push({
+        id: `${k}:n-${i}`,
+        kind: k,
+        targetId: `n-${i}`,
+        label: `Node ${i} (${k})`,
+        sub: `Sub ${i}`,
+        color: GRAPH_KIND_META[k].color,
+        tier: i % 5 === 0 ? 'inferred' : 'direct',
+        reasons: ['Test link'],
+      });
+    }
+    // Add 6 expanded children attached to outer nodes
+    for (let j = 0; j < 6; j++) {
+      syntheticItems.push({
+        id: `verse:exp-${j}`,
+        kind: 'verse',
+        targetId: `exp-${j}`,
+        label: `Expanded Child ${j}`,
+        sub: 'Expanded',
+        color: GRAPH_KIND_META.verse.color,
+        tier: 'expanded',
+        parentId: 'topic:n-19',
+        reasons: ['Expanded'],
+      });
+    }
+
+    for (const layoutMode of ['Constellation', 'Mind Map', 'Hierarchy'] as const) {
+      const res = computeGraphLayout(syntheticItems, layoutMode);
+      expect(res.nodes.length).toBe(54);
+      for (let aIdx = 0; aIdx < res.nodes.length; aIdx++) {
+        const a = res.nodes[aIdx];
+        for (let bIdx = aIdx + 1; bIdx < res.nodes.length; bIdx++) {
+          const b = res.nodes[bIdx];
+          const overlapX = Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 1;
+          const overlapY = Math.abs(a.y - b.y) < (a.h + b.h) / 2 - 1;
+          expect(overlapX && overlapY).toBe(false);
+        }
+      }
+    }
   });
 });
